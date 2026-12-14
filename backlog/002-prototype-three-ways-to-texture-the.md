@@ -6,7 +6,7 @@ Category: art
 
 ## What
 
-On a proto branch, render one mitochondrion from the fixed isometric game camera at two zoom levels (whole cell, close-up), three ways, in the same toon shader with ink outlines and the ART.md palette: (A) a procedural model with a painted texture generated in code; (B) the same model with a Gemini-painted texture sheet wrapped onto it; (C) a simple proxy mesh with a Gemini painting made from exactly the game angle, projected from the camera, the moving part (a vent or the glowing fold) as a separate piece. Save one screenshot per approach and zoom, plus a side-by-side sheet with mock/gemini/session-v1.jpg and mock/gemini/mitochondrion-v1.jpg, and note the frame time of each on the reference profile.
+On a proto branch, render one mitochondrion from the fixed isometric game camera at two zoom levels (whole cell, close-up), three ways, in the same toon shader with ink outlines and the ART.md palette: (A) a procedural model with a painted texture generated in code; (B) the same model with a Gemini-painted texture sheet wrapped onto it; (C) a simple proxy mesh with a Gemini painting made from exactly the game angle, projected from the camera, the moving part (a vent or the glowing fold) as a separate piece. Save one screenshot per approach and zoom, plus a side-by-side sheet with mock/gemini/session-v2.jpg and mock/gemini/mitochondrion-v1.jpg, and note the frame time of each on the reference profile.
 
 ## Why
 

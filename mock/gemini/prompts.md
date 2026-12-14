@@ -11,7 +11,8 @@ Gemini images count as licence own. Each image notes the prompt it came from.
 | `membrane-attack-v1.jpg` | C2, The membrane under attack |
 | `vista-v1.jpg` | C3, A wide vista over the living city |
 | `atp-synthase-v1.jpg` | 3, Zoomed into one machine |
-| `session-v1.jpg` | S, A game session in progress (with `hud-living-frames-v1.jpg` and `cell-v1.jpg` attached) |
+| `session-v1.jpg` | S, A game session in progress (with `hud-living-frames-v1.jpg` and `cell-v1.jpg` attached); reference only, replaced by v2 |
+| `session-v2.jpg` | S with the lysosome fix below |
 
 ## 1. The cell (key art), 16:9
 
@@ -47,7 +48,7 @@ Add when a result is too flat: cinematic lighting, extreme depth, strong foregro
 
 Game screenshot of a calm cell-building tycoon game in the middle of a busy session, in exactly the same painted comic style, isometric camera, palette and living-frames user interface as the attached images. The cell is larger and more developed than in the reference: two mitochondria with smoking chimneys, a dense ring of ATP synthase towers along the membrane, several clusters of ribosome pods, terraced folds of endoplasmic reticulum, the pierced nucleus dome in the middle, a blue vacuole lake. Glowing amber molecules stream busily along many paths between the machines, which now form a visible production network. Things happening at once: construction (a half-finished translucent ghost outline of a second vacuole with a glowing dotted placement ring and a small progress sac showing "62%", amber molecules flowing into it); defence (a bruise purple-black phage has pierced the membrane on the left edge, small rose-coloured defender enzymes swarm around its injected tail, a lysosome wraps its membrane around a captured virus fragment); competition (top right, outside the membrane, the edge of a darker, spiky rival cell siphons food particles away with thin tendrils); the environment (a sickly green-grey toxin haze drifting closer in one corner). User interface in glossy, ink-outlined organic sacs on ribbed veins: top left Glucose 86, Oxygen 41, Amino acids 112, Lipids 58, ATP 1,240 (amber, glowing); top right pause, 1×, 2× (highlighted), 3× and "Day 37"; under it a small membrane window "Goal / Grow to 40 organelles – 31/40" with a filling vein bar; along the bottom the build vein with Mitochondrion, Ribosome, ATP synthase, Vacuole (selected, glowing), Lysosome, Nucleus; at the left two alert sacs "Phage breached the membrane!" (bruise purple) and "Glucose running low" (amber); a floating info window next to the selected mitochondrion "Mitochondrion / Glucose + O₂ → 32 ATP / 4.1 ATP/s". Cream text (#F1E4D6), rounded friendly sans-serif, readable. Lively but calm, many small stories at a glance, detailed, no people.
 
-(The run that made `session-v1.jpg` drew the lysosome as a biting mouth; for a v2 add: "the lysosome is a round sac whose membrane flows around and envelops the virus, no mouth or jaws".)
+(The run that made `session-v1.jpg` drew the lysosome as a biting mouth; `session-v2.jpg` came from the same prompt with this added: "the lysosome is a round sac whose membrane flows around and envelops the virus, no mouth or jaws".)
 
 ## T1. Texture sheet for the mitochondrion (backlog #2, approach B), 1:1
 

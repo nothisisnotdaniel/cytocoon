@@ -94,12 +94,13 @@ molecules, never from another game's units or buildings.
 
 Paths are from the root of this repo. Every mockup listed here is binding: a difference blocks a merge. Where
 this file and a binding mockup disagree, ask before choosing. The images are made with Gemini (licence own);
-the prompts are in `mock/gemini/prompts.md`.
+the prompts are in `mock/gemini/prompts.md`. `session-v1.jpg` is kept for reference only:
+v2 replaced it because its lysosome copied another game's character.
 
 | Path | Shows | Status |
 |---|---|---|
 | `mock/gemini/hud-living-frames-v1.jpg` | The game screen: the whole cell from the isometric camera with the living-frames HUD (resource sacs top left, speed top right, build vein at the bottom, info window by the selected ATP synthase, phage warning) | binding |
-| `mock/gemini/session-v1.jpg` | A session in progress: a grown cell with two mitochondria, a vacuole under construction (translucent ghost, "62%" sac), a phage breach, alert sacs on the left, a goal window under the speed sacs, a rival cell and a toxin haze outside the membrane. **Except the lysosome by the phage:** its biting-mouth shape copies another game's character; a lysosome engulfs by wrapping its membrane around what it digests | binding (except the lysosome) |
+| `mock/gemini/session-v2.jpg` | A session in progress: a grown cell with two mitochondria, a vacuole under construction (translucent ghost, "62%" sac), a phage breach with defender enzymes and a lysosome wrapped around a captured virus, alert sacs on the left, a goal window under the speed sacs, a rival cell and a toxin haze outside the membrane | binding |
 | `mock/gemini/cell-v1.jpg` | The whole cell from the isometric camera: bead membrane, pierced nucleus dome with spires, ridged mitochondrion with chimneys and pipes, terraced ER, ribosome pods, vacuole lake, ATP synthase towers, amber molecule paths | binding |
 | `mock/gemini/cell-phage-v1.jpg` | The same view with a phage landing on the membrane (matte purple-black, spike legs) | binding |
 | `mock/gemini/atp-synthase-v1.jpg` | Zoomed into one machine: ATP synthase with a plum ring rotor in the membrane, ochre stalk, rose lobed head, an ATP popping out | binding |
