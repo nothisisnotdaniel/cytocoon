@@ -69,9 +69,11 @@ For the reference profile of the adapter section.
 - Colour is never the only cue: molecules and organelles differ in shape and icon as well.
 - Pause and speed control at any time; nothing needs fast reactions, and every decision can be made paused.
 - Remappable keys and buttons, and adjustable UI text size.
-- A reduced-motion option for the drifting cytoplasm, and no flashing faster than 3 Hz.
+- A reduced-motion option (stops the cytoplasm sway and camera drift; machines and molecules keep moving), and
+  no flashing faster than 3 Hz.
 
 ## Allowed asset licences
 
 - own
 - CC0-1.0
+- OFL-1.1 (fonts only)

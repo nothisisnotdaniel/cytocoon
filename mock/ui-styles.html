@@ -1,0 +1,208 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Cytocoon artsy UI styles</title>
+<style>
+body{margin:0;padding:20px;background:#140c0e;font-family:-apple-system,Helvetica,sans-serif;color:#F1E4D6}
+h1{font-weight:500;font-size:18px;margin:0 0 4px}.sub{font-size:13px;color:#BFA897;margin:0 0 16px;max-width:1000px;line-height:1.5}
+.card{background:#24161a;border-radius:12px;padding:12px;width:640px;margin-bottom:18px;display:inline-block;vertical-align:top;margin-right:14px}
+h2{font-weight:500;font-size:15px;margin:0 0 8px}p{font-size:12.5px;color:#CDB8A8;margin:8px 0 0;line-height:1.45}
+.stage{position:relative;width:640px;height:400px;border-radius:8px;overflow:hidden}
+.stage>svg{position:absolute;inset:0}.vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,transparent 45%,rgba(10,4,8,.7));pointer-events:none}
+.grit{position:absolute;inset:0;opacity:.18;mix-blend-mode:multiply;background:repeating-linear-gradient(-20deg,#000 0 1px,transparent 1px 5px)}
+.ab{position:absolute}
+/* A comic panels */
+.cp{background:#f3e2bf;border:3px solid #150a0c;box-shadow:3px 3px 0 #150a0c;color:#150a0c;font-family:"Marker Felt","Chalkboard SE","Comic Sans MS",cursive;
+ background-image:radial-gradient(#c9a77a 1px,transparent 1.3px);background-size:6px 6px}
+.cp b{font-weight:normal}
+.cap{text-transform:uppercase;letter-spacing:.03em}
+.bubble{background:#fffaf0;border:3px solid #150a0c;border-radius:50%/45%;color:#150a0c;font-family:"Marker Felt","Chalkboard SE",cursive;text-align:center;padding:10px 14px;font-size:12px;line-height:1.25}
+/* B living frames */
+.pod{border:2.5px solid #1a0c10;border-radius:40% 40% 45% 45%/50%;background:radial-gradient(circle at 35% 28%,#ffe6d8 0 8%,#d98a8a 22%,#8e3f52 70%,#4a1f2c);box-shadow:inset -4px -5px 0 rgba(40,10,20,.45),0 3px 6px rgba(0,0,0,.5);
+ color:#fff3ea;font-family:"Avenir Next Rounded","Avenir Next",system-ui;font-weight:700;font-size:11px;display:flex;align-items:center;justify-content:center;flex-direction:column;text-shadow:0 1px 2px #2a0d16}
+.vein{background:linear-gradient(#5a2433,#2a0f18);border:2.5px solid #12070b;border-radius:30px;box-shadow:inset 0 3px 0 rgba(255,180,170,.25),0 4px 10px rgba(0,0,0,.6);
+ background-image:repeating-linear-gradient(90deg,rgba(0,0,0,.25) 0 2px,transparent 2px 14px),linear-gradient(#5a2433,#2a0f18)}
+.memb{background:radial-gradient(ellipse at 30% 20%,rgba(120,50,70,.95),rgba(40,14,24,.95));border:3px solid #12070b;border-radius:46% 54% 48% 52%/40% 44% 56% 60%;
+ box-shadow:0 0 0 5px rgba(217,128,110,.55),0 0 0 8px #12070b,0 8px 16px rgba(0,0,0,.6);color:#f6e2d4;font-family:"Avenir Next",system-ui;font-size:11.5px;line-height:1.4}
+/* C field journal */
+.paper{background:#ecdcb8;color:#2b1a12;font-family:"Noteworthy","Bradley Hand","Segoe Print",cursive;box-shadow:2px 4px 10px rgba(0,0,0,.55);
+ background-image:radial-gradient(ellipse at 70% 30%,rgba(160,110,60,.25),transparent 40%),radial-gradient(ellipse at 20% 80%,rgba(120,70,40,.2),transparent 35%);
+ clip-path:polygon(0 3%,8% 0,22% 2%,40% 0,61% 2%,80% 0,100% 2%,99% 30%,100% 60%,98% 100%,70% 98%,45% 100%,20% 97%,0 100%,1% 60%)}
+.pin{position:absolute;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#b23a3a 50%,#5a1010);box-shadow:1px 2px 2px rgba(0,0,0,.6)}
+</style></head><body>
+<h1>Cytocoon: artsy menu and HUD styles</h1>
+<p class="sub">The same moment in each: the darker comic cell, one ATP synthase selected, the build menu open, a phage virus landing. Fonts are stand-ins from macOS; the game would ship OFL fonts in the same spirit (a hand-lettered comic face for titles, a rounded readable face for body text).</p>
+<div class="card"><h2>A. Comic panels</h2><div class="stage" id="A"></div>
+<p>The HUD is drawn like a comic page: ink-bordered panels with halftone dots, hand-lettered captions, speech bubbles for organelles ("talking" tooltips), and an action burst for threats. Loud and fun; text-heavy screens must stay tidy.</p></div>
+<div class="card"><h2>B. Living frames</h2><div class="stage" id="B"></div>
+<p>The UI is part of the organism: glossy ink-outlined sacs hold the resources, a ribbed vein carries the build menu, the info panel is a membrane window. Most immersive, the least like a menu; needs care so it stays readable.</p></div>
+<div class="card"><h2>C. Naturalist's field journal</h2><div class="stage" id="C"></div>
+<p>An explorer's sketchbook pinned over the scene: aged paper cards with hand-inked specimen sketches, handwritten notes and pen callouts, red ink for danger. Wondrous and calm; the paper is light against the dark cell.</p></div>
+<script>
+const ICON={
+ mito:'<svg width="40" height="26" viewBox="-22 -14 44 28"><path d="M-19,0 Q-19,-11 -9,-11 L9,-11 Q19,-11 19,0 Q19,10 9,10 L-9,10 Q-19,10 -19,0Z" fill="#e0a64a" stroke="#150a0c" stroke-width="2"/><path d="M-10,-10 q3,10 0,19 M-3,-11 q3,11 0,21 M4,-11 q3,11 0,21 M11,-10 q3,10 0,19" stroke="#150a0c" stroke-width="1.6" fill="none"/></svg>',
+ ribo:'<svg width="30" height="26" viewBox="-15 -13 30 26"><circle cx="0" cy="-3" r="9" fill="#c4738f" stroke="#150a0c" stroke-width="2"/><ellipse cx="0" cy="7" rx="11" ry="6" fill="#8f4a6c" stroke="#150a0c" stroke-width="2"/></svg>',
+ atp:'<svg width="26" height="32" viewBox="-13 -18 26 34"><rect x="-2.5" y="-4" width="5" height="16" fill="#e0a64a" stroke="#150a0c" stroke-width="1.6"/><ellipse cx="0" cy="13" rx="9" ry="3.5" fill="#7a5a96" stroke="#150a0c" stroke-width="1.6"/><circle cx="-5" cy="-8" r="6" fill="#c4738f" stroke="#150a0c" stroke-width="1.6"/><circle cx="5" cy="-8" r="6" fill="#8f4a6c" stroke="#150a0c" stroke-width="1.6"/><circle cx="0" cy="-13" r="5" fill="#c4738f" stroke="#150a0c" stroke-width="1.6"/></svg>',
+ vac:'<svg width="28" height="28" viewBox="-14 -14 28 28"><circle r="11" fill="#7fa6c8" stroke="#150a0c" stroke-width="2"/><path d="M-6,-5 q2,-4 6,-5" stroke="#fff" stroke-width="2" fill="none"/></svg>',
+ nuc:'<svg width="36" height="26" viewBox="-18 -16 36 26"><path d="M-16,6 Q-16,-14 0,-14 Q16,-14 16,6Z" fill="#c4738f" stroke="#150a0c" stroke-width="2"/><circle cx="-6" cy="-4" r="2" fill="#5a2a44"/><circle cx="5" cy="-7" r="2" fill="#5a2a44"/><circle cx="7" cy="1" r="2" fill="#5a2a44"/></svg>'};
+const RES=[['glc','Glucose',128,'#f2a7bf'],['o2','O₂',64,'#9ec3e6'],['aa','Amino',37,'#a7d08c'],['lip','Lipid',22,'#e8c27a'],['atp','ATP',412,'#ffb347']];
+const BUILD=[['mito','Mitochondrion'],['ribo','Ribosome'],['atp','ATP synthase'],['vac','Vacuole'],['nuc','Nucleus']];
+function sym(k,c){return k==='o2'?`<svg width="12" height="12"><circle cx="6" cy="6" r="4" fill="none" stroke="${c}" stroke-width="2.5"/></svg>`:k==='aa'?`<svg width="12" height="12"><path d="M6,1 L11,11 L1,11Z" fill="${c}" stroke="#150a0c"/></svg>`:k==='lip'?`<svg width="12" height="12"><path d="M3,1 H9 L12,6 L9,11 H3 L0,6Z" fill="${c}" stroke="#150a0c"/></svg>`:k==='atp'?`<svg width="12" height="14"><path d="M7,0 L1,8 H5 L4,14 L11,5 H7Z" fill="${c}" stroke="#150a0c"/></svg>`:`<svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="${c}" stroke="#150a0c"/></svg>`}
+function HUD(id,html){document.getElementById(id).insertAdjacentHTML('beforeend',html)}
+
+const SVG=`<svg id="s" viewBox="0 0 960 600" width="640" height="400">
+<defs>
+ <filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="3.5"/></filter>
+ <filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="soft"><feGaussianBlur stdDeviation="14"/></filter>
+ <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e0f14"/><stop offset="0.5" stop-color="#4e2530"/><stop offset="1" stop-color="#7d3f36"/></linearGradient>
+ <radialGradient id="sun" cx="0.72" cy="0.1" r="0.6"><stop offset="0" stop-color="#ffcf8a" stop-opacity="0.55"/><stop offset="1" stop-color="#ffcf8a" stop-opacity="0"/></radialGradient>
+ <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8705a"/><stop offset="1" stop-color="#e3a07c"/></linearGradient>
+ <radialGradient id="dark" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#140a14" stop-opacity="0.55"/><stop offset="1" stop-color="#140a14" stop-opacity="0"/></radialGradient>
+ <clipPath id="cyto"><path d="M60,330 Q120,170 480,130 Q840,170 900,330 Q840,520 480,570 Q120,520 60,330Z"/></clipPath>
+</defs>
+<rect width="640" height="400" fill="url(#sky)"/><rect width="640" height="400" fill="url(#sun)"/>
+<g id="rays" opacity="0.18" fill="#ffd9a0"><path d="M700,0 L760,0 L520,600 L430,600Z"/><path d="M800,0 L830,0 L700,600 L650,600Z"/></g>
+<!-- outside: dark ochre wasteland strokes -->
+<g id="outside"></g>
+<!-- membrane wall + cytoplasm -->
+<path d="M60,330 Q120,170 480,130 Q840,170 900,330 Q840,520 480,570 Q120,520 60,330Z" fill="url(#ground)"/>
+<g clip-path="url(#cyto)" id="strokes"></g>
+<g id="membrane" filter="url(#ink)"></g>
+<!-- haze -->
+<ellipse cx="480" cy="150" rx="420" ry="60" fill="#f3c9a4" opacity="0.25" filter="url(#soft)"/>
+
+<!-- NUCLEUS -->
+<g filter="url(#ink)" transform="translate(250,290)">
+ <ellipse cx="0" cy="40" rx="125" ry="42" fill="#5a2a3a" opacity="0.45"/>
+ <path d="M-118,30 Q-120,-95 0,-100 Q120,-95 118,30 Q60,58 0,58 Q-60,58 -118,30Z" fill="#c4738f" stroke="#2a1418" stroke-width="3.5" stroke-linejoin="round"/>
+ <path d="M30,-96 Q120,-90 118,30 Q60,58 0,58 Q70,20 30,-96Z" fill="#8f4a6c"/>
+ <path d="M-80,-60 Q-60,-88 -10,-90 Q-60,-70 -74,-38Z" fill="#f5c6d3"/>
+ <g fill="#5a2a44" stroke="#2a1418" stroke-width="2">
+  <ellipse cx="-70" cy="-10" rx="10" ry="7"/><ellipse cx="-30" cy="-45" rx="9" ry="6"/><ellipse cx="20" cy="-50" rx="9" ry="6"/>
+  <ellipse cx="-20" cy="5" rx="11" ry="7"/><ellipse cx="40" cy="-5" rx="10" ry="7"/><ellipse cx="80" cy="-25" rx="8" ry="6"/><ellipse cx="-85" cy="20" rx="7" ry="5"/>
+ </g>
+ <g fill="none" stroke="#2a1418" stroke-width="1.6" opacity="0.7"><path d="M60,20 l10,-8 M70,26 l10,-8 M80,30 l10,-8 M90,22 l8,-7"/></g>
+</g>
+
+<!-- MITOCHONDRION -->
+<g filter="url(#ink)" transform="translate(500,360) rotate(-14)">
+ <ellipse cx="6" cy="34" rx="150" ry="34" fill="#5a2a3a" opacity="0.4"/>
+ <path d="M-145,0 Q-145,-62 -70,-62 L70,-62 Q145,-62 145,0 Q145,46 70,46 L-70,46 Q-145,46 -145,0Z" fill="#e0a64a" stroke="#2a1418" stroke-width="3.5"/>
+ <path d="M-145,0 Q-140,46 -70,46 L70,46 Q145,46 145,0 Q120,24 60,24 L-80,24 Q-130,22 -145,0Z" fill="#b5762e"/>
+ <g fill="none" stroke="#2a1418" stroke-width="3" stroke-linecap="round">
+  <path d="M-110,-48 q12,40 0,80"/><path d="M-75,-58 q14,50 0,98"/><path d="M-38,-60 q14,52 0,102"/><path d="M0,-60 q14,52 0,102"/><path d="M38,-60 q14,52 0,102"/><path d="M75,-58 q14,50 0,98"/><path d="M110,-48 q12,40 0,80"/>
+ </g>
+ <path d="M-110,-44 Q-60,-58 40,-56 Q-40,-46 -104,-30Z" fill="#fde6b0"/>
+ <g stroke="#2a1418" stroke-width="2.5" fill="#c98a3a"><rect x="128" y="-30" width="40" height="16" rx="7"/><rect x="-170" y="6" width="36" height="14" rx="6"/></g>
+</g>
+
+<!-- VACUOLE -->
+<g filter="url(#ink)" transform="translate(320,460)">
+ <ellipse cx="0" cy="34" rx="58" ry="14" fill="#5a2a3a" opacity="0.4"/>
+ <circle r="52" fill="#7fa6c8" fill-opacity="0.75" stroke="#2a1418" stroke-width="3.5"/>
+ <path d="M10,-50 Q60,-20 40,30 Q20,50 -10,52 Q40,20 10,-50Z" fill="#4f7698" opacity="0.8"/>
+ <path d="M-34,-24 Q-26,-42 -6,-44 Q-24,-34 -28,-14Z" fill="#eef6ff"/>
+</g>
+
+<!-- ATP SYNTHASE TOWERS -->
+<g id="towers"></g>
+<!-- molecules -->
+<g id="mol" filter="url(#glow)"></g>
+
+<!-- PHAGE (threat) -->
+<g id="phage" transform="translate(890,176)">
+ <ellipse cx="0" cy="140" rx="120" ry="60" fill="url(#dark)"/>
+ <g filter="url(#ink)">
+ <g stroke="#120a14" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M-12,92 L-60,110 L-80,150 l-10,6"/><path d="M12,92 L60,110 L82,150 l10,6"/><path d="M-6,96 L-30,128 L-36,168 l-8,8"/><path d="M6,96 L32,128 L40,170 l8,8"/>
+ </g>
+ <g fill="#cfc3d8" stroke="#120a14" stroke-width="2"><path d="M-90,156 l-8,-2 l2,10Z"/><path d="M92,156 l8,-2 l-2,10Z"/><path d="M-44,176 l-8,0 l3,9Z"/><path d="M48,178 l8,0 l-3,9Z"/></g>
+ <rect x="-22" y="86" width="44" height="12" rx="3" fill="#2e1f3a" stroke="#120a14" stroke-width="3"/>
+ <g stroke="#120a14" stroke-width="3"><rect x="-12" y="20" width="24" height="68" fill="#3a2848"/></g>
+ <g stroke="#120a14" stroke-width="2"><path d="M-12,30h24M-12,40h24M-12,50h24M-12,60h24M-12,70h24M-12,80h24"/></g>
+ <rect x="-18" y="12" width="36" height="10" rx="3" fill="#2e1f3a" stroke="#120a14" stroke-width="3"/>
+ <path d="M0,-70 L48,-42 L48,0 L0,14 L-48,0 L-48,-42Z" fill="#2e1f3a" stroke="#120a14" stroke-width="3.5" stroke-linejoin="round"/>
+ <path d="M0,-70 L48,-42 L0,-26Z" fill="#4c3862"/><path d="M0,-70 L-48,-42 L0,-26Z" fill="#3c2a50"/>
+ <path d="M0,-26 L48,-42 L48,0 L0,14Z" fill="#241830"/>
+ <g fill="none" stroke="#120a14" stroke-width="2.5"><path d="M0,-26 L0,14"/><path d="M-48,-42 L0,-26 L48,-42"/></g>
+ <path d="M-36,-40 L-6,-58" stroke="#9fd7ff" stroke-width="2.5" opacity="0.6"/><path d="M48,-42 L48,0" stroke="#9fd7ff" stroke-width="2" opacity="0.5"/><g fill="#2e1f3a" stroke="#120a14" stroke-width="2"><path d="M0,-70 l-4,-14 l9,10Z"/><path d="M48,-42 l12,-8 l-4,12Z"/><path d="M-48,-42 l-12,-8 l4,12Z"/></g>
+ </g>
+ <animateTransform attributeName="transform" type="translate" values="890,170;890,182;890,170" dur="5s" repeatCount="indefinite"/>
+</g>
+</svg>`;
+['A','B','C'].forEach((id,i)=>{HUD(id,SVG.replace('id="s"',i?`id="s${i}"`:'id="s"'))});
+
+const NS='http://www.w3.org/2000/svg',$=id=>document.getElementById(id);
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(p||$('s')).appendChild(e);return e;}
+// painterly ground strokes inside the cell
+const cols=['#f0b48c','#d98468','#b65f4f','#f6c9a0','#c87760','#e99b78'];
+for(let i=0;i<900;i++){const x=60+rnd()*840,y=130+rnd()*440,l=8+rnd()*22,a=-0.35+rnd()*0.3,c=cols[Math.floor(rnd()*cols.length)];
+ el('path',{d:`M${x},${y} q${l/2},${-3+rnd()*6} ${l},${l*a}`,stroke:c,'stroke-width':1.5+rnd()*2.5,fill:'none','stroke-linecap':'round',opacity:0.55},$('strokes'));}
+// outside: dark wasteland hatching
+const oc=['#5a2c2a','#7d4234','#3e1f22','#94563c'];
+for(let i=0;i<500;i++){const x=rnd()*960,y=200+rnd()*400,l=10+rnd()*30;
+ el('path',{d:`M${x},${y} l${l},${-l*0.25}`,stroke:oc[Math.floor(rnd()*4)],'stroke-width':1+rnd()*2,opacity:0.6,'stroke-linecap':'round'},$('outside'));}
+// membrane: ribbed wall of lipid heads along the cell edge
+const mem=$('membrane');const N=86;
+for(let i=0;i<N;i++){const t=i/N*Math.PI*2,x=480+Math.cos(t)*420,y=350+Math.sin(t)*215-(Math.sin(t)<0?0:0);
+ const r=11+(Math.sin(t)>0?4:0);
+ el('ellipse',{cx:x,cy:y,rx:r,ry:r*0.8,fill:Math.sin(t)>0?'#e8957a':'#c06a58',stroke:'#2a1418','stroke-width':2.2},mem);
+ el('ellipse',{cx:x-r*0.3,cy:y-r*0.35,rx:r*0.35,ry:r*0.2,fill:'#ffd8c4',opacity:0.8},mem);}
+// ATP synthase towers
+function tower(x,y,s){const g=el('g',{transform:`translate(${x},${y}) scale(${s})`,filter:'url(#ink)'},$('towers'));
+ el('ellipse',{cx:4,cy:8,rx:40,ry:12,fill:'#5a2a3a',opacity:0.4},g);
+ el('path',{d:'M-30,0 Q-30,-16 0,-16 Q30,-16 30,0 Q30,12 0,12 Q-30,12 -30,0Z',fill:'#7a5a96',stroke:'#2a1418','stroke-width':3},g);
+ for(let i=-2;i<=2;i++)el('path',{d:`M${i*11},-15 v26`,stroke:'#2a1418','stroke-width':2},g);
+ el('rect',{x:-7,y:-80,width:14,height:66,fill:'#e0a64a',stroke:'#2a1418','stroke-width':3},g);
+ el('path',{d:'M-7,-60 l14,-6 M-7,-44 l14,-6 M-7,-28 l14,-6',stroke:'#2a1418','stroke-width':2},g);
+ el('path',{d:'M24,-4 Q34,-50 18,-96',fill:'none',stroke:'#2a1418','stroke-width':8,'stroke-linecap':'round'},g);
+ el('path',{d:'M24,-4 Q34,-50 18,-96',fill:'none',stroke:'#efd2b6','stroke-width':4,'stroke-linecap':'round'},g);
+ [[-20,-100,'#c4738f'],[20,-100,'#8f4a6c'],[0,-118,'#c4738f']].forEach(([cx,cy,f])=>{
+   el('circle',{cx,cy,r:24,fill:f,stroke:'#2a1418','stroke-width':3},g);
+   el('ellipse',{cx:cx-8,cy:cy-9,rx:7,ry:4,fill:'#f8d0dc'},g);});
+}
+tower(690,300,0.9);tower(760,420,1.0);tower(640,470,0.8);
+// molecules: glucose (pink dots) flowing into the mitochondrion, ATP (amber) out to the towers
+const mol=$('mol');
+function flow(path,col,n,dur,shape){for(let i=0;i<n;i++){const g=el('g',{},mol);
+ if(shape==='tri')el('path',{d:'M0,-7 L7,5 L-7,5Z',fill:col,stroke:'#2a1418','stroke-width':1.5},g);
+ else el('circle',{r:16,fill:col,opacity:0.35},g);el('circle',{r:6,fill:col,stroke:'#2a1418','stroke-width':1.5},g);
+ const m=el('animateMotion',{dur:dur+'s',repeatCount:'indefinite',begin:(-i*dur/n)+'s',path},g);}}
+flow('M120,420 C220,380 300,390 380,370',  '#f2a7bf',5,6);
+flow('M600,330 C640,300 660,260 690,250','#ffb347',4,4);
+flow('M620,370 C680,380 720,360 760,330','#ffb347',4,4.5);
+flow('M260,200 C330,170 420,190 470,250','#a7d08c',3,7,'tri');
+
+const H=el('g',{opacity:0.55,stroke:'#2a1418','stroke-width':1.4,'stroke-linecap':'round'});
+function hatch(x,y,w,h,n){for(let i=0;i<n;i++){const xx=x+rnd()*w,yy=y+rnd()*h;el('path',{d:`M${xx},${yy} l12,-6`},H);}}
+hatch(150,320,200,30,40);hatch(380,390,260,30,50);hatch(280,480,90,18,14);hatch(620,320,60,14,10);hatch(700,440,80,16,12);hatch(600,490,60,12,10);
+// warm rim light on the sunward side of the big organelles
+el('path',{d:'M300,196 Q360,205 365,300',fill:'none',stroke:'#ffd9a0','stroke-width':4,opacity:0.75,filter:'url(#ink)','stroke-linecap':'round'});
+el('path',{d:'M565,306 Q640,295 638,345',fill:'none',stroke:'#ffd9a0','stroke-width':4,opacity:0.75,filter:'url(#ink)','stroke-linecap':'round'});
+$('s').appendChild($('phage'));
+
+['A','B','C'].forEach((id,i)=>{if(i){const t=document.getElementById('s'+i);t.replaceWith(document.getElementById('s').cloneNode(true));}});
+['A','B','C'].forEach(id=>HUD(id,'<div class="grit"></div><div class="vig"></div>'));
+// ---------- A comic panels
+HUD('A',`<div class="ab" style="left:10px;top:10px;display:flex;gap:6px">${RES.map(([k,n,v,c],i)=>`<div class="cp" style="padding:3px 7px;font-size:13px;transform:rotate(${i%2?1:-1}deg);display:flex;gap:4px;align-items:center">${sym(k,c)}<b>${v}</b></div>`).join('')}</div>
+<div class="ab cp cap" style="right:10px;top:10px;padding:4px 9px;font-size:12px;transform:rotate(1deg)">Day 12 · ❚❚ <u>1×</u> 2× 3×</div>
+<div class="ab bubble" style="left:330px;top:42px;width:130px">ATP SYNTHASE!<br><span style="font-size:11px">3 protons in, 1 ATP out. 2.5/s</span></div>
+<svg class="ab" style="left:0;top:0" width="640" height="400"><path d="M410,92 L452,118 L425,96Z" fill="#fffaf0" stroke="#150a0c" stroke-width="3" stroke-linejoin="round"/></svg>
+<svg class="ab" style="left:520px;top:30px" width="110" height="70"><path d="M55,2 L64,20 L84,8 L80,28 L106,28 L86,40 L100,60 L76,52 L70,68 L58,52 L40,66 L40,48 L14,56 L28,38 L4,28 L30,24 L22,6 L44,18Z" fill="#2e1f3a" stroke="#f3e2bf" stroke-width="3"/><text x="55" y="42" text-anchor="middle" font-family="Marker Felt,Chalkboard SE,cursive" font-size="15" fill="#f3e2bf">VIRUS!</text></svg>
+<div class="ab" style="left:50%;transform:translateX(-50%);bottom:10px;display:flex;gap:6px">${BUILD.map(([k,n],i)=>`<div class="cp cap" style="width:78px;height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;gap:2px;transform:rotate(${(i%3-1)*1.2}deg);${i==2?'background-color:#ffcf7a;':''}">${ICON[k]}${n}</div>`).join('')}</div>`);
+// ---------- B living frames
+HUD('B',`<div class="ab vein" style="left:8px;top:10px;width:330px;height:46px"></div>
+${RES.map(([k,n,v,c],i)=>`<div class="ab pod" style="left:${16+i*64}px;top:6px;width:56px;height:52px;${k==='atp'?'background:radial-gradient(circle at 35% 28%,#fff4c8 0 8%,#ffc35a 25%,#c7701c 70%,#6a3008);box-shadow:inset -4px -5px 0 rgba(80,30,0,.45),0 0 14px #ffaa3c;':''}">${sym(k,'#fff3ea')}<span>${v}</span></div>`).join('')}
+<div class="ab pod" style="right:12px;top:10px;width:110px;height:36px;border-radius:30px">❚❚ &nbsp;1× · 2× · 3×</div>
+<div class="ab memb" style="left:380px;top:70px;width:150px;padding:14px 16px"><b style="font-size:13px">ATP synthase</b><br>3 protons in, 1 ATP out<br><span style="color:#ffb347">▲ 2.5 ATP/s</span></div>
+<div class="ab vein" style="left:70px;right:70px;bottom:6px;height:74px;border-radius:40px 40px 20px 20px"></div>
+<div class="ab" style="left:84px;bottom:12px;display:flex;gap:10px">${BUILD.map(([k,n],i)=>`<div class="pod" style="width:78px;height:62px;flex-direction:column;font-size:9.5px;${i==2?'box-shadow:0 0 0 3px #ffb347,0 0 14px #ffaa3c;':''}">${ICON[k]}${n}</div>`).join('')}</div>
+<div class="ab pod" style="left:520px;top:220px;width:92px;height:40px;background:radial-gradient(circle at 35% 28%,#6a5080 0 8%,#2e1f3a 45%,#120a14);color:#e9dcff;animation:none">⚠ Phage!</div>`);
+// ---------- C field journal
+HUD('C',`<div class="ab paper" style="left:10px;top:10px;width:118px;padding:10px 12px;font-size:13px;line-height:1.55;transform:rotate(-2deg)"><div class="pin" style="left:54px;top:3px"></div><u>Stores</u><br>${RES.map(([k,n,v,c])=>`${sym(k,c)} ${n} … ${v}`).join('<br>')}</div>
+<div class="ab paper" style="right:12px;top:10px;padding:6px 12px;font-size:13px;transform:rotate(1.5deg)">day 12 &nbsp; ❚❚ <u>1×</u> 2× 3×</div>
+<svg class="ab" style="left:0;top:0" width="640" height="400"><path d="M466,124 C500,90 520,80 540,84" fill="none" stroke="#ecdcb8" stroke-width="2" stroke-dasharray="1 0"/><circle cx="466" cy="124" r="3" fill="#ecdcb8"/>
+<ellipse cx="596" cy="140" rx="44" ry="72" fill="none" stroke="#c0392b" stroke-width="3" transform="rotate(8 596 140)"/></svg>
+<div class="ab paper" style="left:470px;top:60px;width:104px;padding:8px 10px;font-size:12px;line-height:1.35;transform:rotate(2deg)"><div class="pin" style="left:46px;top:2px"></div><b>ATP synthase</b><br>3 protons in → 1 ATP<br><span style="color:#a0521a">2.5 per sec.</span></div>
+<div class="ab" style="left:540px;top:222px;color:#e05a4a;font-family:Noteworthy,cursive;font-size:15px;transform:rotate(-6deg);text-shadow:0 1px 2px #000">phage!! ↑</div>
+<div class="ab" style="left:50%;transform:translateX(-50%);bottom:8px;display:flex;gap:8px">${BUILD.map(([k,n],i)=>`<div class="paper" style="width:82px;height:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;transform:rotate(${(i%3-1)*2}deg) translateY(${i==2?-8:0}px)">${ICON[k]}${n}</div>`).join('')}</div>`);
+</script></body></html>
