@@ -18,7 +18,10 @@ The game designer, the reviewers and the playtester read this file.
   from; only on hard can the cell die.
 - **Real biology as a guide.** Names and roles are real and roughly right; the rules simplify freely wherever
   that makes the game more fun.
-- **A clear end.** The first version ends when the cell becomes the first multicellular organism.
+- **A clear end.** The first version ends when the cell becomes the first multicellular organism. Later stages
+  (not in the first version) bind cells together into higher-order organisms; there the building blocks and
+  tasks may change, for example from organelles inside one cell to specialised cells inside a body. The first
+  version should not rule that out, but builds nothing for it yet.
 - **It is not** a combat game (the player never fights directly; defence comes from what the cell builds) and
   not a quiz or teaching app (biology is the setting, never tested; players learn by playing, without lessons).
 
