@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The headless host of the game rules: unit tests, replays and bots, with no Unity and no NuGet packages.
+       It compiles the same Cytocoon.Core sources that Unity compiles, at Unity's C# version. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>Cytocoon.Sim</RootNamespace>
+    <AssemblyName>Cytocoon.Sim</AssemblyName>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../unity/Assets/Cytocoon/Core/**/*.cs" LinkBase="Core" />
+    <Compile Include="*.cs" />
+    <Compile Include="Tests/**/*.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,84 @@
+# Text is stored with LF on every machine (macOS here, Windows for the collaborator).
+* text=auto eol=lf
+
+# Code, data and docs
+*.cs     text eol=lf diff=csharp
+*.py     text eol=lf diff=python
+*.ps1    text eol=crlf
+*.cmd    text eol=crlf
+*.bat    text eol=crlf
+*.md     text eol=lf
+*.json   text eol=lf
+*.txt    text eol=lf
+*.replay text eol=lf
+*.asmdef text eol=lf
+*.csproj text eol=lf
+
+# Unity YAML (Force Text serialization): text, merged line by line like code. To use Unity's smart
+# merge instead, configure UnityYAMLMerge locally (git config merge.unityyamlmerge.driver ...) and add
+# merge=unityyamlmerge in .git/info/attributes; without that driver git merges these as plain text.
+*.unity      text eol=lf
+*.prefab     text eol=lf
+*.asset      text eol=lf
+*.meta       text eol=lf
+*.mat        text eol=lf
+*.anim       text eol=lf
+*.controller text eol=lf
+*.overrideController text eol=lf
+*.physicMaterial text eol=lf
+*.physicsMaterial2D text eol=lf
+*.playable   text eol=lf
+*.mask       text eol=lf
+*.brush      text eol=lf
+*.flare      text eol=lf
+*.fontsettings text eol=lf
+*.guiskin    text eol=lf
+*.giparams   text eol=lf
+*.renderTexture text eol=lf
+*.spriteatlas text eol=lf
+*.terrainlayer text eol=lf
+*.mixer      text eol=lf
+*.shadervariants text eol=lf
+*.preset     text eol=lf
+*.inputactions text eol=lf
+*.uss        text eol=lf
+*.uxml       text eol=lf
+*.shader     text eol=lf
+*.hlsl       text eol=lf
+*.cginc      text eol=lf
+
+# Binaries: never converted, never merged
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.psd   binary
+*.tga   binary
+*.tif   binary
+*.tiff  binary
+*.exr   binary
+*.hdr   binary
+*.aseprite binary
+*.ase   binary
+*.wav   binary
+*.ogg   binary
+*.mp3   binary
+*.aif   binary
+*.aiff  binary
+*.flac  binary
+*.mp4   binary
+*.mov   binary
+*.ttf   binary
+*.otf   binary
+*.fbx   binary
+*.blend binary
+*.obj   binary
+*.dll   binary
+*.so    binary
+*.dylib binary
+*.a     binary
+*.bundle binary
+*.pdf   binary
+*.zip   binary
+*.cubemap binary
+*.unitypackage binary

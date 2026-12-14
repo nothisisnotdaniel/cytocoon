@@ -1,0 +1,160 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using Cytocoon.Core;
+using Cytocoon.Game;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace Cytocoon.EditorTools
+{
+    /// <summary>
+    /// Batchmode entry points called by adapter.py through -executeMethod. Arguments come as
+    /// "-cytocoonX value" pairs. Each ends the editor with EditorApplication.Exit: 0 ok, 1 failed, 2 bad arguments,
+    /// 3 a build module is missing. Output goes only to the path given by -cytocoonOut (under build/, git-ignored).
+    /// </summary>
+    public static class Commands
+    {
+        public const string MainScene = "Assets/Scenes/Main.unity";
+
+        static string Arg(string name, string fallback = null)
+        {
+            string[] a = Environment.GetCommandLineArgs();
+            for (int i = 0; i < a.Length - 1; i++) if (a[i] == name) return a[i + 1];
+            return fallback;
+        }
+
+        static void Done(int code, string message)
+        {
+            if (code == 0) Debug.Log("CYTOCOON: " + message);
+            else Debug.LogError("CYTOCOON: " + message);
+            EditorApplication.Exit(code);
+        }
+
+        /// <summary>-cytocoonTarget macos|windows|ios -cytocoonOut DIR -cytocoonReplays DIR</summary>
+        public static void Build()
+        {
+            try
+            {
+                string target = Arg("-cytocoonTarget", "macos");
+                string outDir = Path.GetFullPath(Arg("-cytocoonOut", "../build/" + target));
+                BuildTarget bt;
+                BuildTargetGroup group;
+                string path, module;
+                switch (target)
+                {
+                    case "macos": bt = BuildTarget.StandaloneOSX; group = BuildTargetGroup.Standalone; path = Path.Combine(outDir, "Cytocoon.app"); module = "Mac Build Support"; break;
+                    case "windows": bt = BuildTarget.StandaloneWindows64; group = BuildTargetGroup.Standalone; path = Path.Combine(outDir, "Cytocoon.exe"); module = "Windows Build Support (Mono)"; break;
+                    case "ios": bt = BuildTarget.iOS; group = BuildTargetGroup.iOS; path = Path.Combine(outDir, "xcode"); module = "iOS Build Support"; break;
+                    default: Done(2, "unknown target '" + target + "' (macos, windows, ios)"); return;
+                }
+                if (!BuildPipeline.IsBuildTargetSupported(group, bt))
+                {
+                    Done(3, "the " + target + " build needs the Unity module '" + module + "' for " + Application.unityVersion + ": install it in Unity Hub (Installs, Add modules)");
+                    return;
+                }
+                RunReplays(Arg("-cytocoonReplays"), Path.Combine(outDir, "unity-replays.json"));
+                var options = new BuildPlayerOptions
+                {
+                    scenes = new[] { MainScene },
+                    locationPathName = path,
+                    target = bt,
+                    targetGroup = group,
+                    options = BuildOptions.None
+                };
+                BuildReport report = BuildPipeline.BuildPlayer(options);
+                if (report.summary.result != BuildResult.Succeeded)
+                {
+                    Done(1, target + " build " + report.summary.result + " with " + report.summary.totalErrors + " error(s)");
+                    return;
+                }
+                Done(0, target + " build ok: " + path + " (" + report.summary.totalSize + " bytes)");
+            }
+            catch (Exception e)
+            {
+                Done(1, "build crashed: " + e);
+            }
+        }
+
+        /// <summary>
+        /// Runs every replay in dir under Unity's own C# runtime and writes {file: {outcome, frames, checksum}}, so
+        /// the runner can check that Unity and the headless .NET host agree on the rules.
+        /// </summary>
+        static void RunReplays(string dir, string outFile)
+        {
+            var sb = new StringBuilder("{");
+            if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
+            {
+                var files = new List<string>(Directory.GetFiles(dir, "*.replay"));
+                files.Sort(string.CompareOrdinal);
+                GameData data = GameLoop.LoadData();
+                for (int i = 0; i < files.Count; i++)
+                {
+                    RunResult r = Runs.Replay(Replay.Parse(File.ReadAllText(files[i])), data);
+                    if (i > 0) sb.Append(", ");
+                    sb.Append(Json.Str(Path.GetFileName(files[i]))).Append(": {\"outcome\": ").Append(Json.Str(Outcomes.Id(r.Outcome)))
+                      .Append(", \"frames\": ").Append(r.Frames).Append(", \"checksum\": ").Append(Json.Str(r.Checksum)).Append('}');
+                }
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(outFile));
+            File.WriteAllText(outFile, sb.Append("}\n").ToString());
+        }
+
+        /// <summary>-cytocoonScene start -cytocoonMoment first-frame|grown|virus -cytocoonOut FILE.png</summary>
+        public static void Shot()
+        {
+            try
+            {
+                string scene = Arg("-cytocoonScene", "start"), moment = Arg("-cytocoonMoment", "first-frame");
+                string file = Path.GetFullPath(Arg("-cytocoonOut", "../build/shots/" + scene + "-" + moment + ".png"));
+                if (scene != "start") { Done(2, "unknown scene '" + scene + "' (start)"); return; }
+                EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
+                var loop = UnityEngine.Object.FindFirstObjectByType<GameLoop>();
+                if (loop == null) { Done(1, MainScene + " has no GameLoop"); return; }
+                var cam = loop.viewCamera != null ? loop.viewCamera : Camera.main;
+                var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
+                cam.targetTexture = rt;
+                loop.Begin(1);
+                switch (moment)
+                {
+                    case "first-frame":
+                        loop.Tick(InputFrame.None);
+                        break;
+                    case "grown":
+                    case "virus":
+                    {
+                        Difficulty d;
+                        IPolicy bot = Policies.Create("greedy", 1, out d);
+                        for (int i = 0; i < 20000 && !loop.Session.Done; i++)
+                        {
+                            loop.Tick(bot.Decide(loop.Session.View));
+                            if (moment == "grown" && loop.Session.View.Divisions >= 2) break;
+                            if (moment == "virus" && loop.Session.View.Viruses >= 2) break;
+                        }
+                        break;
+                    }
+                    default: Done(2, "unknown moment '" + moment + "' (first-frame, grown, virus)"); return;
+                }
+                loop.Render();
+                cam.Render();
+                var prev = RenderTexture.active;
+                RenderTexture.active = rt;
+                var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                tex.Apply();
+                RenderTexture.active = prev;
+                cam.targetTexture = null;
+                Directory.CreateDirectory(Path.GetDirectoryName(file));
+                File.WriteAllBytes(file, tex.EncodeToPNG());
+                Done(0, "shot " + file);
+            }
+            catch (Exception e)
+            {
+                Done(1, "shot crashed: " + e);
+            }
+        }
+    }
+}

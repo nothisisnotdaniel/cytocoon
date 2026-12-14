@@ -1,0 +1,17 @@
+{
+    "name": "Cytocoon.Game",
+    "rootNamespace": "Cytocoon.Game",
+    "references": [
+        "Cytocoon.Core",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

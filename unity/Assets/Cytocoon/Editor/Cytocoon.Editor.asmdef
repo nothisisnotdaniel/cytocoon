@@ -1,0 +1,19 @@
+{
+    "name": "Cytocoon.Editor",
+    "rootNamespace": "Cytocoon.EditorTools",
+    "references": [
+        "Cytocoon.Core",
+        "Cytocoon.Game"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
