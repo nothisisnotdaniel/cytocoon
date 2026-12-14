@@ -10,4 +10,5 @@ Marks: `[ ]` open, `[x]` done, `[?]` proposed by the factory (change it to `[ ]`
 and its file), `[h]` a task for you. `(after: #3)` waits until item 3 is done. The line
 `- [stop] Auto stops here` ends `/game auto`.
 - [ ] [#1](backlog/001-set-up-the-adapter.md) Set up the adapter
+- [ ] [#2](backlog/002-prototype-three-ways-to-texture-the.md) Prototype three ways to texture the mitochondrion (after: #1)
 
