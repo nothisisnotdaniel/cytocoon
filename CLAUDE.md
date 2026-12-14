@@ -7,9 +7,16 @@ behind the adapter section is `docs/adapter.md` in the factory root.
   into growth until the cell becomes the first multicellular organism. The pillars, budgets and targets are in `GAME.md`, the
   style in `ART.md`, the asset ledger in `ASSETS.md`.
 - **Engine:** Unity 6000.3.29f1. **Language:** C# (Unity, and a .NET 10 host for the rules), Python 3 runner.
-- **Layout:** where the game code, the tests, the data files, the assets and the runner script live. The
-  adapter job fills this in.
-- **Style:** naming, formatting, libraries to prefer or avoid, and anything reviewers should enforce.
+- **Layout:** `unity/` is the Unity project. `unity/Assets/Cytocoon/Core/` holds the rules (plain C#, namespace
+  `Cytocoon.Core`: `Game`, `Rng`, `Hash`, `InputFrame`, `Session`, `Replay`, `Bots`, `Runs`, `Tuning`,
+  `Observation`); `unity/Assets/Cytocoon/Game/` the MonoBehaviours (`GameLoop`, `PlatformInput`, `CellView`,
+  `Hud`); `unity/Assets/Cytocoon/Editor/` the batchmode entry points (`Commands.Build`, `Commands.Shot`,
+  `ProjectSetup.Apply`); `unity/Assets/Scenes/Main.unity` the one scene. `sim/` is the .NET 10 host that compiles
+  Core without Unity (`sim/Program.cs`; tests in `sim/Tests/`). Tuning is `unity/Assets/StreamingAssets/data/tuning.txt`;
+  art goes to `unity/Assets/Art/`. `adapter.py` is the runner; `playtest/` the bot config and replays.
+- **Style:** C# 9 in Core (the .NET host builds with `LangVersion` 9, Unity's level); four-space indent, PascalCase
+  types and members, camelCase locals and private fields. No NuGet packages and no Unity packages beyond
+  `manifest.json`. Commit every `.meta` file with its asset. Core never references UnityEngine.
 - **Git:** `develop` is the working branch: factory work branches off it as `factory/<job-id>` (prototypes as
   `proto/<job-id>`) and is merged back with `--no-ff`. `main` holds releases only. With the merge setting `pr`
   for this game in the factory's `factory/projects.json`, an approved job ends in a pull request into
@@ -19,16 +26,33 @@ behind the adapter section is `docs/adapter.md` in the factory root.
 
 engine: Unity 6000.3.29f1
 language: C# (Unity, and a .NET 10 host for the rules), Python 3 runner
-platforms:
-build:
-test:
-replay:
-bots:
-shot:
-run:
-assets: assets
-data: data
-reference-profile:
+platforms: macOS and Windows (keyboard and mouse), iOS
+build: `python3 adapter.py build`
+test: `python3 adapter.py test`
+replay: `python3 adapter.py replay`
+bots: `python3 adapter.py bots`
+shot: `python3 adapter.py shot`
+run: `python3 adapter.py run`
+assets: unity/Assets/Art
+data: unity/Assets/StreamingAssets/data
+reference-profile: this Mac (Apple silicon), headless .NET 10 host: frameMs is the time of one fixed update of the rules (no rendering), memoryMb the host process's peak working set
+
+- `build` takes a target, default the machine's own: `build macos`, `build windows` (needs Windows Build
+  Support), `build ios` (Xcode project export only). Players land in `build/<target>/`. Every build first replays
+  `playtest/replays/*.replay` inside Unity and fails if a checksum differs from the .NET host. Logs go to
+  `build/logs/`. `CYTOCOON_UNITY` and `CYTOCOON_DOTNET` override where the runner finds Unity and `dotnet`.
+- `test`, `replay` and `bots` run the rules in the .NET host (`sim/`), without Unity. Bot policies: `random`
+  and `greedy` (both on normal), `random-<difficulty>`, `greedy-easy`, `greedy-normal`, `greedy-hard`. Bot runs
+  stop at 30 minutes of game time (`timeout`). Each run also reports its `checksum`.
+- `record --seed <s> --policy <p> --out <file>` (a runner command, not a factory one) records a bot run as a
+  replay; `001-smoke.replay` is `record --seed 1 --policy greedy --out playtest/replays/001-smoke.replay`.
+- `shot` renders the scene's camera in the Unity editor (batchmode with graphics, offscreen) to
+  `build/shots/<scene>-<moment>.png` at 1280x720. Scene `start`; moments `first-frame`, `grown` (a greedy normal
+  seed-1 run after its second division) and `virus` (the same run once two viruses are in). The OnGUI HUD
+  is not in shots.
+- `run` starts `build/macos/Cytocoon.app` (`build/windows/Cytocoon.exe` on Windows), building it first if missing.
+- In the game: keys 1-5 build (transporter, mitochondrion, ribosome, vacuole, lysosome), Space pauses, Tab
+  changes speed (1x, 2x, 3x). Replays of human games go to the player's `persistentDataPath/replays`.
 
 ## Determinism rules
 
@@ -39,4 +63,25 @@ reference-profile:
 - Iteration that reaches the game state has a fixed order.
 - A replay prints a checksum of the final game state; two runs of the same replay match.
 - A run with no progress and no state change for 600 fixed-update frames ends as `softlock`.
-- Engine-specific rules: added by the adapter job.
+- Game rules live only in `unity/Assets/Cytocoon/Core/` (namespace `Cytocoon.Core`): plain C# with no
+  `UnityEngine` and no `UnityEditor`; the asmdef's `noEngineReferences` and the .NET host both enforce it.
+  MonoBehaviours only call `Session.Tick`, read `Observation` to draw, and read devices in `PlatformInput`.
+- One fixed step is one `Game.Step` (60 per second). `GameLoop` steps from its own accumulator; pause and
+  speed (1x-3x) only change how many steps it runs per rendered frame, never the rules. Never put rules in
+  `Update`, `FixedUpdate`, coroutines, physics callbacks, animation events or timers, and never let rules read
+  `Time.*`, `DateTime`, `Stopwatch`, `Environment.TickCount` or the frame rate (hosts may use a clock only to
+  measure frame times, outside the rules).
+- The only random source is `Game.Random` (`Cytocoon.Core.Rng`, SplitMix64, seeded once per run and stored in
+  the replay). `System.Random`, `UnityEngine.Random`, `Guid.NewGuid` and hash codes of objects or strings are
+  banned in rules. Bots draw from their own `Rng`, never the game's.
+- Rules use whole numbers only (molecules in thousandths, frames): no `float` or `double` in game state, so
+  Mono (Unity), IL2CPP (iOS) and CoreCLR (.NET host) agree. A `double` may only be derived for output
+  (progress, rates shown, interpolation). No Unity physics in rules.
+- Iterate game state in a fixed order: lists and arrays in insertion or index order. Never iterate a
+  `Dictionary`, `HashSet` or `Hashtable` into the game state, and never sort with an unstable key.
+- Every state that decides play is in `Game.StateHash` (the checksum); new state must be added there. The
+  softlock watch uses `StateHash(false)`, which leaves out the frame counter and timers that tick on their own.
+- Parsing and formatting use `CultureInfo.InvariantCulture`; no text from the system locale reaches the rules.
+- Data files are read by the host and handed to the rules as text (`GameData`); the rules never touch files.
+- A change that alters play changes the checksum: `CoreTests.GoldenChecksum` and the replays' expect files
+  show it; update the golden value only on purpose.

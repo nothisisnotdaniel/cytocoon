@@ -1,6 +1,6 @@
 {
   "adapterCheck": {"replay": "playtest/replays/001-smoke.replay", "seed": 1, "runs": 1, "policy": "random", "scene": "start", "moment": "first-frame"},
-  "baseline": {"seed": 1, "runs": 20, "policies": ["random", "greedy"]},
-  "timeouts": {"build": 600, "test": 600, "replay": 120, "bots": 600, "shot": 120},
-  "shots": [{"scene": "start", "moment": "first-frame"}]
+  "baseline": {"seed": 1, "runs": 20, "policies": ["random", "greedy-easy", "greedy-normal", "greedy-hard"]},
+  "timeouts": {"build": 900, "test": 600, "replay": 120, "bots": 600, "shot": 180},
+  "shots": [{"scene": "start", "moment": "first-frame"}, {"scene": "start", "moment": "grown"}, {"scene": "start", "moment": "virus"}]
 }

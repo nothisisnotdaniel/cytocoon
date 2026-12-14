@@ -1,0 +1,37 @@
+# Unity (the project lives in unity/)
+/unity/[Ll]ibrary/
+/unity/[Tt]emp/
+/unity/[Oo]bj/
+/unity/[Bb]uild/
+/unity/[Bb]uilds/
+/unity/[Ll]ogs/
+/unity/[Uu]ser[Ss]ettings/
+/unity/[Mm]emoryCaptures/
+/unity/[Rr]ecordings/
+/unity/*.csproj
+/unity/*.sln
+/unity/*.slnx
+/unity/*.suo
+/unity/*.user
+/unity/*.pidb
+/unity/*.booproj
+/unity/*.unityproj
+/unity/.vscode/
+/unity/Assets/Plugins/Editor/JetBrains*
+/unity/Assets/StreamingAssets/aa*
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+crashlytics-build.properties
+# The headless .NET host
+/sim/bin/
+/sim/obj/
+# IDEs and OS
+.vs/
+.idea/
+.DS_Store
+Thumbs.db
+__pycache__/
+# Factory and adapter outputs: players, the .NET host, logs, screenshots (build/), playtest output
+/build/
+/playtest/out/

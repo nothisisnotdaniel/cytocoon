@@ -1,0 +1,72 @@
+# Cytocoon rules tuning (placeholder economy from the adapter job; feature jobs replace it).
+# "key = whole number"; "easy.key", "normal.key", "hard.key" override a key on one difficulty.
+# Amounts are milli-molecules (1000 = one molecule) and rates are per fixed step (60 steps per second),
+# except costs and storage sizes, which are whole molecules. Percentages are whole percent.
+
+# The goal: the cell divides goalDivisions times and becomes multicellular.
+goalDivisions = 4
+divideAt = 150000            # biomass per division
+spaceBase = 6                # organelles the first cell holds
+spacePerDivision = 3         # more room after each division
+storageBase = 100            # molecules of each kind the cell can hold
+storagePerVacuole = 100
+
+# The start
+startGlucose = 40000
+startOxygen = 40000
+startAtp = 80000
+startAmino = 40000
+startTransporters = 1
+startMitochondria = 1
+startRibosomes = 1
+
+# Machines (per organelle and step)
+importGlucose = 40           # a transporter, at 100 % food outside
+importAmino = 22
+oxygenInflow = 200           # through the membrane, at 100 % oxygen outside
+mitoGlucose = 30             # a mitochondrion burns this ...
+mitoOxygen = 20              # ... with this ...
+mitoAtp = 300                # ... into this much ATP
+riboAmino = 20               # a ribosome turns amino acids ...
+riboAtp = 100                # ... and ATP ...
+riboBiomass = 20             # ... into growth
+upkeepAtp = 10               # every organelle, every step
+virusDrainAtp = 30           # every virus inside, every step
+
+# Health (0..1000): lost while the cell cannot pay its upkeep, regained otherwise
+starveDamage = 2
+heal = 1
+setbackHealth = 500          # easy and normal: at 0 health the newest organelle breaks down and health comes back to this
+canDie = 0
+hard.canDie = 1              # hard: at 0 health the cell dies
+
+# The outside: food and oxygen change every envFrames steps
+envFrames = 1800
+foodMin = 50
+foodMax = 120
+easy.foodMin = 70
+hard.foodMin = 35
+oxygenMin = 60
+oxygenMax = 120
+
+# Viruses: a chance every virusCheckFrames steps; they leave on their own after virusLifeFrames,
+# and each lysosome digests one every lysosomeFrames steps.
+virusCheckFrames = 60
+virusChance = 4
+easy.virusChance = 2
+hard.virusChance = 9
+virusMax = 6
+virusLifeFrames = 3600
+lysosomeFrames = 300
+
+# Build costs (whole molecules)
+transporterAtp = 40
+transporterAmino = 10
+mitochondrionAtp = 60
+mitochondrionAmino = 15
+ribosomeAtp = 50
+ribosomeAmino = 25
+vacuoleAtp = 30
+vacuoleAmino = 10
+lysosomeAtp = 50
+lysosomeAmino = 20
