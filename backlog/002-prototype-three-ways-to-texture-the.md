@@ -17,3 +17,4 @@ ART.md binds the look to the Gemini mockups. Code-made textures reach an estimat
 - The two Gemini images (B: a seamless texture sheet; C: the mitochondrion painted from the game camera, with a plain background) come from the owner before the job starts; put them in mock/gemini/ and record their prompts in mock/gemini/prompts.md.
 - Afterwards ART.md (Resolution and scale) names the winning approach, and the ledger rules for Gemini-painted textures are added if B or C wins.
 - The owner judges the result by eye; the prototype adds no rules and no bots.
+- The inputs are ready: B uses mock/gemini/texture-mitochondrion-hull-v1.jpg (it repeats about 2×2 inside itself), C uses mock/gemini/mitochondrion-iso-v1.jpg. In C the pipe legs and chimneys stick out of the bean, so the proxy mesh includes them (thin tubes or cut-out cards), or their paint lands on whatever lies behind.
