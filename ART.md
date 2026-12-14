@@ -65,7 +65,7 @@ molecules, never from another game's units or buildings.
 
 - **Style: living frames.** The UI is part of the organism: glossy, ink-outlined sacs hold the resources, a
   ribbed vein carries the build menu, the info panel is a membrane window. Danger shows as a dark bruise-purple
-  sac. See `mock/ui-styles.html`, style B.
+  sac. See `mock/gemini/hud-living-frames-v1.jpg`.
 - **Placement:** resources in a vein along the top left, time and speed (pause, 1×, 2×, 3×) top right, the build
   menu in a vein along the bottom, the info window floating next to what is selected. On iPhone the build menu
   folds into one button; everything stays inside the safe area.
@@ -92,11 +92,19 @@ molecules, never from another game's units or buildings.
 
 ## Mockups
 
-Paths are from the root of this repo. These show the direction, not the finished look: the game is 3D and more
-detailed. Use them for the mood, palette, shapes and UI style; where they and this file disagree, this file
-wins.
+Paths are from the root of this repo. Every mockup listed here is binding: a difference blocks a merge. Where
+this file and a binding mockup disagree, ask before choosing. The images are made with Gemini (licence own);
+the prompts are in `mock/gemini/prompts.md`.
 
 | Path | Shows | Status |
 |---|---|---|
-| `mock/comic-cell.html` | The comic cell: membrane, nucleus, mitochondrion, vacuole, ATP synthase towers, molecule flow, a phage landing | direction |
-| `mock/ui-styles.html` | Three HUD styles over the cell; **style B, living frames,** is the chosen one | direction (B) |
+| `mock/gemini/hud-living-frames-v1.jpg` | The game screen: the whole cell from the isometric camera with the living-frames HUD (resource sacs top left, speed top right, build vein at the bottom, info window by the selected ATP synthase, phage warning) | binding |
+| `mock/gemini/cell-v1.jpg` | The whole cell from the isometric camera: bead membrane, pierced nucleus dome with spires, ridged mitochondrion with chimneys and pipes, terraced ER, ribosome pods, vacuole lake, ATP synthase towers, amber molecule paths | binding |
+| `mock/gemini/cell-phage-v1.jpg` | The same view with a phage landing on the membrane (matte purple-black, spike legs) | binding |
+| `mock/gemini/atp-synthase-v1.jpg` | Zoomed into one machine: ATP synthase with a plum ring rotor in the membrane, ochre stalk, rose lobed head, an ATP popping out | binding |
+| `mock/gemini/membrane-attack-v1.jpg` | Concept: the membrane from inside, ATP synthase towers sparking, a phage piercing the wall | binding (look, shapes) |
+| `mock/gemini/mitochondrion-v1.jpg` | Concept: the mitochondrion as a smoking organic power plant, glowing folds inside, amber rivers | binding (look, shapes) |
+| `mock/gemini/vista-v1.jpg` | Concept: a vista across the cell's terraced landscape to the nucleus | binding (look, shapes) |
+
+The three concept shots use a low camera the game never has; they bind the look, the shapes and the mood, not
+the camera.

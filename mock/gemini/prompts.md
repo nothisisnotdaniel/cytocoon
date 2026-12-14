@@ -1,0 +1,43 @@
+# Gemini prompts for the Cytocoon concept art
+
+Gemini images count as licence own. Each image notes the prompt it came from.
+
+| Image | Prompt |
+|---|---|
+| `cell-v1.jpg` | 1, The cell (key art) |
+| `cell-phage-v1.jpg` | 2, A threat arriving (with `cell-v1.jpg` attached) |
+| `hud-living-frames-v1.jpg` | 4, The living frames HUD (with `cell-v1.jpg` attached) |
+| `mitochondrion-v1.jpg` | C1, Hero shot: the mitochondrion as a power plant |
+| `membrane-attack-v1.jpg` | C2, The membrane under attack |
+| `vista-v1.jpg` | C3, A wide vista over the living city |
+| `atp-synthase-v1.jpg` | 3, Zoomed into one machine |
+
+## 1. The cell (key art), 16:9
+
+Painted comic-book concept art, isometric view from above at about 35 degrees, of the inside of a single living cell imagined as an alien organic city. Thick hand-inked black outlines, 2–3 tone cel shading, glossy wet highlights, scratchy painterly brush texture, cross-hatched heavy shadows, dusky warm haze, dark vignette. Palette: dark warm maroon-brown surroundings (#2A1A1D to #4A2A2E), a soft round peach membrane made of glossy beads (#D9805F) enclosing everything, organelles in rose (#D682A0), plum (#70589A) and ochre (#D6A24C), one blue water vacuole (#6E8FB0). The organelles are living architecture but still recognisable as real biology: a domed nucleus with pores and ribbed spires, a folded bean-shaped mitochondrion like a ridged industrial hall with vents, small ribosome pods, clusters of ATP synthase towers (a stalk with a turning knobbed head) standing on the membrane like turbines. Glowing amber molecules (#FFAA3C) flow along paths between the machines, the only bright light in the scene. Calm, wondrous, alive, detailed. No text, no people, no creatures except the cell itself.
+
+## 2. A threat arriving, 16:9
+
+Same painted comic style and isometric view as the attached image. A bacteriophage virus is landing on the outside of the peach bead membrane: an icosahedral head on a ridged tail, standing on long spiky jointed tail fibres like legs, matte bruise purple-black (#2E1F3A) with no glow, swallowing the light around it, menacing by silhouette alone. Inside the cell the organelles keep working calmly with amber glowing molecules. Thick ink outlines, cel shading, cross-hatched shadows, dusky haze. No text.
+
+## 3. Zoomed into one machine, 16:9
+
+Painted comic-book concept art, close-up isometric view of a single ATP synthase inside a cell membrane, drawn as an alien organic machine: a plum-coloured ring rotor set into the peach bead membrane, a central ochre stalk, and a rose-coloured head of six rounded lobes that turns one notch at a time. Small amber glowing molecules (#FFAA3C) stream in at the base and a brighter amber molecule pops out of the head. Thick hand-inked outlines, 2–3 tone cel shading, glossy wet highlights, scratchy brush texture, hatched shadows, dark warm maroon haze background. Detailed, mechanical, alive. No text.
+
+## 4. The living frames HUD, 16:9 (attach image 1)
+
+Game screenshot mockup over the attached painted cell scene, for a calm tycoon game. The user interface looks grown from the organism, same ink-outlined comic style: top left, a ribbed dark-red vein holding five glossy round sacs, each with a simple white icon and a number (glucose 128, oxygen 64, amino acids 37, lipids 22, and a brighter glowing amber ATP sac 412); top right, a small glossy sac with pause, 1×, 2×, 3×; along the bottom, a long ribbed vein carrying five glossy sacs as the build menu, each with a small inked organelle icon and a label (Mitochondrion, Ribosome, ATP synthase highlighted with an amber glow, Vacuole, Nucleus); floating beside one ATP synthase, a dark membrane-shaped window with an ink outline and a peach rim, text "ATP synthase / 3 protons in, 1 ATP out / 2.5 ATP/s"; near the edge, a dark bruise-purple sac with a warning sign and "Phage!". Cream text (#F1E4D6) in a rounded, friendly sans-serif, clean and readable.
+
+## C1. Hero shot: the mitochondrion as a power plant, 16:9
+
+Epic painted concept art in a gritty comic-book style: a low camera angle standing on the floor inside a living cell, looking up at a colossal mitochondrion rising like an organic power plant. Its hull is a folded, ridged ochre shell with ribbed arches, vents breathing warm steam and pipe-like veins plugged into the ground; through tears in the hull its folded inner walls glow molten amber. Streams of glowing amber molecules pour toward it along channels in the floor like rivers of embers. In the dark foreground, huge glossy organic shapes are out of focus; in the far background, the nucleus looms through the haze, a vast pierced dome with bony spires, lit only at its rim. Dramatic chiaroscuro: the amber glow is the only strong light, everything else falls into deep maroon and plum shadow (#2A1A1D, #4A2A2E, #70589A), with rim light on wet surfaces. Heavy hand-inked outlines, cross-hatched shadows, scratchy textured brushwork, glossy wet highlights, floating particles and thick atmospheric haze, a sense of enormous scale. Moody, awe-inspiring, alive. No text, no people.
+
+## C2. The membrane under attack, 16:9
+
+Dramatic painted comic concept art seen from inside a living cell looking outward at its wall: a towering curved membrane of huge glossy peach beads (#D9805F) stretching overhead like a cathedral wall, with turbine-like ATP synthase towers growing from it, their knobbed heads turning and spitting amber sparks. On the other side of the thin translucent wall, the dark silhouette of a giant bacteriophage presses in: an angular faceted head, a ridged tail, long jointed spike legs gripping the membrane, matte bruise purple-black (#2E1F3A) and swallowing the light, its tail piercing through as the beads strain and dimple around it. Inside, a cold shadow falls across the warm glowing machinery. Strong contrast between warm amber light and the cold dark threat, volumetric haze, drifting particles, heavy ink lines, hatched shadows, scratchy paint texture, wet highlights. Tense, ominous, cinematic. No text.
+
+## C3. A wide vista over the living city, 21:9
+
+Wide cinematic painted concept art in a dark comic style: the vista from a high ridge inside a living cell at dusk, looking across a deep organic valley toward the nucleus, a colossal domed citadel of pierced bone-like lattice with tall spires and glowing pores, half veiled in warm haze. Below, a living industrial landscape: terraced folds of endoplasmic reticulum like stepped canyons, ribosome pods clustered like villages, a still blue vacuole lake (#6E8FB0) catching the glow, rivers of amber molecules (#FFAA3C) threading the valley like lit roads at night. A foreground ledge of dark glossy organic forms frames the view. Aerial perspective: near forms dark and crisp, distant ones pale and hazy. Deep maroon and plum shadows, rose and ochre structures (#D682A0, #D6A24C), dramatic rim light, thick hand-inked outlines, cross-hatching, scratchy brush texture, glossy wet highlights, floating spores. Majestic, mysterious, alive. No text, no people.
+
+Add when a result is too flat: cinematic lighting, extreme depth, strong foreground silhouettes, volumetric fog, high contrast, painterly concept art, highly detailed textures, gritty, moody.
