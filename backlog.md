@@ -1,0 +1,12 @@
+# Cytocoon backlog
+
+`/game next --project Cytocoon` runs the first open item, checks it off and records the job id.
+Each item is a user story in its own file under `backlog/`, numbered `NNN-slug.md`; the line links it as `#N`.
+The order of the lines is the priority. Add items with `python3 factory/tools/job.py add --project Cytocoon '<json>'`
+(or by hand: write the story file first, then the line), and keep a number once it is given.
+Each story has one `Category: <name>` line after its story sentence, one of: feature, content, tuning, adapter,
+bug, perf, a11y, ux, art, audio, tidy-up, test, ci, docs, security.
+Marks: `[ ]` open, `[x]` done, `[?]` proposed by the factory (change it to `[ ]` to approve, or delete the line
+and its file), `[h]` a task for you. `(after: #3)` waits until item 3 is done. The line
+`- [stop] Auto stops here` ends `/game auto`.
+
