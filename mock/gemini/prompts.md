@@ -13,6 +13,7 @@ Gemini images count as licence own. Each image notes the prompt it came from.
 | `atp-synthase-v1.jpg` | 3, Zoomed into one machine |
 | `session-v1.jpg` | S, A game session in progress (with `hud-living-frames-v1.jpg` and `cell-v1.jpg` attached); reference only, replaced by v2 |
 | `session-v2.jpg` | S with the lysosome fix below |
+| `texture-mitochondrion-hull-v1.jpg` | T1, Texture sheet for the mitochondrion (with `cell-v1.jpg` and `mitochondrion-v1.jpg` attached) |
 
 ## 1. The cell (key art), 16:9
 
