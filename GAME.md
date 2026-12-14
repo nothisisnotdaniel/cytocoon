@@ -1,5 +1,8 @@
 # Cytocoon
 
+A tycoon game inside a cell: build up one cell with real organelles until it becomes the first
+multicellular organism. The design decisions so far are idea #12 in the factory's `ideas.md`.
+
 Fill this in before the first feature job: the game designer, the reviewers and the playtester read it.
 
 ## Pillars
