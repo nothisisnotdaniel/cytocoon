@@ -3,7 +3,8 @@
 Every factory agent reads this file before working on Cytocoon. Keep it short and accurate. The contract
 behind the adapter section is `docs/adapter.md` in the factory root.
 
-- **What it is:** one or two sentences on the game. The pillars, budgets and targets are in `GAME.md`, the
+- **What it is:** a calm, real-time tycoon game inside a cell: build real organelles that turn real molecules
+  into growth until the cell becomes the first multicellular organism. The pillars, budgets and targets are in `GAME.md`, the
   style in `ART.md`, the asset ledger in `ASSETS.md`.
 - **Engine:** Unity 6000.3.29f1. **Language:** C# (Unity, and a .NET 10 host for the rules), Python 3 runner.
 - **Layout:** where the game code, the tests, the data files, the assets and the runner script live. The
