@@ -9,6 +9,6 @@ bug, perf, a11y, ux, art, audio, tidy-up, test, ci, docs, security.
 Marks: `[ ]` open, `[x]` done, `[?]` proposed by the factory (change it to `[ ]` to approve, or delete the line
 and its file), `[h]` a task for you. `(after: #3)` waits until item 3 is done. The line
 `- [stop] Auto stops here` ends `/game auto`.
-- [ ] [#1](backlog/001-set-up-the-adapter.md) Set up the adapter
+- [x] [#1](backlog/001-set-up-the-adapter.md) Set up the adapter → 047-unity-adapter-setup.d8f3a42eac05410691a7138c5746eecb
 - [ ] [#2](backlog/002-prototype-three-ways-to-texture-the.md) Prototype three ways to texture the mitochondrion (after: #1)
 
