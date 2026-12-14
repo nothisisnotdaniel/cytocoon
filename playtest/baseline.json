@@ -1,0 +1,1333 @@
+{
+  "sha": "cea74a62bc7a1cdd8f97362173b9ba9e3a61ee86",
+  "at": "2026-12-14T22:37:35Z",
+  "seed": 1,
+  "policies": {
+    "random": {
+      "runs": 20,
+      "crashes": 0,
+      "softlocks": 0,
+      "completionRate": 1.0,
+      "durationMedian": 498.25,
+      "deathsMean": 0,
+      "progressMean": 1,
+      "frameMsP95": 0.003,
+      "memoryMbMax": 46.156
+    },
+    "greedy-easy": {
+      "runs": 20,
+      "crashes": 0,
+      "softlocks": 0,
+      "completionRate": 1.0,
+      "durationMedian": 248.509,
+      "deathsMean": 0,
+      "progressMean": 1,
+      "frameMsP95": 0.003,
+      "memoryMbMax": 44.875
+    },
+    "greedy-normal": {
+      "runs": 20,
+      "crashes": 0,
+      "softlocks": 0,
+      "completionRate": 1.0,
+      "durationMedian": 277.425,
+      "deathsMean": 0,
+      "progressMean": 1,
+      "frameMsP95": 0.004,
+      "memoryMbMax": 43.266
+    },
+    "greedy-hard": {
+      "runs": 20,
+      "crashes": 0,
+      "softlocks": 0,
+      "completionRate": 1.0,
+      "durationMedian": 384.509,
+      "deathsMean": 0,
+      "progressMean": 1,
+      "frameMsP95": 0.003,
+      "memoryMbMax": 45.5
+    }
+  },
+  "runs": [
+    {
+      "seed": 1,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 533.833,
+      "progress": 1,
+      "memoryMb": 40.547,
+      "frames": 32030,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.003,
+        "p99": 0.004
+      },
+      "checksum": "307ec02241af6740"
+    },
+    {
+      "seed": 2,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 556.683,
+      "progress": 1,
+      "memoryMb": 42.422,
+      "frames": 33401,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.003,
+        "p99": 0.003
+      },
+      "checksum": "927ad59c2aae501f"
+    },
+    {
+      "seed": 3,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 318.8,
+      "progress": 1,
+      "memoryMb": 43.203,
+      "frames": 19128,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.003
+      },
+      "checksum": "7bee2359725db789"
+    },
+    {
+      "seed": 4,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 323.883,
+      "progress": 1,
+      "memoryMb": 42.328,
+      "frames": 19433,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.003,
+        "p99": 0.005
+      },
+      "checksum": "682ee3d4b1a32416"
+    },
+    {
+      "seed": 5,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 551,
+      "progress": 1,
+      "memoryMb": 42.781,
+      "frames": 33060,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.002
+      },
+      "checksum": "4229a19f715eee0f"
+    },
+    {
+      "seed": 6,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 313.633,
+      "progress": 1,
+      "memoryMb": 43.812,
+      "frames": 18818,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.002
+      },
+      "checksum": "4cea80708bacbe96"
+    },
+    {
+      "seed": 7,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 349.617,
+      "progress": 1,
+      "memoryMb": 42.688,
+      "frames": 20977,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "5fc22ce8b2eccfec"
+    },
+    {
+      "seed": 8,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 573.167,
+      "progress": 1,
+      "memoryMb": 42.828,
+      "frames": 34390,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.002
+      },
+      "checksum": "4c89c4a492037ebf"
+    },
+    {
+      "seed": 9,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 556.383,
+      "progress": 1,
+      "memoryMb": 43.922,
+      "frames": 33383,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.002
+      },
+      "checksum": "403d42a498ec6400"
+    },
+    {
+      "seed": 10,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 375.5,
+      "progress": 1,
+      "memoryMb": 43.922,
+      "frames": 22530,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "8b0799144ca866bb"
+    },
+    {
+      "seed": 11,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 382.983,
+      "progress": 1,
+      "memoryMb": 42.75,
+      "frames": 22979,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "7aa8e7d384134e6d"
+    },
+    {
+      "seed": 12,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 553.667,
+      "progress": 1,
+      "memoryMb": 44.891,
+      "frames": 33220,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "8eea6fc55141e1d4"
+    },
+    {
+      "seed": 13,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 289.383,
+      "progress": 1,
+      "memoryMb": 45.891,
+      "frames": 17363,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "d44de2fa5787684a"
+    },
+    {
+      "seed": 14,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 569.05,
+      "progress": 1,
+      "memoryMb": 44.656,
+      "frames": 34143,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "d09808064a335921"
+    },
+    {
+      "seed": 15,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 581.25,
+      "progress": 1,
+      "memoryMb": 45.703,
+      "frames": 34875,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "286d25f77924d7c6"
+    },
+    {
+      "seed": 16,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 442.083,
+      "progress": 1,
+      "memoryMb": 45.984,
+      "frames": 26525,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.003
+      },
+      "checksum": "d8866ff2a9610f67"
+    },
+    {
+      "seed": 17,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 472.667,
+      "progress": 1,
+      "memoryMb": 44.75,
+      "frames": 28360,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.002,
+        "p95": 0.002,
+        "p99": 0.003
+      },
+      "checksum": "d6222c892a7bf944"
+    },
+    {
+      "seed": 18,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 572.667,
+      "progress": 1,
+      "memoryMb": 45.266,
+      "frames": 34360,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "9b56f090327d8463"
+    },
+    {
+      "seed": 19,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 312.75,
+      "progress": 1,
+      "memoryMb": 46.156,
+      "frames": 18765,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.003
+      },
+      "checksum": "53c8dd1e27f92675"
+    },
+    {
+      "seed": 20,
+      "policy": "random",
+      "outcome": "complete",
+      "duration": 523.833,
+      "progress": 1,
+      "memoryMb": 44.844,
+      "frames": 31430,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "09715d99f9c0e3e4"
+    },
+    {
+      "seed": 1,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 172,
+      "progress": 1,
+      "memoryMb": 40.125,
+      "frames": 10320,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.003
+      },
+      "checksum": "b4c0e2c29bfbd023"
+    },
+    {
+      "seed": 2,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 243.717,
+      "progress": 1,
+      "memoryMb": 41.141,
+      "frames": 14623,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.003
+      },
+      "checksum": "8ddad8e3a0af8852"
+    },
+    {
+      "seed": 3,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 235.533,
+      "progress": 1,
+      "memoryMb": 41.609,
+      "frames": 14132,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.003,
+        "p99": 0.003
+      },
+      "checksum": "d51eb659bbb11933"
+    },
+    {
+      "seed": 4,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 264.717,
+      "progress": 1,
+      "memoryMb": 41.703,
+      "frames": 15883,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "067b6668ada26b09"
+    },
+    {
+      "seed": 5,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 169.9,
+      "progress": 1,
+      "memoryMb": 41.875,
+      "frames": 10194,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.002,
+        "p95": 0.003,
+        "p99": 0.004
+      },
+      "checksum": "8c462b631ef16f5f"
+    },
+    {
+      "seed": 6,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 199.267,
+      "progress": 1,
+      "memoryMb": 41.891,
+      "frames": 11956,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.004
+      },
+      "checksum": "c8ab47050eace696"
+    },
+    {
+      "seed": 7,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 228.533,
+      "progress": 1,
+      "memoryMb": 41.891,
+      "frames": 13712,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "ef1c6582b2bbf960"
+    },
+    {
+      "seed": 8,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 264.617,
+      "progress": 1,
+      "memoryMb": 41.891,
+      "frames": 15877,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.002
+      },
+      "checksum": "5326e2d37645855f"
+    },
+    {
+      "seed": 9,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 254.667,
+      "progress": 1,
+      "memoryMb": 42.547,
+      "frames": 15280,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.003
+      },
+      "checksum": "ea130f667d05f076"
+    },
+    {
+      "seed": 10,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 269.95,
+      "progress": 1,
+      "memoryMb": 42.547,
+      "frames": 16197,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.003
+      },
+      "checksum": "0b0c5a3f92bfc429"
+    },
+    {
+      "seed": 11,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 275.667,
+      "progress": 1,
+      "memoryMb": 42.547,
+      "frames": 16540,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "01b328e1217cc02d"
+    },
+    {
+      "seed": 12,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 201.333,
+      "progress": 1,
+      "memoryMb": 42.828,
+      "frames": 12080,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.003,
+        "p99": 0.003
+      },
+      "checksum": "05c60bd194f605f6"
+    },
+    {
+      "seed": 13,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 199.633,
+      "progress": 1,
+      "memoryMb": 42.828,
+      "frames": 11978,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.003
+      },
+      "checksum": "6efd8e3a467ac1bf"
+    },
+    {
+      "seed": 14,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 272.667,
+      "progress": 1,
+      "memoryMb": 43.359,
+      "frames": 16360,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "checksum": "15be4b63bf2c1252"
+    },
+    {
+      "seed": 15,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 259.8,
+      "progress": 1,
+      "memoryMb": 44.844,
+      "frames": 15588,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "checksum": "a738018559187639"
+    },
+    {
+      "seed": 16,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 259.917,
+      "progress": 1,
+      "memoryMb": 44.844,
+      "frames": 15595,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.002
+      },
+      "checksum": "54c99cee9f8e14b5"
+    },
+    {
+      "seed": 17,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 253.3,
+      "progress": 1,
+      "memoryMb": 44.844,
+      "frames": 15198,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "9af15d6e371a7841"
+    },
+    {
+      "seed": 18,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 259.95,
+      "progress": 1,
+      "memoryMb": 44.844,
+      "frames": 15597,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "b8784b7465af5b5f"
+    },
+    {
+      "seed": 19,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 159.417,
+      "progress": 1,
+      "memoryMb": 44.844,
+      "frames": 9565,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.003,
+        "p99": 0.003
+      },
+      "checksum": "91ba71840a19506c"
+    },
+    {
+      "seed": 20,
+      "policy": "greedy-easy",
+      "outcome": "complete",
+      "duration": 195.1,
+      "progress": 1,
+      "memoryMb": 44.875,
+      "frames": 11706,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "9614709bb26aec89"
+    },
+    {
+      "seed": 1,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 217.967,
+      "progress": 1,
+      "memoryMb": 40.094,
+      "frames": 13078,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.004,
+        "p99": 0.004
+      },
+      "checksum": "b7fbc482286b8045"
+    },
+    {
+      "seed": 2,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 214.917,
+      "progress": 1,
+      "memoryMb": 41.375,
+      "frames": 12895,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.003,
+        "p99": 0.004
+      },
+      "checksum": "c84c843e9bfe7ece"
+    },
+    {
+      "seed": 3,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 306.417,
+      "progress": 1,
+      "memoryMb": 41.547,
+      "frames": 18385,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.003
+      },
+      "checksum": "84f0fdc79b7ec97c"
+    },
+    {
+      "seed": 4,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 243.667,
+      "progress": 1,
+      "memoryMb": 42.062,
+      "frames": 14620,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "859bac88600f2941"
+    },
+    {
+      "seed": 5,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 296.4,
+      "progress": 1,
+      "memoryMb": 42.062,
+      "frames": 17784,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "8feab11e0acef1aa"
+    },
+    {
+      "seed": 6,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 293.883,
+      "progress": 1,
+      "memoryMb": 42.062,
+      "frames": 17633,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "checksum": "56321b04e2aa72cf"
+    },
+    {
+      "seed": 7,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 240.5,
+      "progress": 1,
+      "memoryMb": 42.094,
+      "frames": 14430,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "8ba16ec2688af171"
+    },
+    {
+      "seed": 8,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 292.167,
+      "progress": 1,
+      "memoryMb": 42.344,
+      "frames": 17530,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.003
+      },
+      "checksum": "9a0ada68f04ffe60"
+    },
+    {
+      "seed": 9,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 296.667,
+      "progress": 1,
+      "memoryMb": 42.781,
+      "frames": 17800,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "checksum": "19ffce9ceab09ea3"
+    },
+    {
+      "seed": 10,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 359.333,
+      "progress": 1,
+      "memoryMb": 42.781,
+      "frames": 21560,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "2638216027f87783"
+    },
+    {
+      "seed": 11,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 193.867,
+      "progress": 1,
+      "memoryMb": 42.859,
+      "frames": 11632,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "2256953b9080958f"
+    },
+    {
+      "seed": 12,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 274.167,
+      "progress": 1,
+      "memoryMb": 42.859,
+      "frames": 16450,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "793e6fd81df39827"
+    },
+    {
+      "seed": 13,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 270.933,
+      "progress": 1,
+      "memoryMb": 42.859,
+      "frames": 16256,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "1225b03cef30a976"
+    },
+    {
+      "seed": 14,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 277.7,
+      "progress": 1,
+      "memoryMb": 42.859,
+      "frames": 16662,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "checksum": "2e045e0d068904a6"
+    },
+    {
+      "seed": 15,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 300.717,
+      "progress": 1,
+      "memoryMb": 43.266,
+      "frames": 18043,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "f6869b477fe20c18"
+    },
+    {
+      "seed": 16,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 293.883,
+      "progress": 1,
+      "memoryMb": 43.266,
+      "frames": 17633,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "a49404f6067b984c"
+    },
+    {
+      "seed": 17,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 283.933,
+      "progress": 1,
+      "memoryMb": 43.266,
+      "frames": 17036,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "65f82ab52eb78f23"
+    },
+    {
+      "seed": 18,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 277.15,
+      "progress": 1,
+      "memoryMb": 43.266,
+      "frames": 16629,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "2f489e52801c61d7"
+    },
+    {
+      "seed": 19,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 264.9,
+      "progress": 1,
+      "memoryMb": 43.266,
+      "frames": 15894,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "6073e457d951083c"
+    },
+    {
+      "seed": 20,
+      "policy": "greedy-normal",
+      "outcome": "complete",
+      "duration": 275.283,
+      "progress": 1,
+      "memoryMb": 43.266,
+      "frames": 16517,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "cdddd790c85669fc"
+    },
+    {
+      "seed": 1,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 245.1,
+      "progress": 1,
+      "memoryMb": 40.234,
+      "frames": 14706,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "3bc322496a96acae"
+    },
+    {
+      "seed": 2,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 401.5,
+      "progress": 1,
+      "memoryMb": 41.531,
+      "frames": 24090,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.003,
+        "p99": 0.003
+      },
+      "checksum": "c368c70d4d1f0826"
+    },
+    {
+      "seed": 3,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 233,
+      "progress": 1,
+      "memoryMb": 42.266,
+      "frames": 13980,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.003
+      },
+      "checksum": "d5c32a6f308393d5"
+    },
+    {
+      "seed": 4,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 374.35,
+      "progress": 1,
+      "memoryMb": 42.266,
+      "frames": 22461,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.003,
+        "p99": 0.003
+      },
+      "checksum": "c8eaceb4736a3808"
+    },
+    {
+      "seed": 5,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 428.7,
+      "progress": 1,
+      "memoryMb": 42.266,
+      "frames": 25722,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.003
+      },
+      "checksum": "3995640810f980f9"
+    },
+    {
+      "seed": 6,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 419.883,
+      "progress": 1,
+      "memoryMb": 42.734,
+      "frames": 25193,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.003,
+        "p99": 0.003
+      },
+      "checksum": "18970fe391ea45bd"
+    },
+    {
+      "seed": 7,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 415.167,
+      "progress": 1,
+      "memoryMb": 43.203,
+      "frames": 24910,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "b22eb6fe7974890b"
+    },
+    {
+      "seed": 8,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 249.783,
+      "progress": 1,
+      "memoryMb": 43.219,
+      "frames": 14987,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "c0458910ee64c770"
+    },
+    {
+      "seed": 9,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 378.9,
+      "progress": 1,
+      "memoryMb": 43.219,
+      "frames": 22734,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "3cbb029aebeb241e"
+    },
+    {
+      "seed": 10,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 408.117,
+      "progress": 1,
+      "memoryMb": 43.219,
+      "frames": 24487,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "checksum": "5a37963946d4f10b"
+    },
+    {
+      "seed": 11,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 407.317,
+      "progress": 1,
+      "memoryMb": 43.281,
+      "frames": 24439,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "4aaef2d234b70d51"
+    },
+    {
+      "seed": 12,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 404.017,
+      "progress": 1,
+      "memoryMb": 43.656,
+      "frames": 24241,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "4862e4b64c606289"
+    },
+    {
+      "seed": 13,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 516.683,
+      "progress": 1,
+      "memoryMb": 43.656,
+      "frames": 31001,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "checksum": "4c28d76466842549"
+    },
+    {
+      "seed": 14,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 368.617,
+      "progress": 1,
+      "memoryMb": 43.906,
+      "frames": 22117,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "checksum": "7b4daebbc470cbcb"
+    },
+    {
+      "seed": 15,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 314.4,
+      "progress": 1,
+      "memoryMb": 43.906,
+      "frames": 18864,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "d7635ba1c14fa662"
+    },
+    {
+      "seed": 16,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 341.267,
+      "progress": 1,
+      "memoryMb": 43.906,
+      "frames": 20476,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "bd9d2070655a00df"
+    },
+    {
+      "seed": 17,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 356.65,
+      "progress": 1,
+      "memoryMb": 43.906,
+      "frames": 21399,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.002,
+        "p99": 0.002
+      },
+      "checksum": "b042e7ab6a374954"
+    },
+    {
+      "seed": 18,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 374.65,
+      "progress": 1,
+      "memoryMb": 43.906,
+      "frames": 22479,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "checksum": "e7aa87b4e0443784"
+    },
+    {
+      "seed": 19,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 408.533,
+      "progress": 1,
+      "memoryMb": 45.5,
+      "frames": 24512,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "checksum": "b2a01de3b3ffe739"
+    },
+    {
+      "seed": 20,
+      "policy": "greedy-hard",
+      "outcome": "complete",
+      "duration": 390.117,
+      "progress": 1,
+      "memoryMb": 45.5,
+      "frames": 23407,
+      "deaths": 0,
+      "frameMs": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.001
+      },
+      "checksum": "e730ae58455ff545"
+    }
+  ]
+}
