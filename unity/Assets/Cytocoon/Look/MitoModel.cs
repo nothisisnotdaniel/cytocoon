@@ -25,8 +25,9 @@ namespace Cytocoon.Look
     /// <summary>
     /// The proxy mesh of the mitochondrion as plain arrays, built once per run from the look data:
     /// <list type="bullet">
-    /// <item>the hull, the folded bean of prototype 048 (rings along its length, sides around it), with the seam and
-    /// end normals welded so the ink outline does not split;</item>
+    /// <item>the hull, the folded bean of prototype 048 (rings along its length, sides around it), shaped to the
+    /// painted outline (job 050: one roof and one belly scale factor per ring, about the ring's centre on the bean's
+    /// centre line), with the seam and end normals welded so the ink outline does not split;</item>
     /// <item>the pipes: one open tube per painted chimney (with a dark mouth disc) and one per painted leg;</item>
     /// <item>the glow fold: the hull triangles of the tear, copied and lifted by glowLift along their normals.</item>
     /// </list>
@@ -43,6 +44,29 @@ namespace Cytocoon.Look
         public const float TearThreshold = 0.3f;
         /// <summary>How far a chimney or a leg reaches into the hull past its end on the hull, so no gap shows (object units).</summary>
         public const float ChimneySink = 0.03f;
+        /// <summary>The fixed number of shaping passes; each ends by recomputing the projection from the shaped hull.</summary>
+        public const int ShapePasses = 48;
+        /// <summary>The largest change of a roof or belly factor between neighbouring rings, as a part of the larger one.</summary>
+        public const float MaxRingStep = 0.12f;
+
+        /// <summary>The bounds of a roof or belly factor.</summary>
+        public const float MinFactor = 0.1f, MaxFactor = 4f;
+
+        /// <summary>How far along the line through an outline point the shaping looks for the hull's edge (painting px).</summary>
+        public const float EdgeSearchPx = 400f;
+
+        /// <summary>How much of the outline's demand a factor takes in one pass (as a power of the asked ratio).</summary>
+        public const float ShapeRate = 0.8f;
+
+        /// <summary>How far an end-cap factor moves towards its demand in one pass (a faster rate makes the fit worse).</summary>
+        public const float CapRate = 0.05f;
+
+        /// <summary>The sides on either side of a dent in the bean's cross-section that share its roof share.</summary>
+        public const int DentPad = 1;
+
+        /// <summary>How much an outline point's line must face along the length to count for an end cap (cosine).</summary>
+        public const float TipFacing = 0.7f;
+
 
         public readonly MitoData Data;
         public readonly List<Vec3> Vertices = new List<Vec3>();
@@ -61,18 +85,33 @@ namespace Cytocoon.Look
         /// <summary>The tear weight of every hull vertex (0..1).</summary>
         public float[] Tear { get; private set; }
         public MitoProjection Projection { get; private set; }
+        /// <summary>The scale factor of each ring's upper half (the roof) and lower half (the belly), Rings + 1 each.</summary>
+        public float[] Roof { get; private set; }
+        public float[] Belly { get; private set; }
+        /// <summary>Per ring, the end-cap factor: scales the whole cross-section; exactly 1 outside the end zones.</summary>
+        public float[] Cap { get; private set; }
 
         MitoModel(MitoData data) { Data = data; }
 
-        /// <summary>Builds the whole proxy mesh and fits the pipes to the painting.</summary>
+        /// <summary>Builds the whole proxy mesh: the hull shaped to the painted outline, the pipes fitted to the painting.</summary>
         public static MitoModel Build(MitoData data)
         {
             var m = new MitoModel(data);
             m.BuildHull();
-            m.Projection = new MitoProjection(data, m.Vertices.GetRange(0, m.HullVertexCount));
+            m.Shape();
+            m.FinishHull();
             foreach (PaintedChimney c in data.Chimneys) m.Chimneys.Add(m.FitChimney(c));
             foreach (PaintedLeg l in data.Legs) m.Legs.Add(m.FitLeg(l));
             m.BuildGlow();
+            return m;
+        }
+
+        /// <summary>The unshaped bean of job 049 (every factor 1) with its projection, and no pipes or glow (for fitting).</summary>
+        public static MitoModel BuildBean(MitoData data)
+        {
+            var m = new MitoModel(data);
+            m.BuildHull();
+            m.FinishHull();
             return m;
         }
 
@@ -97,6 +136,23 @@ namespace Cytocoon.Look
             return along * across;
         }
 
+        /// <summary>The centre of ring i on the bean's centre line (bent only by bend).</summary>
+        public Vec3 RingCentre(int i)
+        {
+            float s = (float)i / Rings;
+            float zBend = Data.Bend * (1f - (2f * s - 1f) * (2f * s - 1f));
+            return new Vec3((s - 0.5f) * Data.Length, Data.HalfWidth * Data.HeightRatio * 0.35f + 0.02f, zBend);
+        }
+
+        /// <summary>How much of the roof factor (rather than the belly factor) a side takes, from how far its offset
+        /// points up on screen (up, the cosine between the offset and the camera's up, -1..1): 1 when it points up
+        /// (up ≥ 0.5), 0 when it points down (up ≤ -0.5), a smooth blend around the waist so the hull has no fold.</summary>
+        public static float RoofShare(float up)
+        {
+            float t = Clamp01(up + 0.5f);
+            return t * t * (3f - 2f * t);
+        }
+
         /// <summary>The bean surface point at length s (0..1) and angle a (prototype 048's shape).</summary>
         Vec3 Bean(float s, float a)
         {
@@ -112,17 +168,30 @@ namespace Cytocoon.Look
             return new Vec3(x, y + hw * hr * 0.35f + 0.02f, w * cos + zBend);
         }
 
+        /// <summary>The bean's vertices as offsets from their ring centres, and the roof share of each side.</summary>
+        Vec3[] beanOffset;
+        float[] roofShare;
+
         void BuildHull()
         {
             int n0 = Vertices.Count;
             Tear = new float[(Rings + 1) * (Sides + 1)];
+            beanOffset = new Vec3[(Rings + 1) * (Sides + 1)];
+            roofShare = new float[(Rings + 1) * (Sides + 1)];
+            Roof = new float[Rings + 1];
+            Belly = new float[Rings + 1];
+            Cap = new float[Rings + 1];
             for (int i = 0; i <= Rings; i++)
             {
                 float s = (float)i / Rings;
+                Roof[i] = Belly[i] = Cap[i] = 1f;
+                Vec3 c = RingCentre(i);
                 for (int j = 0; j <= Sides; j++)
                 {
                     float a = (float)j / Sides * MathF.PI * 2f;
-                    Vertices.Add(Bean(s, a));
+                    Vec3 v = Bean(s, a);
+                    beanOffset[i * (Sides + 1) + j] = v - c;
+                    Vertices.Add(v);
                     Parts.Add(MitoPart.Hull);
                     Tear[i * (Sides + 1) + j] = TearWeight(s, a);
                 }
@@ -136,6 +205,86 @@ namespace Cytocoon.Look
                 }
             HullVertexCount = Vertices.Count - n0;
             HullTriangleCount = BodyTriangles.Count / 3;
+            PlaceHull();
+            // A side's roof share follows where it shows in the painting (up on screen is the roof, down the belly),
+            // and a side below its ring centre is belly, so a large roof never pushes the hull through the floor.
+            for (int k = 0; k < roofShare.Length; k++)
+            {
+                float l = beanOffset[k].Length;
+                if (l <= 1e-6f) { roofShare[k] = 0.5f; continue; }
+                float screen = RoofShare(Vec3.Dot(beanOffset[k], Projection.Up) / l);
+                float above = RoofShare(4f * beanOffset[k].Y / l + 0.5f);
+                roofShare[k] = Math.Min(screen, above);
+            }
+            // Where the bean's cross-section turns back on itself (the tear's dent), the sides of the dent share one
+            // value on that ring and its DentPad neighbours along the length, so the shaping scales the dent as a
+            // whole and never folds it.
+            var angle = new float[Sides];
+            var dent = new bool[(Rings + 1) * Sides];
+            for (int i = 1; i < Rings; i++)
+            {
+                int k0 = i * (Sides + 1);
+                for (int j = 0; j < Sides; j++)
+                {
+                    float a = MathF.Atan2(beanOffset[k0 + j].Y, beanOffset[k0 + j].Z);
+                    if (j > 0)
+                    {
+                        while (a - angle[j - 1] > MathF.PI) a -= 2f * MathF.PI;
+                        while (a - angle[j - 1] < -MathF.PI) a += 2f * MathF.PI;
+                    }
+                    angle[j] = a;
+                }
+                for (int j = 1; j < Sides; j++)
+                {
+                    if (angle[j] >= angle[j - 1]) continue;
+                    int e = j;
+                    while (e + 1 < Sides && angle[e + 1] < angle[e]) e++;
+                    float lowA = angle[e], highA = angle[j - 1];
+                    int lo = j - 1, hi = e;
+                    while (lo > 0 && angle[lo - 1] >= lowA) lo--;
+                    while (hi + 1 < Sides && angle[hi + 1] <= highA) hi++;
+                    for (int r = Math.Max(0, i - DentPad); r <= Math.Min(Rings, i + DentPad); r++)
+                        for (int q = lo; q <= hi; q++) dent[r * Sides + q] = true;
+                    j = hi;
+                }
+            }
+            for (int i = 0; i <= Rings; i++)
+            {
+                int k0 = i * (Sides + 1);
+                for (int j = 0; j < Sides; j++)
+                {
+                    if (!dent[i * Sides + j]) continue;
+                    int hi = j;
+                    while (hi + 1 < Sides && dent[i * Sides + hi + 1]) hi++;
+                    float sum = 0f;
+                    for (int q = j; q <= hi; q++) sum += roofShare[k0 + q];
+                    for (int q = j; q <= hi; q++) roofShare[k0 + q] = sum / (hi - j + 1);
+                    j = hi;
+                }
+                roofShare[k0 + Sides] = roofShare[k0];
+            }
+        }
+
+        /// <summary>Puts every hull vertex at its ring centre plus the bean's offset scaled by the ring's roof and belly factors.</summary>
+        void PlaceHull()
+        {
+            for (int i = 0; i <= Rings; i++)
+            {
+                Vec3 c = RingCentre(i);
+                for (int j = 0; j <= Sides; j++)
+                {
+                    int k = i * (Sides + 1) + j;
+                    float f = Cap[i] * (Belly[i] + (Roof[i] - Belly[i]) * roofShare[k]);
+                    Vertices[k] = c + beanOffset[k] * f;
+                }
+            }
+            Projection = new MitoProjection(Data, Vertices.GetRange(0, HullVertexCount));
+        }
+
+        /// <summary>Smooth normals of the placed hull, with the seam and the ends welded.</summary>
+        void FinishHull()
+        {
+            int n0 = 0;
             // Smooth normals: the area-weighted face normals of each vertex (Unity: clockwise is the front, so the
             // front normal is cross(b - a, c - a)).
             var sum = new Vec3[HullVertexCount];
@@ -158,6 +307,300 @@ namespace Cytocoon.Look
                 sum[Rings * (Sides + 1) + j] = new Vec3(1f, 0f, 0f);
             }
             for (int k = 0; k < HullVertexCount; k++) Normals.Add(sum[k].Normalized);
+        }
+
+        // ------------------------------------------------------------------ shaping the hull to the painted outline
+
+        /// <summary>
+        /// Fits the roof, belly and end-cap factors to the painted outline in ShapePasses passes. In each pass:
+        /// - every inner ring solves the roof and belly factors whose projected reach across the centre line meets
+        ///   the outline on the same line (Target, Solve), with its end-cap factor held;
+        /// - each ring in the end zones (endCapRings at each end) takes the mean demand of the outline points that
+        ///   face along the length towards that end and whose hull edge lies on a ring of the zone (CapDemand) on its
+        ///   end-cap factor;
+        /// - the factors move a part ShapeRate towards that, are smoothed along the length (hullSmoothRings), scaled
+        ///   together so the painting is not stretched (ScaleY = ScaleX), bounded, kept above the floor and from
+        ///   stepping (MaxRingStep);
+        /// then the hull is placed again and the projection recomputed from it. Arrays only, in index order: the same
+        /// data always gives the same hull.
+        /// </summary>
+        void Shape()
+        {
+            if (Data.Outline.Count < 3) return;
+            var outline = new PaintPoint[Data.Outline.Count];
+            for (int k = 0; k < outline.Length; k++) outline[k] = Data.Outline[k].Point;
+            var reach = new float[Sides];
+            var px = new PaintPoint[HullVertexCount];
+            var capLog = new float[Rings + 1];
+            var capW = new float[Rings + 1];
+            for (int pass = 0; pass < ShapePasses; pass++)
+            {
+                for (int k = 0; k < HullVertexCount; k++) px[k] = Projection.PaintPx(Vertices[k]);
+                PaintPoint a0 = Projection.PaintPx(RingCentre(0)), a1 = Projection.PaintPx(RingCentre(Rings));
+                float dx = a1.X - a0.X, dy = a1.Y - a0.Y, dl = MathF.Sqrt(dx * dx + dy * dy);
+                // the screen direction across the centre line, pointing up in the painting
+                float nx = dy / dl, ny = -dx / dl;
+                if (ny > 0f) { nx = -nx; ny = -ny; }
+                CapDemand(px, capLog, capW);
+                for (int i = 1; i < Rings; i++)
+                {
+                    Vec3 c = RingCentre(i);
+                    PaintPoint cp = Projection.PaintPx(c);
+                    // each vertex's reach across the line at roof and belly factor 1 (the projection is affine)
+                    for (int j = 0; j < Sides; j++)
+                    {
+                        PaintPoint q = Projection.PaintPx(c + beanOffset[i * (Sides + 1) + j] * Cap[i]);
+                        reach[j] = (q.X - cp.X) * nx + (q.Y - cp.Y) * ny;
+                    }
+                    float r = Roof[i], b = Belly[i];
+                    float up = Target(outline, px, i, nx, ny, reach, 1f, r, b);
+                    float down = Target(outline, px, i, -nx, -ny, reach, -1f, r, b);
+                    for (int it = 0; it < 6; it++)
+                    {
+                        if (up > 0f) r = Solve(i, reach, 1f, b, up, true);
+                        if (down > 0f) b = Solve(i, reach, -1f, r, down, false);
+                    }
+                    Roof[i] *= MathF.Pow(r / Roof[i], ShapeRate);
+                    Belly[i] *= MathF.Pow(b / Belly[i], ShapeRate);
+                    if (capW[i] > 0f) Cap[i] *= MathF.Exp(CapRate * capLog[i] / capW[i]);
+                }
+                Roof[0] = Roof[1]; Roof[Rings] = Roof[Rings - 1];
+                Belly[0] = Belly[1]; Belly[Rings] = Belly[Rings - 1];
+                Cap[0] = Cap[1]; Cap[Rings] = Cap[Rings - 1];
+                Smooth(Roof);
+                Smooth(Belly);
+                Smooth(Cap);
+                // the painting keeps its proportions: all factors together set the hull's projected height
+                float kk = MathF.Sqrt(MathF.Sqrt(Projection.ScaleY / Projection.ScaleX));
+                for (int i = 0; i <= Rings; i++) { Roof[i] *= kk; Belly[i] *= kk; }
+                LimitCap();
+                KeepAboveFloor();
+                LimitSteps(Roof);
+                LimitSteps(Belly);
+                PlaceHull();
+            }
+        }
+
+        /// <summary>
+        /// The end-cap demand of this pass: for every outline point that faces along the length towards one end
+        /// (TipFacing) and whose hull edge (OutlineEdge, on the line towards the hull box centre) lies on a ring of
+        /// that end's zone, the log of the ratio between the point's and the edge's distance from that ring's
+        /// projected centre, summed over the zone's rings in the hullSmoothRings window around the edge's ring.
+        /// </summary>
+        void CapDemand(PaintPoint[] px, float[] capLog, float[] capW)
+        {
+            Array.Clear(capLog, 0, capLog.Length);
+            Array.Clear(capW, 0, capW.Length);
+            int zone = Data.EndCapRings, half = Data.HullSmoothRings / 2;
+            float cx = 0.5f * (Data.HullLeft + Data.HullRight), cy = 0.5f * (Data.HullTop + Data.HullBottom);
+            for (int end = 0; end < 2; end++)
+            {
+                int tip = end == 0 ? 0 : Rings, inner = end == 0 ? zone : Rings - zone;
+                PaintPoint t0 = Projection.PaintPx(RingCentre(tip)), t1 = Projection.PaintPx(RingCentre(inner));
+                float ax = t0.X - t1.X, ay = t0.Y - t1.Y, al = MathF.Sqrt(ax * ax + ay * ay);
+                if (al < 1e-3f) continue;
+                ax /= al; ay /= al;
+                foreach (OutlinePoint o in Data.Outline)
+                {
+                    float ux = cx - o.X, uy = cy - o.Y, ul = MathF.Sqrt(ux * ux + uy * uy);
+                    if (ul < 1e-3f) continue;
+                    ux /= ul; uy /= ul;
+                    if (-(ux * ax + uy * ay) < TipFacing) continue;
+                    float t; int vk;
+                    if (!OutlineEdge(px, o.X, o.Y, ux, uy, out t, out vk)) continue;
+                    int i = vk / (Sides + 1);
+                    if (end == 0 ? i >= zone : i <= Rings - zone) continue;
+                    PaintPoint c = Projection.PaintPx(RingCentre(i));
+                    float ex = o.X + ux * t - c.X, ey = o.Y + uy * t - c.Y, qx = o.X - c.X, qy = o.Y - c.Y;
+                    float de = MathF.Sqrt(ex * ex + ey * ey), dp = MathF.Sqrt(qx * qx + qy * qy);
+                    if (de < 1f || dp < 1f) continue;
+                    float lg = MathF.Log(Math.Max(0.5f, Math.Min(2f, dp / de)));
+                    for (int k = Math.Max(0, i - half); k <= Math.Min(Rings, i + half); k++)
+                    {
+                        if (end == 0 ? k >= zone : k <= Rings - zone) continue;
+                        capLog[k] += lg; capW[k] += 1f;
+                    }
+                }
+            }
+        }
+
+        /// <summary>The farthest a ring reaches across the line in direction sign (reach at factor 1 per vertex).</summary>
+        float Extent(int i, float[] reach, float sign, float r, float b)
+        {
+            float best = 0f;
+            for (int j = 0; j < Sides; j++)
+            {
+                float d = sign * reach[j] * (b + (r - b) * roofShare[i * (Sides + 1) + j]);
+                if (d > best) best = d;
+            }
+            return best;
+        }
+
+        /// <summary>The total roof (or belly) scale at which the ring's extent in direction sign is the target (bisection).</summary>
+        float Solve(int i, float[] reach, float sign, float other, float target, bool roof)
+        {
+            float lo = MinFactor, hi = MaxFactor * MaxFactor;
+            for (int it = 0; it < 30; it++)
+            {
+                float mid = 0.5f * (lo + hi);
+                float e = roof ? Extent(i, reach, sign, mid, other) : Extent(i, reach, sign, other, mid);
+                if (e < target) lo = mid; else hi = mid;
+            }
+            return 0.5f * (lo + hi);
+        }
+
+        /// <summary>
+        /// The outline's reach across the line from the ring's projected centre in direction (nx, ny): the line goes
+        /// through the ring's current extreme point on that side and the far crossing with the outline counts. 0 when
+        /// the line misses the outline or the outline lies behind the centre.
+        /// </summary>
+        float Target(PaintPoint[] outline, PaintPoint[] px, int i, float nx, float ny, float[] reach, float sign, float r, float b)
+        {
+            float best = float.MinValue; int jb = 0;
+            for (int j = 0; j < Sides; j++)
+            {
+                float d = sign * reach[j] * (b + (r - b) * roofShare[i * (Sides + 1) + j]);
+                if (d > best) { best = d; jb = j; }
+            }
+            PaintPoint e = px[i * (Sides + 1) + jb];
+            float t;
+            if (!FarCrossing(outline, e, nx, ny, out t)) return 0f;
+            float target = best + t;
+            return target > 0.5f ? target : 0f;
+        }
+
+        /// <summary>The largest t at which the line p + t·(nx, ny) crosses the closed outline; false when it does not.</summary>
+        static bool FarCrossing(PaintPoint[] outline, PaintPoint p, float nx, float ny, out float t)
+        {
+            t = float.MinValue;
+            for (int k = 0; k < outline.Length; k++)
+            {
+                PaintPoint a = outline[k], b = outline[(k + 1) % outline.Length];
+                float ex = b.X - a.X, ey = b.Y - a.Y;
+                float den = nx * ey - ny * ex;
+                if (Math.Abs(den) < 1e-9f) continue;
+                float wx = a.X - p.X, wy = a.Y - p.Y;
+                float tt = (wx * ey - wy * ex) / den;
+                float u = (wx * ny - wy * nx) / den;
+                if (u < 0f || u > 1f) continue;
+                if (tt > t) t = tt;
+            }
+            return t > float.MinValue;
+        }
+
+        /// <summary>
+        /// The hull's projected edge on the line from the painting point (x, y) in direction (ux, uy): the smallest t
+        /// in -EdgeSearchPx..EdgeSearchPx at which the line enters a projected hull triangle, and the triangle's
+        /// vertex nearest that entry. False when the line meets no triangle there.
+        /// </summary>
+        bool OutlineEdge(PaintPoint[] px, float x, float y, float ux, float uy, out float t, out int vertex)
+        {
+            t = float.MaxValue; vertex = -1;
+            for (int tri = 0; tri < HullTriangleCount * 3; tri += 3)
+            {
+                int a = BodyTriangles[tri], b = BodyTriangles[tri + 1], c = BodyTriangles[tri + 2];
+                float lo = -EdgeSearchPx, hi = EdgeSearchPx;
+                if (!Clip(px[a], px[b], px[c], x, y, ux, uy, ref lo, ref hi)) continue;
+                if (lo < t)
+                {
+                    t = lo;
+                    float qx = x + ux * lo, qy = y + uy * lo, best = float.MaxValue;
+                    foreach (int v in new[] { a, b, c })
+                    {
+                        float dx = px[v].X - qx, dy = px[v].Y - qy, d = dx * dx + dy * dy;
+                        if (d < best) { best = d; vertex = v; }
+                    }
+                }
+            }
+            return vertex >= 0;
+        }
+
+        /// <summary>Clips the line (x, y) + t·(ux, uy), t in lo..hi, to the 2D triangle a b c; false when nothing is left.</summary>
+        static bool Clip(PaintPoint a, PaintPoint b, PaintPoint c, float x, float y, float ux, float uy, ref float lo, ref float hi)
+        {
+            float area = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+            if (Math.Abs(area) < 1e-6f) return false;
+            float sg = area > 0f ? 1f : -1f;
+            return ClipEdge(a, b, x, y, ux, uy, sg, ref lo, ref hi)
+                && ClipEdge(b, c, x, y, ux, uy, sg, ref lo, ref hi)
+                && ClipEdge(c, a, x, y, ux, uy, sg, ref lo, ref hi);
+        }
+
+        static bool ClipEdge(PaintPoint p, PaintPoint q, float x, float y, float ux, float uy, float sg, ref float lo, ref float hi)
+        {
+            // inside: sg · cross(q - p, point - p) ≥ 0, linear in t: f0 + f1·t
+            float ex = q.X - p.X, ey = q.Y - p.Y;
+            float f0 = sg * (ex * (y - p.Y) - ey * (x - p.X));
+            float f1 = sg * (ex * uy - ey * ux);
+            if (Math.Abs(f1) < 1e-9f) return f0 >= 0f;
+            float tt = -f0 / f1;
+            if (f1 > 0f) lo = Math.Max(lo, tt); else hi = Math.Min(hi, tt);
+            return lo <= hi;
+        }
+
+        /// <summary>A moving average over hullSmoothRings rings (the window is clamped at the ends).</summary>
+        void Smooth(float[] f)
+        {
+            int half = Data.HullSmoothRings / 2;
+            var copy = (float[])f.Clone();
+            for (int i = 0; i <= Rings; i++)
+            {
+                float sum = 0f;
+                for (int k = -half; k <= half; k++) sum += copy[Math.Max(0, Math.Min(Rings, i + k))];
+                f[i] = sum / (2 * half + 1);
+            }
+        }
+
+        /// <summary>Lowers factors so neighbouring rings differ by at most MaxRingStep of the larger (a forward and a backward sweep).</summary>
+        static void LimitSteps(float[] f)
+        {
+            float keep = 1f - MaxRingStep;
+            for (int i = 1; i < f.Length; i++) f[i] = Math.Min(f[i], f[i - 1] / keep);
+            for (int i = f.Length - 2; i >= 0; i--) f[i] = Math.Min(f[i], f[i + 1] / keep);
+        }
+
+        /// <summary>
+        /// Keeps the end-cap factor exactly 1 outside the endCapRings rings at each end, within MinFactor..MaxFactor
+        /// inside them, and within MaxRingStep of its inner neighbour, walking out from the border to the tip.
+        /// </summary>
+        void LimitCap()
+        {
+            int zone = Data.EndCapRings;
+            float keep = 1f - MaxRingStep;
+            for (int i = zone; i <= Rings - zone; i++) Cap[i] = 1f;
+            for (int i = zone - 1; i >= 0; i--) Cap[i] = Math.Max(Cap[i + 1] * keep, Math.Min(Cap[i + 1] / keep, Clamp(Cap[i])));
+            for (int i = Rings - zone + 1; i <= Rings; i++) Cap[i] = Math.Max(Cap[i - 1] * keep, Math.Min(Cap[i - 1] / keep, Clamp(Cap[i])));
+        }
+
+        static float Clamp(float f) { return Math.Max(MinFactor, Math.Min(MaxFactor, f)); }
+
+        /// <summary>Clamps the roof and belly factors to [MinFactor, MaxFactor] and lowers them until no hull vertex lies below the floor (y = 0).</summary>
+        void KeepAboveFloor()
+        {
+            for (int i = 0; i <= Rings; i++)
+            {
+                Roof[i] = Clamp(Roof[i]);
+                Belly[i] = Clamp(Belly[i]);
+                float c = RingCentre(i).Y;
+                for (int j = 0; j <= Sides; j++)
+                {
+                    float oy = beanOffset[i * (Sides + 1) + j].Y;
+                    if (oy >= 0f) continue;
+                    float s = roofShare[i * (Sides + 1) + j], room = 0.995f * c / (-oy * Cap[i]);
+                    if (Belly[i] + (Roof[i] - Belly[i]) * s <= room) continue;
+                    // lower the belly first, then the roof, until this vertex is on or above the floor
+                    if (s < 1f) Belly[i] = Math.Max(MinFactor, (room - Roof[i] * s) / (1f - s));
+                    if (Belly[i] + (Roof[i] - Belly[i]) * s > room && s > 0f)
+                        Roof[i] = Math.Max(MinFactor, (room - Belly[i] * (1f - s)) / s);
+                }
+            }
+        }
+
+        /// <summary>True when the camera ray through the painting pixel q hits the hull.</summary>
+        public bool RayHitsHull(PaintPoint q)
+        {
+            Vec3 p, n;
+            return HitHull(q, out p, out n);
         }
 
         // ------------------------------------------------------------------ fitting the pipes

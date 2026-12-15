@@ -70,7 +70,7 @@ namespace Cytocoon.Sim.Tests
                 float v = d.Get(t.Name);
                 Assert.True(v >= t.Min && v <= t.Max, t.Name + " = " + LookFixtures.F(v) + " inside " + LookFixtures.F(t.Min) + ".." + LookFixtures.F(t.Max));
             }
-            Assert.Equal(18, MitoData.Tunables.Length, "the spec's table has 18 tunables");
+            Assert.Equal(21, MitoData.Tunables.Length, "the spec tables of jobs 049 and 050 have 21 tunables");
             Assert.True(d.Chimneys.Count >= 1, "at least one chimney");
             Assert.True(d.Legs.Count >= 1, "at least one leg");
             Assert.True(d.HullLeft >= 0 && d.HullRight <= d.PaintW && d.HullTop >= 0 && d.HullBottom <= d.PaintH, "hull box on the painting");
@@ -82,6 +82,34 @@ namespace Cytocoon.Sim.Tests
                             && l.FootY >= 0 && l.FootY <= d.PaintH && l.Radius > 0, l.Key + " on the painting");
             Assert.Equal(2576f, d.PaintW, "paintW is the painting's width");
             Assert.Equal(1449f, d.PaintH, "paintH is the painting's height");
+        }
+
+        /// <summary>AC-2 (job 050): the re-fitted yaw, the corrected hull box and the painted outline.</summary>
+        [Test]
+        public static void OutlineDataIsValid()
+        {
+            MitoData d = LookFixtures.Data;
+            Assert.Equal(-122.0f, d.Yaw, "yaw is the whole-circle search result of job 050");
+            Assert.True(d.Yaw >= -180f && d.Yaw <= 180f, "yaw inside -180..180");
+            Assert.True(Math.Abs(d.HullLeft - 583f) <= 3f && Math.Abs(d.HullRight - 1959f) <= 3f
+                        && Math.Abs(d.HullTop - 298f) <= 3f && Math.Abs(d.HullBottom - 1209f) <= 3f,
+                        "hull box " + d.HullLeft + " " + d.HullRight + " " + d.HullTop + " " + d.HullBottom + " within 3 px of 583 1959 298 1209");
+            Assert.True(d.Outline.Count >= MitoData.MinOutlinePoints && MitoData.MinOutlinePoints == 24, d.Outline.Count + " outline points, at least 24");
+            float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
+            foreach (OutlinePoint o in d.Outline)
+            {
+                Assert.True(o.X >= 0 && o.X <= d.PaintW && o.Y >= 0 && o.Y <= d.PaintH, o.Key + " on the painting");
+                minX = Math.Min(minX, o.X); maxX = Math.Max(maxX, o.X); minY = Math.Min(minY, o.Y); maxY = Math.Max(maxY, o.Y);
+            }
+            Assert.True(Math.Abs(minX - d.HullLeft) <= 2f && Math.Abs(maxX - d.HullRight) <= 2f
+                        && Math.Abs(minY - d.HullTop) <= 2f && Math.Abs(maxY - d.HullBottom) <= 2f,
+                        "the outline's extremes " + minX + " " + maxX + " " + minY + " " + maxY + " lie on the hull box within 2 px");
+            Assert.True(d.HullSmoothRings % 2 == 1, "hullSmoothRings is odd");
+            foreach (string k in new[] { "outlineTolerancePx", "hullSmoothRings", "endCapRings" })
+            {
+                MitoData.Tunable t = Array.Find(MitoData.Tunables, x => x.Name == k);
+                Assert.True(t != null && d.Get(k) >= t.Min && d.Get(k) <= t.Max, k + " inside its range");
+            }
         }
 
         static void Refused(string text, string mustName, string what)
@@ -123,6 +151,33 @@ namespace Cytocoon.Sim.Tests
             Refused(LookFixtures.Replace("chimney.1", "chimney.1 = 902 352 212"), "chimney.1", "a chimney with three numbers");
             Assert.Throws<FormatException>(() => MitoData.Parse(null), "a missing file");
             Assert.Throws<FormatException>(() => MitoData.Parse(""), "an empty file");
+        }
+
+        /// <summary>The real data without the outline points whose index is above last.</summary>
+        static string OutlineUpTo(int last)
+        {
+            var lines = new List<string>(LookFixtures.Text.Replace("\r\n", "\n").Split('\n'));
+            lines.RemoveAll(l =>
+            {
+                Match m = Regex.Match(l, "^\\s*outline\\.(\\d+)\\s*=");
+                return m.Success && int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) > last;
+            });
+            return string.Join("\n", lines);
+        }
+
+        /// <summary>AC-3 (job 050): bad outline and shaping tunables throw a FormatException naming the line or key.</summary>
+        [Test]
+        public static void BadOutlineDataIsRefused()
+        {
+            Refused(LookFixtures.Replace("outline.5", "outline.5 = 610"), "outline.5", "a malformed outline line");
+            Refused(LookFixtures.Replace("outline.5", "outline.4 = 610 474"), "outline.4", "a repeated outline index");
+            Refused(LookFixtures.Replace("outline.5", "outline.5 = 610 1500"), "outline.5", "an outline point outside the painting");
+            Refused(OutlineUpTo(23), "outline.<n>", "a file with 23 outline points");
+            Refused(LookFixtures.Replace("hullSmoothRings", "hullSmoothRings = 4"), "hullSmoothRings", "an even hullSmoothRings");
+            Refused(LookFixtures.Replace("hullSmoothRings", "hullSmoothRings = 17"), "hullSmoothRings", "hullSmoothRings above 15");
+            Refused(LookFixtures.Replace("endCapRings", "endCapRings = 1"), "endCapRings", "endCapRings below 2");
+            Refused(LookFixtures.Replace("endCapRings", "endCapRings = 25"), "endCapRings", "endCapRings above 24");
+            Assert.True(MitoData.Parse(OutlineUpTo(24)).Outline.Count == 24, "24 outline points are enough");
         }
 
         /// <summary>The look data never reaches the rules: Core never names the look helper.</summary>
@@ -355,6 +410,7 @@ namespace Cytocoon.Sim.Tests
                     Assert.Equal(d.Yaw, MitoLook.Yaw(d, id, t), "yaw of Id " + id + " at t " + t);
                     Assert.Equal(d.Yaw, MitoLook.Pose(d, id, t, 1f, 0.02f, -1f).YawDeg, "pose yaw of Id " + id + " at t " + t);
                 }
+            Assert.Equal(-122.0f, d.Yaw, "the real data's yaw is the re-fitted -122.0 of job 050");
         }
     }
 
@@ -419,6 +475,87 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(m.Vertices.Count, m.Normals.Count, "one normal per vertex");
             Assert.Equal(m.Vertices.Count, m.Parts.Count, "one part id per vertex");
             Assert.True(m.Vertices.Count < 65535, "fits 16-bit indices");
+        }
+    }
+
+    public static class LookHullTests
+    {
+        /// <summary>The normal of the hull vertex nearest to p.</summary>
+        static Vec3 HullNormalAt(MitoModel m, Vec3 p)
+        {
+            int best = 0; float bd = float.MaxValue;
+            for (int i = 0; i < m.HullVertexCount; i++)
+            {
+                float dd = (m.Vertices[i] - p).Length;
+                if (dd < bd) { bd = dd; best = i; }
+            }
+            return m.Normals[best];
+        }
+
+        /// <summary>AC-5 (job 050): every chimney stands on the roof.</summary>
+        [Test]
+        public static void ChimneysStandOnTheRoof()
+        {
+            MitoModel m = LookFixtures.Look.Model;
+            foreach (FittedPipe p in m.Chimneys)
+            {
+                Assert.True(p.OnSurface, p.Key + " starts on the hull");
+                Vec3 n = HullNormalAt(m, p.Start);
+                Assert.True(n.Y >= 0.3f, p.Key + ": hull normal y " + LookFixtures.F(n.Y) + " at its base is at least 0.3");
+            }
+        }
+
+        /// <summary>AC-7 (job 050): one smooth, closed body above the floor on a straight centre line.</summary>
+        [Test]
+        public static void HullIsSmoothClosedAndAboveTheFloor()
+        {
+            MitoModel m = LookFixtures.Look.Model;
+            MitoModel bean = MitoModel.BuildBean(m.Data);
+            int R = MitoModel.Rings, zone = m.Data.EndCapRings;
+            Assert.Equal((R + 1) * (MitoModel.Sides + 1), m.HullVertexCount, "(Rings + 1) x (Sides + 1) hull vertices");
+            for (int i = 0; i < m.HullVertexCount; i++) Assert.True(m.Vertices[i].Y >= 0f, "hull vertex " + i + " y " + m.Vertices[i].Y + " is above the floor");
+            foreach (var f in new[] { Tuple.Create("roof", m.Roof), Tuple.Create("belly", m.Belly), Tuple.Create("end cap", m.Cap) })
+            {
+                Assert.Equal(R + 1, f.Item2.Length, f.Item1 + ": one factor per ring");
+                for (int i = 0; i < R; i++)
+                {
+                    float a = f.Item2[i], b = f.Item2[i + 1];
+                    Assert.True(Math.Abs(a - b) <= 0.15f * Math.Max(a, b) + 1e-5f, f.Item1 + " factor steps from " + a + " to " + b + " at ring " + i);
+                }
+                for (int i = 0; i <= R; i++)
+                    Assert.True(f.Item2[i] >= MitoModel.MinFactor - 1e-6f && f.Item2[i] <= MitoModel.MaxFactor + 1e-6f, f.Item1 + " factor " + f.Item2[i] + " at ring " + i + " inside its bounds");
+            }
+            for (int i = zone; i <= R - zone; i++) Assert.Equal(1f, m.Cap[i], "end-cap factor of ring " + i + " outside the end zones");
+            for (int i = 0; i <= R; i++)
+                Assert.True((m.RingCentre(i) - bean.RingCentre(i)).Length <= 0.001f, "ring " + i + "'s centre on the unshaped centre line");
+        }
+
+        /// <summary>AC-8 (job 050): the painting is not stretched.</summary>
+        [Test]
+        public static void PaintingIsNotStretched()
+        {
+            MitoProjection p = LookFixtures.Look.Model.Projection;
+            float ratio = p.ScaleY / p.ScaleX;
+            Assert.True(ratio >= 0.85f && ratio <= 1.15f, "ScaleY / ScaleX = " + LookFixtures.F(ratio) + " inside 0.85..1.15");
+        }
+
+        /// <summary>AC-9 (job 050): the same data gives the same shape, bit for bit.</summary>
+        [Test]
+        public static void ShapeIsDeterministic()
+        {
+            MitoData d = LookFixtures.Data;
+            MitoModel a = MitoModel.Build(d), b = MitoModel.Build(LookFixtures.Data);
+            Assert.Equal(a.Vertices.Count, b.Vertices.Count, "same vertex count");
+            for (int i = 0; i < a.Vertices.Count; i++)
+            {
+                Vec3 p = a.Vertices[i], q = b.Vertices[i], n = a.Normals[i], o = b.Normals[i];
+                Assert.True(BitConverter.SingleToInt32Bits(p.X) == BitConverter.SingleToInt32Bits(q.X)
+                            && BitConverter.SingleToInt32Bits(p.Y) == BitConverter.SingleToInt32Bits(q.Y)
+                            && BitConverter.SingleToInt32Bits(p.Z) == BitConverter.SingleToInt32Bits(q.Z)
+                            && BitConverter.SingleToInt32Bits(n.X) == BitConverter.SingleToInt32Bits(o.X)
+                            && BitConverter.SingleToInt32Bits(n.Y) == BitConverter.SingleToInt32Bits(o.Y)
+                            && BitConverter.SingleToInt32Bits(n.Z) == BitConverter.SingleToInt32Bits(o.Z), "vertex " + i + " bit-identical");
+            }
         }
     }
 

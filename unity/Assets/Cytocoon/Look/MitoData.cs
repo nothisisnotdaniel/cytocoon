@@ -22,11 +22,20 @@ namespace Cytocoon.Look
         public PaintPoint Foot { get { return new PaintPoint(FootX, FootY); } }
     }
 
+    /// <summary>One point of the painted outline of the hull (painting px, y down), in the order around the body.</summary>
+    public sealed class OutlinePoint
+    {
+        public string Key;
+        public float X, Y;
+        public PaintPoint Point { get { return new PaintPoint(X, Y); } }
+    }
+
     /// <summary>
     /// The look data of the mitochondrion (`data/mitochondrion.txt`): the tunables and the fit data measured on
     /// the painting. "key = value" lines, '#' starts a comment, numbers in the invariant culture. Anything wrong
     /// (a malformed line, an unknown or repeated key, a missing key, a value outside its range, a fit pixel outside
-    /// the painting, no chimney or no leg) throws a FormatException naming the line or the key.
+    /// the painting, no chimney or no leg, fewer than MinOutlinePoints outline points, an even hullSmoothRings,
+    /// an endCapRings that is not whole) throws a FormatException naming the line or the key.
     /// </summary>
     public sealed class MitoData
     {
@@ -58,7 +67,13 @@ namespace Cytocoon.Look
             new Tunable("shadeAmount", 0.0f, 1.0f),
             new Tunable("outlinePx", 0.0f, 4.0f),
             new Tunable("closeUpSize", 0.4f, 3.0f),
+            new Tunable("outlineTolerancePx", 1f, 24f),
+            new Tunable("hullSmoothRings", 1f, 15f),
+            new Tunable("endCapRings", 2f, 24f),
         };
+
+        /// <summary>The fewest outline points the file must give.</summary>
+        public const int MinOutlinePoints = 24;
 
         /// <summary>The fit data that are single numbers (the painting size and the painted hull box).</summary>
         public static readonly string[] FitKeys = { "paintW", "paintH", "hullLeft", "hullRight", "hullTop", "hullBottom" };
@@ -66,6 +81,8 @@ namespace Cytocoon.Look
         readonly Dictionary<string, float> values = new Dictionary<string, float>(StringComparer.Ordinal);
         public readonly List<PaintedChimney> Chimneys = new List<PaintedChimney>();
         public readonly List<PaintedLeg> Legs = new List<PaintedLeg>();
+        /// <summary>The painted outline of the hull, clockwise from the front-left end, in index order.</summary>
+        public readonly List<OutlinePoint> Outline = new List<OutlinePoint>();
 
         public float MitoScale { get { return values["mitoScale"]; } }
         public float Length { get { return values["length"]; } }
@@ -85,6 +102,11 @@ namespace Cytocoon.Look
         public float ShadeAmount { get { return values["shadeAmount"]; } }
         public float OutlinePx { get { return values["outlinePx"]; } }
         public float CloseUpSize { get { return values["closeUpSize"]; } }
+        public float OutlineTolerancePx { get { return values["outlineTolerancePx"]; } }
+        /// <summary>The width, in rings, of the smoothing window of the roof and belly factors (odd).</summary>
+        public int HullSmoothRings { get { return (int)values["hullSmoothRings"]; } }
+        /// <summary>How many rings at each end of the hull the end-cap factor may grow or shrink (whole).</summary>
+        public int EndCapRings { get { return (int)values["endCapRings"]; } }
         public float PaintW { get { return values["paintW"]; } }
         public float PaintH { get { return values["paintH"]; } }
         public float HullLeft { get { return values["hullLeft"]; } }
@@ -137,6 +159,7 @@ namespace Cytocoon.Look
             foreach (string k in FitKeys) known.Add(k);
             var chimneyN = new List<int>();
             var legN = new List<int>();
+            var outlineN = new List<int>();
             string[] lines = text.Replace("\r\n", "\n").Split('\n');
             for (int i = 0; i < lines.Length; i++)
             {
@@ -166,6 +189,14 @@ namespace Cytocoon.Look
                     d.Legs.Add(new PaintedLeg { Key = key, HullX = v[0], HullY = v[1], FootX = v[2], FootY = v[3], Radius = v[4] });
                     legN.Add(n);
                 }
+                else if (IsIndexed(key, "outline.", out n))
+                {
+                    int first = outlineN.IndexOf(n);
+                    if (first >= 0) throw Bad(line, "'" + key + "' repeats the outline index " + n + " of '" + d.Outline[first].Key + "'");
+                    float[] v = Numbers(val, 2, line, key);
+                    d.Outline.Add(new OutlinePoint { Key = key, X = v[0], Y = v[1] });
+                    outlineN.Add(n);
+                }
                 else if (known.Contains(key))
                 {
                     d.values[key] = Numbers(val, 1, line, key)[0];
@@ -180,6 +211,12 @@ namespace Cytocoon.Look
                     throw Bad(lineOf[t.Name], "'" + t.Name + "' = " + v.ToString(CultureInfo.InvariantCulture) + " is outside "
                               + t.Min.ToString(CultureInfo.InvariantCulture) + ".." + t.Max.ToString(CultureInfo.InvariantCulture));
             }
+            float smooth = d.values["hullSmoothRings"];
+            if (smooth != MathF.Floor(smooth) || ((int)smooth) % 2 == 0)
+                throw Bad(lineOf["hullSmoothRings"], "'hullSmoothRings' = " + smooth.ToString(CultureInfo.InvariantCulture) + " must be an odd whole number");
+            float caps = d.values["endCapRings"];
+            if (caps != MathF.Floor(caps))
+                throw Bad(lineOf["endCapRings"], "'endCapRings' = " + caps.ToString(CultureInfo.InvariantCulture) + " must be a whole number");
             foreach (string k in FitKeys) if (!d.values.ContainsKey(k)) throw BadKey(k, "missing");
             if (d.PaintW < 1f || d.PaintW > 16384f) throw Bad(lineOf["paintW"], "'paintW' must be 1..16384");
             if (d.PaintH < 1f || d.PaintH > 16384f) throw Bad(lineOf["paintH"], "'paintH' must be 1..16384");
@@ -209,7 +246,16 @@ namespace Cytocoon.Look
                 d.CheckY(l.Key, l.FootY, line);
                 d.CheckRadius(l.Key, l.Radius, line);
             }
+            if (d.Outline.Count < MinOutlinePoints)
+                throw BadKey("outline.<n>", "there must be at least " + MinOutlinePoints + " outline points, got " + d.Outline.Count);
+            foreach (OutlinePoint o in d.Outline)
+            {
+                int line = lineOf[o.Key];
+                d.CheckX(o.Key, o.X, line);
+                d.CheckY(o.Key, o.Y, line);
+            }
             SortByIndex(d.Chimneys, chimneyN);
+            SortByIndex(d.Outline, outlineN);
             SortByIndex(d.Legs, legN);
             return d;
         }
