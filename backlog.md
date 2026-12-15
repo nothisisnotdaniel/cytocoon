@@ -24,4 +24,5 @@ and its file), `[h]` a task for you. `(after: #3)` waits until item 3 is done. T
 - [ ] [#13](backlog/013-painted-nucleus-matches-the-mockups.md) Painted nucleus matches the mockups
 - [ ] [#14](backlog/014-painted-transporters-match-the-mockups.md) Painted transporters match the mockups
 - [h] [#15](backlog/015-feel-check-mitochondrion-glow-breathing.md) Feel check: Mitochondrion glow breathing
+- [h] [#16](backlog/016-feel-check-hull-shaping-cost-on.md) Feel check: Hull shaping cost on the slowest device
 
