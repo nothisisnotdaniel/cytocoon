@@ -8,10 +8,13 @@
     python3 adapter.py shot SCENE MOMENT            PNG rendered offscreen by the Unity editor in batchmode
     python3 adapter.py run [macos|windows]          start the built game for a human (builds it if needed)
     python3 adapter.py record --seed S --policy P --out FILE   record a bot run as a replay (for new replays)
+    python3 adapter.py look-time [--runs N]         time the mitochondrion model build N times (1..50, default 5)
+                                                    in the .NET host; JSON with passes, build, shaping, per-pass
+                                                    and per-placement medians (writes no files)
 
 Runs only inside this folder, calls programs with fixed argument lists (never a shell), downloads nothing and
 writes only to build/ and unity/{Library,Temp,Logs,UserSettings} (all in .gitignore). The last stdout line of
-build, replay, bots, shot and run is one JSON object. Works with Python 3.8+ on macOS and Windows.
+build, replay, bots, shot, run and look-time is one JSON object. Works with Python 3.8+ on macOS and Windows.
 
 Programs are found on their usual paths; override with CYTOCOON_UNITY (the Unity editor executable) and
 CYTOCOON_DOTNET (the dotnet executable).
@@ -301,6 +304,8 @@ def main(argv):
             return sim(["bots"] + args, timeout=timeout_for("bots"))
         if cmd == "record":
             return sim(["record"] + args)
+        if cmd == "look-time":
+            return sim(["look-time"] + args)
         if cmd == "shot":
             return cmd_shot(args)
         if cmd == "run":

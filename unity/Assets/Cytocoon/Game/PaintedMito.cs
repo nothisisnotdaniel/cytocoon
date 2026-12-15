@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using Cytocoon.Look;
 using UnityEngine;
@@ -20,7 +21,7 @@ namespace Cytocoon.Game
     {
         public const string DataFile = "mitochondrion.txt", Painting = "mitochondrion-iso-v1";
 
-        static bool tried, warned;
+        static bool tried, warned, timed;
         static MitoLook look;
         static Mesh mesh;
         static Material body, glow;
@@ -49,7 +50,8 @@ namespace Cytocoon.Game
             try
             {
                 string text = File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "data", DataFile));
-                var l = MitoLook.Parse(text);
+                // the build is timed with the host's clock (outside the rules); the look itself reads no clock
+                var l = MitoLook.Parse(text, () => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency);
                 Shader shader = Resources.Load<Shader>(MitoShader.Resource);
                 if (shader == null) shader = Shader.Find(MitoShader.Name);
                 if (shader == null) throw new FileNotFoundException("the shader " + MitoShader.Name + " (Resources/" + MitoShader.Resource + ") is missing");
@@ -70,6 +72,12 @@ namespace Cytocoon.Game
                 body = NewMaterial(shader, l.Data, false);
                 glow = NewMaterial(shader, l.Data, true);
                 look = l;
+                if (!timed)
+                {
+                    // one line per process, so the owner can read the cost of the hull shaping on every device (job 054)
+                    timed = true;
+                    UnityEngine.Debug.Log(l.Model.Times.Describe());
+                }
             }
             catch (Exception e)
             {
@@ -78,7 +86,7 @@ namespace Cytocoon.Game
                 look = null;
                 if (warned) return null;
                 warned = true;
-                Debug.LogWarning("Cytocoon: the painted mitochondrion is off, drawing capsules instead: " + e.Message);
+                UnityEngine.Debug.LogWarning("Cytocoon: the painted mitochondrion is off, drawing capsules instead: " + e.Message);
             }
             return look;
         }

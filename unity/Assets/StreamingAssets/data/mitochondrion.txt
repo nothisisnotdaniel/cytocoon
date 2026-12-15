@@ -1,6 +1,6 @@
 # Cytocoon mitochondrion look (view only: the rules never read this file).
 # "key = value" lines; '#' starts a comment; decimals use a dot. The tunables have the ranges of the spec of
-# job 049 (050 for the last two) and are checked on load; on any error the game logs one warning and draws the old ochre capsule.
+# job 049 (050 for hullSmoothRings and endCapRings, 054 for shapePasses) and are checked on load; on any error the game logs one warning and draws the old ochre capsule.
 
 # --- Tunables
 mitoScale = 1.0            # size of each mitochondrion relative to its slot (0.5..2.0)
@@ -24,6 +24,7 @@ closeUpSize = 0.85         # orthographic size of the `mito close` shot (0.4..3.
 outlineTolerancePx = 32    # allowed gap between the hull's projected silhouette and the painted outline, painting px (1..48; 32 by the owner, job 050)
 hullSmoothRings = 5        # width in rings of the smoothing window of the roof, belly and end-cap factors, odd (1..15)
 endCapRings = 10           # rings at each end of the hull whose end-cap factor may grow or shrink, whole (2..24)
+shapePasses = 48           # shaping passes that fit the hull to the painted outline at load; fewer is faster and fits less closely, whole (8..96; job 054)
 
 # --- Fit data, measured on mock/gemini/mitochondrion-iso-v1.jpg (not tuned)
 paintW = 2576
