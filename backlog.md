@@ -20,7 +20,7 @@ and its file), `[h]` a task for you. `(after: #3)` waits until item 3 is done. T
 - [h] [#9](backlog/009-feel-check-mitochondrion-glow-softness.md) Feel check: Mitochondrion glow softness
 - [x] [#10](backlog/010-ci-workflow-runs-build-and-tests.md) CI workflow runs build and tests on every push → 052-ci-push-workflow.6b4f7311797d4b489f005a236d39f97b
 - [x] [#11](backlog/011-hide-the-straight-glow-edge-on.md) Hide the straight glow edge on the mitochondrion → 053-hide-glow-edge.6a3618bdc38e46669fd66c8da6c35469
-- [ ] [#12](backlog/012-painted-membrane-matches-the-mockups.md) Painted membrane matches the mockups
+- [x] [#12](backlog/012-painted-membrane-matches-the-mockups.md) Painted membrane matches the mockups → 058-painted-membrane-mockups.810f2389525d428e95ce538fc5b72627
 - [ ] [#13](backlog/013-painted-nucleus-matches-the-mockups.md) Painted nucleus matches the mockups
 - [ ] [#14](backlog/014-painted-transporters-match-the-mockups.md) Painted transporters match the mockups
 - [h] [#15](backlog/015-feel-check-mitochondrion-glow-breathing.md) Feel check: Mitochondrion glow breathing
