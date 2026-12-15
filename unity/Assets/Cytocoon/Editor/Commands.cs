@@ -115,7 +115,8 @@ namespace Cytocoon.EditorTools
                 {
                     case "start": moments = new[] { "first-frame", "grown", "virus" }; break;
                     case "mito": moments = new[] { "whole", "close" }; break;
-                    default: Done(2, "unknown scene '" + scene + "' (start, mito)"); return;
+                    case "membrane": moments = new[] { "close" }; break;
+                    default: Done(2, "unknown scene '" + scene + "' (start, mito, membrane)"); return;
                 }
                 if (Array.IndexOf(moments, moment) < 0) { Done(2, "unknown moment '" + moment + "' for scene " + scene + " (" + string.Join(", ", moments) + ")"); return; }
                 EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
@@ -123,7 +124,8 @@ namespace Cytocoon.EditorTools
                 if (loop == null) { Done(1, MainScene + " has no GameLoop"); return; }
                 var cam = loop.viewCamera != null ? loop.viewCamera : Camera.main;
                 loop.Begin(1);
-                if (moment == "first-frame") loop.Tick(InputFrame.None);
+                // first-frame and membrane close: the first-frame state.
+                if (moment == "first-frame" || scene == "membrane") loop.Tick(InputFrame.None);
                 else
                 {
                     // grown and both mito moments: the greedy seed-1 run until two divisions; virus: until two viruses.
@@ -137,7 +139,14 @@ namespace Cytocoon.EditorTools
                     }
                 }
                 loop.Render();
-                if (moment == "close")
+                if (scene == "membrane")
+                {
+                    // the wall point at angle 225° (towards the camera), half way up, at closeUpSize of membrane.txt
+                    if (!loop.View.PaintedMembraneOn) { Done(1, "membrane close: the painted membrane is off (see the warning above)"); return; }
+                    cam.transform.position = loop.View.MembraneCloseUpPoint - cam.transform.forward * 40f;
+                    cam.orthographicSize = loop.View.MembraneCloseUpSize;
+                }
+                else if (moment == "close")
                 {
                     MitoProjector first = loop.View.FirstMito;
                     if (first == null) { Done(1, "mito close: the grown state has no painted mitochondrion (none built, or the look is off: see the warning above)"); return; }

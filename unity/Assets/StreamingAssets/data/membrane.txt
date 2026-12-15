@@ -1,0 +1,29 @@
+# Cytocoon membrane look (view only: the rules never read this file).
+# "key = value" lines; '#' starts a comment; decimals use a dot. The tunables have the ranges of the spec of
+# job 058 and are checked on load; on any error the game logs one warning and draws the old bead ring and floor.
+
+# --- Tunables
+wallHeight = 0.85          # height of the wall's top above the floor, world units; the cell radius is 4 (0.3..1.2). Re-fitted to the painting by job 058 (start 0.8)
+wallThickness = 0.25       # distance from the wall's inner face to its outer face (0.2..0.9). Re-fitted to the painting by job 058 (start 0.5)
+wallSegments = 128         # segments around the ring, wall and floor, whole (48..256)
+rimSegments = 6            # steps of the rounded top, whole (2..12)
+wallGrowPx = 6             # how far the proxy reaches beyond the painted outer box, painting px (0..24)
+bleedPx = 6                # how far paint is extended into the background, painting px (0..24)
+keyTolerance = 0.08        # colour distance per channel (0..1) that counts as background (0.0..0.3)
+fitTolerancePx = 16        # allowed gap between the proxy's projected inner rim and back floor line and the painted ones, painting px (1..48)
+shadeAmount = 0.25         # strength of the toon cel tones over the painting (0.0..1.0)
+outlinePx = 1.5            # ink outline width in screen pixels (0.0..4.0)
+closeUpSize = 1.6          # orthographic size of the `membrane close` shot (0.5..6.5)
+
+# --- Fit data, measured on mock/gemini/membrane-iso-v1.jpg (painting px, y down; not tuned)
+paintW = 2576
+paintH = 1449
+outerLeft = 287            # the wall's outer silhouette, against the #2A1A1D background (key 0.08)
+outerRight = 2290
+outerTop = 193             # the back rim's top
+outerBottom = 1307         # the front wall's foot
+innerLeft = 352            # the ink line between the rim's top and the inner face: the ellipse that frames the floor
+innerRight = 2224
+innerTop = 242
+innerBottom = 1146
+floorBackY = 338           # on x = 1288, where the back wall's inner face meets the floor

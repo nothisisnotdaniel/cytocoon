@@ -15,6 +15,7 @@ Gemini images count as licence own. Each image notes the prompt it came from.
 | `session-v2.jpg` | S with the lysosome fix below |
 | `mitochondrion-iso-v1.jpg` | T2, The mitochondrion from the game camera (with `cell-v1.jpg` and `mitochondrion-v1.jpg` attached) |
 | `texture-mitochondrion-hull-v1.jpg` | T1, Texture sheet for the mitochondrion (with `cell-v1.jpg` and `mitochondrion-v1.jpg` attached) |
+| `membrane-iso-v1.jpg` | T3, The empty cell from the game camera (with `cell-v1.jpg`, `hud-living-frames-v1.jpg` and `membrane-attack-v1.jpg` attached) |
 
 ## 1. The cell (key art), 16:9
 
@@ -59,3 +60,7 @@ Seamless tileable texture, flat and evenly lit, seen straight on, no perspective
 ## T2. The mitochondrion from the game camera (backlog #2, approach C), 1:1 (attach `cell-v1.jpg` and `mitochondrion-v1.jpg`)
 
 A single mitochondrion seen from exactly the isometric camera of the attached cell image (from above at about 35 degrees, 45 degrees to the sides), alone and centred on a plain flat #2A1A1D background with no floor, no haze and no other objects. A folded bean-shaped ridged ochre hall (#D6A24C) with vents and short chimneys, a tear in the hull showing folded inner walls glowing amber (#FFAA3C). Same painted comic style as the attached images: thick hand-inked outlines (#12070B), 2–3 tone cel shading, cross-hatched shadows, scratchy brush texture, glossy wet highlights. Light from the top left. No smoke and no particles leaving the outline, no text.
+
+## T3. The empty cell from the game camera, 16:9 (attach `cell-v1.jpg`, `hud-living-frames-v1.jpg` and `membrane-attack-v1.jpg`)
+
+The same cell as the attached key art, seen from exactly the same isometric camera (from above at about 35 degrees, 45 degrees to the sides), but empty: only the membrane wall and the floor inside it. No organelles, no molecules, no glowing paths, no terraces, no creatures, no text. The membrane is the soft round ring wall of large glossy peach beads (#D9805F) of the attached images: rows of big beads on the outer face, one row of beads along the rounded top, and smaller overlapping scale-like beads on the inner face. Every bead has a thick hand-inked outline (#12070B), 2–3 tone cel shading, one glossy wet highlight and scratchy brush texture, with cross-hatched shadows between the beads. The wall is as tall as in the attached key art. The floor inside is a dusky warm maroon cytoplasm (#4A2A2E, darkening to #2A1A1D at the foot of the wall), flat and empty, with soft warm haze drifting over it and a faint scratchy brush texture. Light from the top left. The cell is centred and fills the width of the image with a small margin. Everything outside the membrane is a plain flat #2A1A1D, with no haze, no vignette, no clouds and no particles.
