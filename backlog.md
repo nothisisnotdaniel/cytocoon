@@ -16,4 +16,5 @@ and its file), `[h]` a task for you. `(after: #3)` waits until item 3 is done. T
 - [x] [#5](backlog/005-mitochondrion-hull-fits-the-painting.md) Mitochondrion hull fits the painting → 050-mito-hull-fits-painting.2efe77c758e44f8b87e7b41c043ea0a2
 - [ ] [#6](backlog/006-calmer-mitochondrion-glow.md) Calmer mitochondrion glow
 - [h] [#7](backlog/007-feel-check-mitochondrion-reads-as-one.md) Feel check: Mitochondrion reads as one solid body at the fixed facing
+- [ ] [#8](backlog/008-time-the-mitochondrion-hull-shaping.md) Time the mitochondrion hull shaping
 
