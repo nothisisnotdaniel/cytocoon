@@ -18,5 +18,5 @@ and its file), `[h]` a task for you. `(after: #3)` waits until item 3 is done. T
 - [h] [#7](backlog/007-feel-check-mitochondrion-reads-as-one.md) Feel check: Mitochondrion reads as one solid body at the fixed facing
 - [ ] [#8](backlog/008-time-the-mitochondrion-hull-shaping.md) Time the mitochondrion hull shaping
 - [h] [#9](backlog/009-feel-check-mitochondrion-glow-softness.md) Feel check: Mitochondrion glow softness
-- [ ] [#10](backlog/010-ci-workflow-runs-build-and-tests.md) CI workflow runs build and tests on every push
+- [x] [#10](backlog/010-ci-workflow-runs-build-and-tests.md) CI workflow runs build and tests on every push → 052-ci-push-workflow.6b4f7311797d4b489f005a236d39f97b
 
