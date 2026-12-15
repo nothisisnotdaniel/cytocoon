@@ -5,5 +5,16 @@ One row per file under the adapter's assets folder. The licence must be listed u
 arguments, `code-drawn`, or where a CC0 file came from); `bytes` is the file size.
 `python3 factory/tools/job.py ledger-check --project Cytocoon` checks it.
 
+A painting the owner made with Gemini (ART.md, camera-projected painting): the original stays in `mock/gemini/`
+with its prompt in `mock/gemini/prompts.md`; the copy under `unity/Assets/Art/` gets one row with source
+`copy of mock/gemini/<file> (Gemini, prompt <id>)`, licence `own` and author `owner (Gemini)`. Only the owner
+makes these paintings; the factory never generates or downloads one.
+
 | path | source | licence | author | bytes |
 |---|---|---|---|---|
+| unity/Assets/Art/Mitochondrion/Resources/mitochondrion-iso-v1.jpg | copy of mock/gemini/mitochondrion-iso-v1.jpg (Gemini, prompt T2) | own | owner (Gemini) | 391743 |
+| unity/Assets/Art/Mitochondrion/Resources/MitoPainted.shader | code-drawn | own | asset-maker, builder | 5576 |
+| unity/Assets/Art/Mitochondrion.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Mitochondrion/Resources.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Mitochondrion/Resources/MitoPainted.shader.meta | code-drawn (Unity import settings) | own | asset-maker | 204 |
+| unity/Assets/Art/Mitochondrion/Resources/mitochondrion-iso-v1.jpg.meta | code-drawn (Unity import settings) | own | asset-maker | 3005 |

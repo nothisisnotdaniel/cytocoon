@@ -3,6 +3,7 @@
     "rootNamespace": "Cytocoon.Game",
     "references": [
         "Cytocoon.Core",
+        "Cytocoon.Look",
         "Unity.InputSystem"
     ],
     "includePlatforms": [],
