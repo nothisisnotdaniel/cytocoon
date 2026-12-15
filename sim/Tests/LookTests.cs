@@ -607,7 +607,31 @@ namespace Cytocoon.Sim.Tests
         /// <summary>The signature of the real data's model measured on the base commit 7692637 of job 054 (48 passes as a constant).</summary>
         public static readonly double[] HullSignatureAt48 = new double[] { 3972, 204.2229798832205, 1248.953905821877, 328.46640498007565, -36.3295782453293, -434.73666006258003, 343.1691069234464 };
 
-        /// <summary>AC-2 (job 054): at shapePasses = 48 the hull is the hull before job 054, within 0.01 on each sum.</summary>
+        /// <summary>Tolerance on each signature sum. MitoModel calls MathF.Pow/Exp/Sin/Cos, which .NET hands to the OS's libm
+        /// (Apple libm, glibc, UCRT); they differ in the last bit and 48 chained shaping passes amplify that (spike 056):
+        /// one ulp moves a sum by up to about 1.0, vertices by at most 0.00015 units. A different pass count moves a sum by 0.36 or more,
+        /// which the pass-count check below catches without depending on libm.</summary>
+        public const double HullSignatureTolerance = 1.5;
+
+        /// <summary>The hull's extent on each axis (max minus min of the vertices): a measure with a wide margin to libm noise.</summary>
+        public static double[] HullExtent(MitoModel m)
+        {
+            double[] lo = { double.MaxValue, double.MaxValue, double.MaxValue }, hi = { double.MinValue, double.MinValue, double.MinValue };
+            foreach (Vec3 p in m.Vertices)
+            {
+                double[] v = { p.X, p.Y, p.Z };
+                for (int k = 0; k < 3; k++) { lo[k] = Math.Min(lo[k], v[k]); hi[k] = Math.Max(hi[k], v[k]); }
+            }
+            return new[] { hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2] };
+        }
+
+        static MitoModel BuildAtPasses(int passes)
+        {
+            return MitoModel.Build(MitoData.Parse(LookFixtures.Replace("shapePasses", "shapePasses = " + passes)));
+        }
+
+        /// <summary>AC-2 (job 054): at shapePasses = 48 the hull is the hull before job 054: the exact vertex count, and each sum
+        /// within the libm tolerance (job 057).</summary>
         [Test]
         public static void HullUnchangedAt48Passes()
         {
@@ -615,9 +639,28 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal((int)HullSignatureAt48[0], (int)got[0], "vertex count at 48 passes");
             for (int k = 1; k < got.Length; k++)
             {
-                Assert.True(Math.Abs(got[k] - HullSignatureAt48[k]) <= 0.01,
+                Assert.True(Math.Abs(got[k] - HullSignatureAt48[k]) <= HullSignatureTolerance,
                             "signature " + k + " at 48 passes: expected " + HullSignatureAt48[k].ToString("R", System.Globalization.CultureInfo.InvariantCulture)
                             + ", got " + got[k].ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            }
+        }
+
+        /// <summary>The hull's extent at 48 passes, measured on the reference profile (macOS arm64).</summary>
+        public static readonly double[] HullExtentAt48 = new double[] { 1.7755746841430664, 0.7467876244336367, 1.3410810828208923 };
+
+        /// <summary>Job 057: a check that does not depend on libm. One pass more or fewer moves the Y extent by about 0.0018 and the Z extent
+        /// by about 0.0021, libm noise at most 0.00015, so a tolerance of 0.0008 catches a different pass count (it fails at 47 and 49).</summary>
+        [Test]
+        public static void HullExtentSaysFortyEightPasses()
+        {
+            const double tol = 0.0008;
+            double[] e48 = HullExtent(BuildAtPasses(48));
+            for (int k = 0; k < 3; k++)
+                Assert.True(Math.Abs(e48[k] - HullExtentAt48[k]) <= tol, "extent " + k + " at 48 passes: " + e48[k].ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            foreach (int n in new[] { 47, 49 })
+            {
+                double[] e = HullExtent(BuildAtPasses(n));
+                Assert.True(Math.Abs(e[1] - HullExtentAt48[1]) > tol || Math.Abs(e[2] - HullExtentAt48[2]) > tol, n + " passes is told apart from 48");
             }
         }
 
