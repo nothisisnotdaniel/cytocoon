@@ -480,16 +480,12 @@ namespace Cytocoon.Sim.Tests
 
     public static class LookHullTests
     {
-        /// <summary>The normal of the hull vertex nearest to p.</summary>
-        static Vec3 HullNormalAt(MitoModel m, Vec3 p)
+        /// <summary>The hull normal under the painting pixel q (the camera ray's hit); fails when the ray misses.</summary>
+        static Vec3 HullNormalAt(MitoModel m, PaintPoint q, string what)
         {
-            int best = 0; float bd = float.MaxValue;
-            for (int i = 0; i < m.HullVertexCount; i++)
-            {
-                float dd = (m.Vertices[i] - p).Length;
-                if (dd < bd) { bd = dd; best = i; }
-            }
-            return m.Normals[best];
+            Vec3 p, n;
+            Assert.True(m.RayHitsHull(q, out p, out n), what + ": the ray through " + q + " hits the hull");
+            return n;
         }
 
         /// <summary>AC-5 (job 050): every chimney stands on the roof.</summary>
@@ -497,11 +493,47 @@ namespace Cytocoon.Sim.Tests
         public static void ChimneysStandOnTheRoof()
         {
             MitoModel m = LookFixtures.Look.Model;
-            foreach (FittedPipe p in m.Chimneys)
+            for (int i = 0; i < m.Chimneys.Count; i++)
             {
+                FittedPipe p = m.Chimneys[i];
                 Assert.True(p.OnSurface, p.Key + " starts on the hull");
-                Vec3 n = HullNormalAt(m, p.Start);
+                Vec3 n = HullNormalAt(m, m.Data.Chimneys[i].Base, p.Key);
                 Assert.True(n.Y >= 0.3f, p.Key + ": hull normal y " + LookFixtures.F(n.Y) + " at its base is at least 0.3");
+            }
+        }
+
+        /// <summary>
+        /// AC-4 (job 050): the hull follows the painted outline, ends included. The camera ray through every outline
+        /// point moved outlineTolerancePx towards the hull box centre hits the hull; moved as far away, it misses.
+        /// </summary>
+        [Test]
+        public static void HullFollowsTheOutline()
+        {
+            MitoModel m = LookFixtures.Look.Model;
+            MitoData d = m.Data;
+            float cx = 0.5f * (d.HullLeft + d.HullRight), cy = 0.5f * (d.HullTop + d.HullBottom), tol = d.OutlineTolerancePx;
+            Assert.Equal(32f, tol, "outlineTolerancePx is the 32 px the owner accepted");
+            foreach (OutlinePoint o in d.Outline)
+            {
+                float ux = cx - o.X, uy = cy - o.Y, l = MathF.Sqrt(ux * ux + uy * uy);
+                ux /= l; uy /= l;
+                Assert.True(m.RayHitsHull(new PaintPoint(o.X + ux * tol, o.Y + uy * tol)), o.Key + ": the ray " + LookFixtures.F(tol) + " px inside hits the hull");
+                Assert.True(!m.RayHitsHull(new PaintPoint(o.X - ux * tol, o.Y - uy * tol)), o.Key + ": the ray " + LookFixtures.F(tol) + " px outside misses the hull");
+            }
+        }
+
+        /// <summary>AC-6 (job 050): every leg, 1 to 12, leaves the side of the hull.</summary>
+        [Test]
+        public static void LegsLeaveTheSide()
+        {
+            MitoModel m = LookFixtures.Look.Model;
+            Assert.Equal(12, m.Legs.Count, "twelve legs");
+            for (int i = 0; i < m.Legs.Count; i++)
+            {
+                FittedPipe p = m.Legs[i];
+                Assert.True(p.OnSurface, p.Key + " starts on the hull");
+                Vec3 n = HullNormalAt(m, m.Data.Legs[i].HullEnd, p.Key);
+                Assert.True(n.Y < 0.3f, p.Key + ": hull normal y " + LookFixtures.F(n.Y) + " at its start is below 0.3");
             }
         }
 

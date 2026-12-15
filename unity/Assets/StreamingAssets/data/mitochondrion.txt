@@ -21,7 +21,7 @@ glowLift = 0.004           # how far the glow fold sits above the hull (0.001..0
 shadeAmount = 0.3          # strength of the toon cel tones over the painting (0.0..1.0)
 outlinePx = 1.5            # ink outline width in screen pixels (0.0..4.0)
 closeUpSize = 0.85         # orthographic size of the `mito close` shot (0.4..3.0)
-outlineTolerancePx = 6     # allowed gap between the hull's projected silhouette and the painted outline, painting px (1..24)
+outlineTolerancePx = 32    # allowed gap between the hull's projected silhouette and the painted outline, painting px (1..48)
 hullSmoothRings = 5        # width in rings of the smoothing window of the roof, belly and end-cap factors, odd (1..15)
 endCapRings = 10           # rings at each end of the hull whose end-cap factor may grow or shrink, whole (2..24)
 
@@ -45,15 +45,15 @@ chimney.7 = 1645 565 430 28
 leg.1 = 620 720 525 860 22       # front left end
 leg.2 = 685 810 645 890 10       # the thin copper one
 leg.3 = 780 870 695 1035 24
-leg.4 = 870 920 800 1085 24
-leg.5 = 1000 965 925 1170 27
+leg.4 = 863 939 800 1085 24
+leg.5 = 990 988 925 1170 27
 leg.6 = 1170 1100 1125 1215 32   # the copper elbow under the tear
 leg.7 = 1340 1085 1315 1250 21
 leg.8 = 1460 1110 1460 1290 22
 leg.9 = 1595 1150 1595 1240 12
 leg.10 = 1805 1050 1875 1180 22  # the three at the right end
 leg.11 = 1885 1015 1970 1155 22
-leg.12 = 1965 855 2080 985 22
+leg.12 = 1951 855 2080 985 22
 # outline.<n> = x y   the painted body's silhouette without chimneys and legs, clockwise from the front-left end
 # (the outer edge of the ink; gaps where a chimney, a leg or a small pipe covers the edge are bridged)
 outline.1 = 583 610

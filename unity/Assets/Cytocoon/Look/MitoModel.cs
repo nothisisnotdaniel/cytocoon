@@ -64,6 +64,9 @@ namespace Cytocoon.Look
         /// <summary>The sides on either side of a dent in the bean's cross-section that share its roof share.</summary>
         public const int DentPad = 1;
 
+        /// <summary>The most passes Unfold takes to iron out folds.</summary>
+        public const int UnfoldPasses = 16;
+
         /// <summary>How much an outline point's line must face along the length to count for an end cap (cosine).</summary>
         public const float TipFacing = 0.7f;
 
@@ -99,6 +102,7 @@ namespace Cytocoon.Look
             var m = new MitoModel(data);
             m.BuildHull();
             m.Shape();
+            m.Unfold();
             m.FinishHull();
             foreach (PaintedChimney c in data.Chimneys) m.Chimneys.Add(m.FitChimney(c));
             foreach (PaintedLeg l in data.Legs) m.Legs.Add(m.FitLeg(l));
@@ -279,6 +283,49 @@ namespace Cytocoon.Look
                 }
             }
             Projection = new MitoProjection(Data, Vertices.GetRange(0, HullVertexCount));
+        }
+
+        /// <summary>
+        /// Irons out folds the shaping left: while a hull triangle faces against the summed face normals of its
+        /// corners (UnfoldPasses at most), the roof share of its corners becomes the mean of their neighbours on the
+        /// ring, and the hull is placed again. In index order, so the same data always gives the same hull.
+        /// </summary>
+        void Unfold()
+        {
+            var sum = new Vec3[HullVertexCount];
+            var bad = new bool[HullVertexCount];
+            for (int pass = 0; pass < UnfoldPasses; pass++)
+            {
+                Array.Clear(sum, 0, sum.Length);
+                Array.Clear(bad, 0, bad.Length);
+                for (int t = 0; t < HullTriangleCount * 3; t += 3)
+                {
+                    int a = BodyTriangles[t], b = BodyTriangles[t + 1], c = BodyTriangles[t + 2];
+                    Vec3 f = Vec3.Cross(Vertices[b] - Vertices[a], Vertices[c] - Vertices[a]);
+                    sum[a] += f; sum[b] += f; sum[c] += f;
+                }
+                bool any = false;
+                for (int t = 0; t < HullTriangleCount * 3; t += 3)
+                {
+                    int a = BodyTriangles[t], b = BodyTriangles[t + 1], c = BodyTriangles[t + 2];
+                    Vec3 f = Vec3.Cross(Vertices[b] - Vertices[a], Vertices[c] - Vertices[a]);
+                    if (f.Length < 1e-9f || Vec3.Dot(f, sum[a].Normalized + sum[b].Normalized + sum[c].Normalized) > 0f) continue;
+                    bad[a] = bad[b] = bad[c] = true;
+                    any = true;
+                }
+                if (!any) return;
+                var share = (float[])roofShare.Clone();
+                for (int k = 0; k < HullVertexCount; k++)
+                {
+                    if (!bad[k]) continue;
+                    int i = k / (Sides + 1), j = k % (Sides + 1) % Sides, k0 = i * (Sides + 1);
+                    share[k] = 0.5f * (roofShare[k0 + (j + Sides - 1) % Sides] + roofShare[k0 + (j + 1) % Sides]);
+                    if (j == 0) share[k0 + Sides] = share[k];
+                }
+                for (int i = 0; i <= Rings; i++) share[i * (Sides + 1) + Sides] = share[i * (Sides + 1)];
+                roofShare = share;
+                PlaceHull();
+            }
         }
 
         /// <summary>Smooth normals of the placed hull, with the seam and the ends welded.</summary>
@@ -602,6 +649,9 @@ namespace Cytocoon.Look
             Vec3 p, n;
             return HitHull(q, out p, out n);
         }
+
+        /// <summary>The front-most hull point under the painting pixel q and its normal; false when the ray misses.</summary>
+        public bool RayHitsHull(PaintPoint q, out Vec3 point, out Vec3 normal) { return HitHull(q, out point, out normal); }
 
         // ------------------------------------------------------------------ fitting the pipes
 

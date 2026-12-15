@@ -67,7 +67,7 @@ namespace Cytocoon.Look
             new Tunable("shadeAmount", 0.0f, 1.0f),
             new Tunable("outlinePx", 0.0f, 4.0f),
             new Tunable("closeUpSize", 0.4f, 3.0f),
-            new Tunable("outlineTolerancePx", 1f, 24f),
+            new Tunable("outlineTolerancePx", 1f, 48f),
             new Tunable("hullSmoothRings", 1f, 15f),
             new Tunable("endCapRings", 2f, 24f),
         };
