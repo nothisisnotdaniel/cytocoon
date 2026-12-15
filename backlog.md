@@ -16,7 +16,7 @@ and its file), `[h]` a task for you. `(after: #3)` waits until item 3 is done. T
 - [x] [#5](backlog/005-mitochondrion-hull-fits-the-painting.md) Mitochondrion hull fits the painting → 050-mito-hull-fits-painting.2efe77c758e44f8b87e7b41c043ea0a2
 - [x] [#6](backlog/006-calmer-mitochondrion-glow.md) Calmer mitochondrion glow → 051-calmer-mito-glow.b6e104c28feb4c6f8ed401858f0ad519
 - [h] [#7](backlog/007-feel-check-mitochondrion-reads-as-one.md) Feel check: Mitochondrion reads as one solid body at the fixed facing
-- [ ] [#8](backlog/008-time-the-mitochondrion-hull-shaping.md) Time the mitochondrion hull shaping
+- [x] [#8](backlog/008-time-the-mitochondrion-hull-shaping.md) Time the mitochondrion hull shaping → 054-time-hull-shaping.a51e6dcd3ff14479865d4727b6f7d2c6
 - [h] [#9](backlog/009-feel-check-mitochondrion-glow-softness.md) Feel check: Mitochondrion glow softness
 - [x] [#10](backlog/010-ci-workflow-runs-build-and-tests.md) CI workflow runs build and tests on every push → 052-ci-push-workflow.6b4f7311797d4b489f005a236d39f97b
 - [x] [#11](backlog/011-hide-the-straight-glow-edge-on.md) Hide the straight glow edge on the mitochondrion → 053-hide-glow-edge.6a3618bdc38e46669fd66c8da6c35469
