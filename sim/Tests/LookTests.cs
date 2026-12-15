@@ -180,6 +180,20 @@ namespace Cytocoon.Sim.Tests
             Assert.True(MitoData.Parse(OutlineUpTo(24)).Outline.Count == 24, "24 outline points are enough");
         }
 
+        /// <summary>AC-3 (job 054): shapePasses is read from the data and checked like endCapRings.</summary>
+        [Test]
+        public static void ShapePassesIsReadAndChecked()
+        {
+            Assert.Equal(48, LookFixtures.Data.ShapePasses, "the real data's shapePasses");
+            MitoData d24 = MitoData.Parse(LookFixtures.Replace("shapePasses", "shapePasses = 24"));
+            Assert.Equal(24, d24.ShapePasses, "shapePasses = 24 is read");
+            Assert.Equal(24, MitoModel.Build(d24).Times.Passes, "a model of data with 24 passes runs 24");
+            Refused(LookFixtures.Replace("shapePasses", null), "shapePasses", "a missing shapePasses");
+            Refused(LookFixtures.Replace("shapePasses", "shapePasses = 7"), "shapePasses", "shapePasses below 8");
+            Refused(LookFixtures.Replace("shapePasses", "shapePasses = 97"), "shapePasses", "shapePasses above 96");
+            Refused(LookFixtures.Replace("shapePasses", "shapePasses = 12.5"), "shapePasses", "a fractional shapePasses");
+        }
+
         /// <summary>The look data never reaches the rules: Core never names the look helper.</summary>
         [Test]
         public static void CoreNeverReferencesLook()

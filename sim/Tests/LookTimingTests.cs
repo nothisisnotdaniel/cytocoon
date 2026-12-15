@@ -7,40 +7,15 @@ using Cytocoon.Look;
 
 namespace Cytocoon.Sim.Tests
 {
-    /// <summary>Job 054: the shaping pass count as data, the build's timing record, and placement never building.</summary>
+    /// <summary>Job 054: the build's timing record and placement never building (the shapePasses check is in LookDataTests).</summary>
     public static class LookTimingTests
     {
-        static void Refused(string text, string key, string what)
-        {
-            try { MitoData.Parse(text); }
-            catch (FormatException e)
-            {
-                Assert.True(e.Message.Contains(key), what + ": the message '" + e.Message + "' names " + key);
-                return;
-            }
-            throw new AssertFailed(what + ": no FormatException");
-        }
-
         /// <summary>The real data with only the first two outline points (the parser needs 24, so they are cut after parsing).</summary>
         static MitoData TwoPointOutline()
         {
             MitoData d = LookFixtures.Data;
             d.Outline.RemoveRange(2, d.Outline.Count - 2);
             return d;
-        }
-
-        /// <summary>AC-3: shapePasses is read from the data and checked like endCapRings.</summary>
-        [Test]
-        public static void ShapePassesIsReadAndChecked()
-        {
-            Assert.Equal(48, LookFixtures.Data.ShapePasses, "the real data's shapePasses");
-            MitoData d24 = MitoData.Parse(LookFixtures.Replace("shapePasses", "shapePasses = 24"));
-            Assert.Equal(24, d24.ShapePasses, "shapePasses = 24 is read");
-            Assert.Equal(24, MitoModel.Build(d24).Times.Passes, "a model of data with 24 passes runs 24");
-            Refused(LookFixtures.Replace("shapePasses", null), "shapePasses", "a missing shapePasses");
-            Refused(LookFixtures.Replace("shapePasses", "shapePasses = 7"), "shapePasses", "shapePasses below 8");
-            Refused(LookFixtures.Replace("shapePasses", "shapePasses = 97"), "shapePasses", "shapePasses above 96");
-            Refused(LookFixtures.Replace("shapePasses", "shapePasses = 12.5"), "shapePasses", "a fractional shapePasses");
         }
 
         /// <summary>AC-4: the timing record is filled in with a clock, empty without one, and never negative.</summary>

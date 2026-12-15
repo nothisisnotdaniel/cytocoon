@@ -60,6 +60,9 @@ namespace Cytocoon.Sim
         /// <summary>How many instances one `look-time` run places to time the per-instance path.</summary>
         public const int LookTimeInstances = 100;
 
+        /// <summary>The sum of the last look-time's per-instance results, kept so that work is never optimised away.</summary>
+        public static double LastSink;
+
         static double ClockMs() { return Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency; }
 
         /// <summary>The median of a list (the mean of the middle two for an even count; 0 for none).</summary>
@@ -126,7 +129,7 @@ namespace Cytocoon.Sim
             int builds = MitoModel.Builds - before;
             double max = 0.0;
             foreach (double x in total) max = Math.Max(max, x);
-            if (double.IsNaN(sink)) Console.Error.WriteLine("look-time: the per-instance path gave NaN");
+            LastSink = sink;
             var sb = new StringBuilder("{");
             sb.Append("\"passes\": ").Append(passes.ToString(CultureInfo.InvariantCulture));
             sb.Append(", \"runs\": ").Append(runs.ToString(CultureInfo.InvariantCulture));
