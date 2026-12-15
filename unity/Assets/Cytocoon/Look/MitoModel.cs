@@ -156,6 +156,8 @@ namespace Cytocoon.Look
 
         static float Clamp01(float x) { return x < 0f ? 0f : (x > 1f ? 1f : x); }
 
+        // Note (spike 056): MathF.Pow/Exp/Sin/Cos go to the OS libm (Apple, glibc, UCRT), which differ in the last bit; the shaping
+        // passes amplify that, so the hull tests compare sums with a tolerance. Changing the maths here would change the hull.
         float Profile(float s)
         {
             float x = Math.Abs(2f * s - 1f);
