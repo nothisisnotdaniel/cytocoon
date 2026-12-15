@@ -1,0 +1,47 @@
+# Runs the adapter on every push and pull request to develop and main, so `job.py ci` has a run to wait for.
+# - Tests and replays (`python3 adapter.py test`, `replay`) run in the .NET host and need no Unity: they
+#   always run, on Linux.
+# - `python3 adapter.py build` needs the Unity editor and a licence. The user's step, in the repository's
+#   Settings > Secrets and variables > Actions: variable CYTOCOON_UNITY (path of the Unity editor on the
+#   runner) and, for a runner without an activated licence, secrets UNITY_LICENSE, UNITY_EMAIL and
+#   UNITY_PASSWORD (never committed). Without CYTOCOON_UNITY the build step is skipped with a notice and
+#   the run still gives pass or fail from the tests and replays.
+# - Every variable and secret reaches the scripts as an env value; no run: block contains an expression.
+name: CI
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Tests
+        run: python3 adapter.py test
+      - name: Replays
+        run: python3 adapter.py replay
+      - name: Build
+        env:
+          CYTOCOON_UNITY: ${{ vars.CYTOCOON_UNITY }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          if [ -z "$CYTOCOON_UNITY" ]; then
+            echo "::notice::Build skipped: the variable CYTOCOON_UNITY (Unity editor path on the runner) is not set. Tests and replays ran."
+            exit 0
+          fi
+          python3 adapter.py build
