@@ -18,3 +18,7 @@ makes these paintings; the factory never generates or downloads one.
 | unity/Assets/Art/Mitochondrion/Resources.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
 | unity/Assets/Art/Mitochondrion/Resources/MitoPainted.shader.meta | code-drawn (Unity import settings) | own | asset-maker | 204 |
 | unity/Assets/Art/Mitochondrion/Resources/mitochondrion-iso-v1.jpg.meta | code-drawn (Unity import settings) | own | asset-maker | 3005 |
+| unity/Assets/Art/Membrane/Resources/membrane-iso-v1.jpg | copy of mock/gemini/membrane-iso-v1.jpg (Gemini, prompt T3) | own | owner (Gemini) | 294282 |
+| unity/Assets/Art/Membrane.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Membrane/Resources.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Membrane/Resources/membrane-iso-v1.jpg.meta | code-drawn (Unity import settings) | own | asset-maker | 3005 |
