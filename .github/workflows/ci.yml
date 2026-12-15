@@ -3,7 +3,8 @@
 #   always run, on Linux.
 # - `python3 adapter.py build` needs the Unity editor and a licence. The user's step, in the repository's
 #   Settings > Secrets and variables > Actions: variable CYTOCOON_UNITY (path of the Unity editor on the
-#   runner) and a Unity licence activated on that runner (never committed to the repository). Without CYTOCOON_UNITY the build step is skipped with a notice and
+#   runner) and a Unity licence activated on that runner (never committed to the
+#   repository). Without CYTOCOON_UNITY the build step is skipped with a notice and
 #   the run still gives pass or fail from the tests and replays.
 # - Every variable and secret reaches the scripts as an env value; no run: block contains an expression.
 name: CI
