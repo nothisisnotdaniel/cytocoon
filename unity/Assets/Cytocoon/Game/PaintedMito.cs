@@ -28,7 +28,17 @@ namespace Cytocoon.Game
 
         public static MitoLook Look { get { return look; } }
         public static Mesh Mesh { get { return mesh; } }
-        public static Material[] Materials { get { return new[] { body, glow }; } }
+        static Material[] materials;
+
+        /// <summary>The body and glow materials (submeshes 0 and 1), one shared array.</summary>
+        public static Material[] Materials
+        {
+            get
+            {
+                if (materials == null || materials[0] != body || materials[1] != glow) materials = new[] { body, glow };
+                return materials;
+            }
+        }
 
         /// <summary>Loads the shared look once; null (after one warning) when the data or the painting is missing or bad.</summary>
         public static MitoLook Load()
