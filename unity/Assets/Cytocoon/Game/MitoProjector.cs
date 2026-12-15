@@ -11,12 +11,14 @@ namespace Cytocoon.Game
     /// </summary>
     public sealed class MitoProjector : MonoBehaviour
     {
-        static readonly int PaintU = Shader.PropertyToID("_PaintU"), PaintV = Shader.PropertyToID("_PaintV"), Glow = Shader.PropertyToID("_Glow");
+        static readonly int PaintU = Shader.PropertyToID(MitoShader.PaintU), PaintV = Shader.PropertyToID(MitoShader.PaintV),
+                            Glow = Shader.PropertyToID(MitoShader.Glow);
 
         MitoData data;
         Renderer target;
         MaterialPropertyBlock block;
         Vector4 u, v;
+        float lastGlow = float.NaN;
 
         /// <summary>The organelle Id this mitochondrion draws (its breath phase comes from it).</summary>
         public int Id { get; private set; }
@@ -43,9 +45,12 @@ namespace Cytocoon.Game
         public void Breathe(double t)
         {
             if (target == null) return;
+            float g = MitoLook.Glow(data, t, Id);
+            if (g == lastGlow) return;   // paused: nothing to send
+            lastGlow = g;
             block.SetVector(PaintU, u);
             block.SetVector(PaintV, v);
-            block.SetFloat(Glow, MitoLook.Glow(data, t, Id));
+            block.SetFloat(Glow, g);
             target.SetPropertyBlock(block);
         }
     }

@@ -422,6 +422,39 @@ namespace Cytocoon.Sim.Tests
         }
     }
 
+    public static class LookShaderTests
+    {
+        /// <summary>The code and the shader share one contract: the shader declares and reads every property the code sets.</summary>
+        [Test]
+        public static void ShaderHasEveryPropertyTheCodeSets()
+        {
+            string path = Path.Combine(TestRunner.Root, "unity", "Assets", "Art", "Mitochondrion", "Resources", MitoShader.Resource + ".shader");
+            Assert.True(File.Exists(path), path + " exists");
+            string shader = File.ReadAllText(path);
+            Assert.True(shader.Contains("Shader \"" + MitoShader.Name + "\""), "the shader is named " + MitoShader.Name);
+            int props = shader.IndexOf("Properties", StringComparison.Ordinal), cg = shader.IndexOf("CGINCLUDE", StringComparison.Ordinal);
+            Assert.True(props > 0 && cg > props, "the shader has a Properties block before its code");
+            string block = shader.Substring(props, cg - props), code = shader.Substring(cg);
+            foreach (string name in MitoShader.All)
+            {
+                Assert.True(Regex.IsMatch(block, "(^|[\\s\\]])" + Regex.Escape(name) + " \\(", RegexOptions.Multiline), name + " is declared in Properties");
+                bool state = name == MitoShader.SrcBlend || name == MitoShader.DstBlend || name == MitoShader.ZWrite;
+                string use = state ? "[" + name + "]" : name;
+                Assert.True(code.Contains(use), name + " is used by the shader" + (state ? " as render state" : ""));
+            }
+            Assert.True(shader.Contains("\"DisableBatching\" = \"True\""), "batching is off (object-space projection)");
+            // the projection is the helper's planes: two dot products of the object-space position
+            Assert.True(shader.Contains("dot(objectPos, _PaintU.xyz) + _PaintU.w") && shader.Contains("dot(objectPos, _PaintV.xyz) + _PaintV.w"),
+                        "the shader computes uv from the object-space planes of MitoProjection.UvPlanes");
+            foreach (string f in new[] { "PaintedMito.cs", "MitoProjector.cs" })
+            {
+                string cs = File.ReadAllText(Path.Combine(TestRunner.Root, "unity", "Assets", "Cytocoon", "Game", f));
+                foreach (Match m in Regex.Matches(cs, "\"(_[A-Za-z]+)\""))
+                    Assert.True(Array.IndexOf(MitoShader.All, m.Groups[1].Value) >= 0, f + " names " + m.Groups[1].Value + " only through MitoShader");
+            }
+        }
+    }
+
     public static class LedgerTests
     {
         static string Section(string md, string heading)

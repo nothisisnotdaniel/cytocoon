@@ -13,30 +13,14 @@ namespace Cytocoon.Game
     /// the old capsule instead, so play never depends on the look.
     /// </summary>
     /// <remarks>
-    /// Shader contract (<c>Resources/MitoPainted.shader</c>, name <c>Cytocoon/MitoPainted</c>, built-in pipeline,
-    /// tag <c>DisableBatching = True</c> because it works on object-space positions):
-    /// <list type="bullet">
-    /// <item><c>_MainTex</c>: the bled painting. The painting coordinate of a fragment is
-    /// <c>(dot(objectPos, _PaintU.xyz) + _PaintU.w, dot(objectPos, _PaintV.xyz) + _PaintV.w)</c>
-    /// (per renderer, from MitoProjector).</item>
-    /// <item><c>_KeyColor</c> (#2A1A1D) and <c>_KeyTolerance</c>: a sample within the tolerance of the key in
-    /// every channel is discarded.</item>
-    /// <item><c>_Shade</c> (shadeAmount): the blend of up to 2 cel tones from <c>_LightDir</c> (world space,
-    /// towards the light) over the painting.</item>
-    /// <item><c>_OutlinePx</c> and <c>_InkColor</c> (#12070B): an inverted-hull ink outline of that many screen
-    /// pixels; none when <c>_GlowPass</c> is 1.</item>
-    /// <item>Vertex colour: r = 1 on the glow fold, g = 1 on the pipes, b = 1 on the chimney mouths (drawn in
-    /// <c>_InkColor</c>).</item>
-    /// <item><c>_GlowPass</c> 1 (the glow material, submesh 1): <c>_GlowColor</c> (#FFAA3C) times <c>_Glow</c>
-    /// (per renderer), blended with <c>Blend [_SrcBlend] [_DstBlend]</c> (One One) and <c>ZWrite [_ZWrite]</c>
-    /// (0), queue 3000. The body material (submesh 0) is opaque: One Zero, ZWrite 1.</item>
-    /// </list>
+    /// The shader is <c>Resources/MitoPainted.shader</c> (<c>Cytocoon/MitoPainted</c>); its property names are the
+    /// contract in <see cref="MitoShader"/>, and a shader that lacks one turns the look off like a missing file.
     /// </remarks>
     public static class PaintedMito
     {
-        public const string DataFile = "mitochondrion.txt", Painting = "mitochondrion-iso-v1", ShaderName = "Cytocoon/MitoPainted";
+        public const string DataFile = "mitochondrion.txt", Painting = "mitochondrion-iso-v1";
 
-        static bool tried;
+        static bool tried, warned;
         static MitoLook look;
         static Mesh mesh;
         static Material body, glow;
@@ -56,13 +40,22 @@ namespace Cytocoon.Game
             {
                 string text = File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "data", DataFile));
                 var l = MitoLook.Parse(text);
-                Shader shader = Resources.Load<Shader>("MitoPainted");
-                if (shader == null) shader = Shader.Find(ShaderName);
-                if (shader == null) throw new FileNotFoundException("the shader " + ShaderName + " (Resources/MitoPainted) is missing");
-                if (!shader.isSupported) throw new InvalidOperationException("the shader " + ShaderName + " is not supported on this device");
+                Shader shader = Resources.Load<Shader>(MitoShader.Resource);
+                if (shader == null) shader = Shader.Find(MitoShader.Name);
+                if (shader == null) throw new FileNotFoundException("the shader " + MitoShader.Name + " (Resources/" + MitoShader.Resource + ") is missing");
+                if (!shader.isSupported) throw new InvalidOperationException("the shader " + MitoShader.Name + " is not supported on this device");
+                var probe = new Material(shader);
+                foreach (string property in MitoShader.All)
+                    if (!probe.HasProperty(property))
+                    {
+                        UnityEngine.Object.DestroyImmediate(probe);
+                        throw new InvalidOperationException("the shader " + MitoShader.Name + " has no property " + property);
+                    }
+                UnityEngine.Object.DestroyImmediate(probe);
                 var painting = Resources.Load<Texture2D>(Painting);
                 if (painting == null) throw new FileNotFoundException("the painting Resources/" + Painting + " is missing");
                 bled = Bleed(painting, l.Data);
+                Resources.UnloadAsset(painting);   // only the bled copy is drawn
                 mesh = BuildMesh(l.Model);
                 body = NewMaterial(shader, l.Data, false);
                 glow = NewMaterial(shader, l.Data, true);
@@ -70,7 +63,11 @@ namespace Cytocoon.Game
             }
             catch (Exception e)
             {
-                // Any failure of the look (bad data, a missing file, a missing shader or painting) only turns the look off.
+                // Any failure of the look (bad data, a missing file, a missing shader or painting) only turns the look
+                // off, with one warning per process.
+                look = null;
+                if (warned) return null;
+                warned = true;
                 Debug.LogWarning("Cytocoon: the painted mitochondrion is off, drawing capsules instead: " + e.Message);
             }
             return look;
@@ -137,18 +134,18 @@ namespace Cytocoon.Game
         {
             var m = new Material(shader) { name = glowPass ? "mitochondrion glow" : "mitochondrion painted" };
             Vec3 light = IsoCamera.Light;
-            m.SetTexture("_MainTex", bled);
-            m.SetColor("_KeyColor", Hex(MitoData.Background));
-            m.SetFloat("_KeyTolerance", d.KeyTolerance);
-            m.SetFloat("_Shade", d.ShadeAmount);
-            m.SetVector("_LightDir", new Vector4(light.X, light.Y, light.Z, 0f));
-            m.SetColor("_InkColor", Hex(0x12070B));
-            m.SetColor("_GlowColor", Hex(0xFFAA3C));
-            m.SetFloat("_OutlinePx", glowPass ? 0f : d.OutlinePx);
-            m.SetFloat("_GlowPass", glowPass ? 1f : 0f);
-            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
-            m.SetFloat("_DstBlend", (float)(glowPass ? UnityEngine.Rendering.BlendMode.One : UnityEngine.Rendering.BlendMode.Zero));
-            m.SetFloat("_ZWrite", glowPass ? 0f : 1f);
+            m.SetTexture(MitoShader.MainTex, bled);
+            m.SetColor(MitoShader.KeyColor, Hex(MitoData.Background));
+            m.SetFloat(MitoShader.KeyTolerance, d.KeyTolerance);
+            m.SetFloat(MitoShader.Shade, d.ShadeAmount);
+            m.SetVector(MitoShader.LightDir, new Vector4(light.X, light.Y, light.Z, 0f));
+            m.SetColor(MitoShader.InkColor, Hex(MitoShader.Ink));
+            m.SetColor(MitoShader.GlowColor, Hex(MitoShader.Amber));
+            m.SetFloat(MitoShader.OutlinePx, glowPass ? 0f : d.OutlinePx);
+            m.SetFloat(MitoShader.GlowPass, glowPass ? 1f : 0f);
+            m.SetFloat(MitoShader.SrcBlend, (float)UnityEngine.Rendering.BlendMode.One);
+            m.SetFloat(MitoShader.DstBlend, (float)(glowPass ? UnityEngine.Rendering.BlendMode.One : UnityEngine.Rendering.BlendMode.Zero));
+            m.SetFloat(MitoShader.ZWrite, glowPass ? 0f : 1f);
             if (glowPass) m.renderQueue = 3000;
             return m;
         }
