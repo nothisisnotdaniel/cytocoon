@@ -66,7 +66,7 @@ namespace Cytocoon.Game
                 UnityEngine.Object.DestroyImmediate(probe);
                 var painting = Resources.Load<Texture2D>(Painting);
                 if (painting == null) throw new FileNotFoundException("the painting Resources/" + Painting + " is missing");
-                bled = Bleed(painting, l.Data);
+                bled = Bleed(painting, Painting, l.Data.KeyTolerance, l.Data.BleedPx, l.Data.PaintW);
                 Resources.UnloadAsset(painting);   // only the bled copy is drawn
                 mesh = BuildMesh(l.Model);
                 body = NewMaterial(shader, l.Data, false);
@@ -91,15 +91,18 @@ namespace Cytocoon.Game
             return look;
         }
 
-        /// <summary>The bled working copy of the painting: one readable copy through the GPU, bled, compressed and frozen.</summary>
-        static Texture2D Bleed(Texture2D painting, MitoData data)
+        /// <summary>
+        /// The bled working copy of a painting: one readable copy through the GPU, bled, compressed and frozen. Shared
+        /// with the painted membrane (job 058); bleedPx is in pixels of a painting paintW wide.
+        /// </summary>
+        internal static Texture2D Bleed(Texture2D painting, string name, float keyTolerance, float bleedPx, float paintW)
         {
             int w = painting.width, h = painting.height;
             var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             var prev = RenderTexture.active;
             Graphics.Blit(painting, rt);
             RenderTexture.active = rt;
-            var copy = new Texture2D(w, h, TextureFormat.RGB24, true) { name = Painting + " (bled)" };
+            var copy = new Texture2D(w, h, TextureFormat.RGB24, true) { name = name + " (bled)" };
             copy.ReadPixels(new Rect(0, 0, w, h), 0, 0, false);
             RenderTexture.active = prev;
             RenderTexture.ReleaseTemporary(rt);
@@ -107,7 +110,7 @@ namespace Cytocoon.Game
             var rgb = new int[px.Length];
             for (int i = 0; i < px.Length; i++) rgb[i] = px[i].r << 16 | px[i].g << 8 | px[i].b;
             // bleedPx is measured on the painting; the imported texture may be smaller (max size 2048).
-            int[] o = PaintBleed.Apply(rgb, w, h, MitoData.Background, data.KeyTolerance, data.BleedPx * w / data.PaintW);
+            int[] o = PaintBleed.Apply(rgb, w, h, MitoData.Background, keyTolerance, bleedPx * w / paintW);
             for (int i = 0; i < px.Length; i++) px[i] = new Color32((byte)(o[i] >> 16), (byte)(o[i] >> 8), (byte)o[i], 255);
             copy.SetPixels32(px);
             copy.wrapMode = TextureWrapMode.Clamp;

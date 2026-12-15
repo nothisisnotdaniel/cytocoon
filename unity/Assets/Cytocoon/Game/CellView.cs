@@ -7,7 +7,8 @@ namespace Cytocoon.Game
 {
     /// <summary>
     /// Draws what the player sees (an <see cref="Observation"/>) as simple 3D shapes under the fixed isometric
-    /// camera: a ring of membrane beads, the nucleus, one shape per organelle, viruses as dark cubes and finished
+    /// camera: the painted membrane wall and floor of job 058 (<see cref="PaintedMembrane"/>, or a ring of membrane
+    /// beads on a floor cylinder when that look cannot load), the nucleus, one shape per organelle, viruses as dark cubes and finished
     /// divisions as small daughter cells. Placeholder look from the adapter job in the ART.md palette; the art
     /// jobs replace it. Mitochondria are the painted proxy of job 049 (<see cref="PaintedMito"/>, one
     /// <see cref="MitoProjector"/> each), or the old capsule when that look cannot load. Floats live only here;
@@ -29,6 +30,7 @@ namespace Cytocoon.Game
         readonly List<GameObject> daughters = new List<GameObject>();
         readonly List<MitoProjector> mitos = new List<MitoProjector>();
         readonly MitoLook look;
+        readonly MembraneModel membrane;
         string organelleKey = "", virusKey = "";
         int daughterCount = -1;
 
@@ -41,13 +43,18 @@ namespace Cytocoon.Game
             var probe = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             baseMaterial = probe.GetComponent<Renderer>().sharedMaterial;
             Kill(probe);
-            var floor = Shape(PrimitiveType.Cylinder, Floor, Vector3.zero, new Vector3(CellRadius * 2f, 0.05f, CellRadius * 2f));
-            floor.name = "Cytoplasm";
-            for (int i = 0; i < 56; i++)
+            membrane = PaintedMembrane.Load();
+            if (membrane != null) PaintedMembrane.Create(Root.transform);   // the painted wall and floor (job 058), made once
+            else
             {
-                float a = i * Mathf.PI * 2f / 56;
-                var bead = Shape(PrimitiveType.Sphere, Membrane, new Vector3(Mathf.Cos(a), 0.25f, Mathf.Sin(a)) * CellRadius, Vector3.one * 0.55f);
-                bead.name = "Membrane";
+                var floor = Shape(PrimitiveType.Cylinder, Floor, Vector3.zero, new Vector3(CellRadius * 2f, 0.05f, CellRadius * 2f));
+                floor.name = "Cytoplasm";
+                for (int i = 0; i < 56; i++)
+                {
+                    float a = i * Mathf.PI * 2f / 56;
+                    var bead = Shape(PrimitiveType.Sphere, Membrane, new Vector3(Mathf.Cos(a), 0.25f, Mathf.Sin(a)) * CellRadius, Vector3.one * 0.55f);
+                    bead.name = "Membrane";
+                }
             }
             Shape(PrimitiveType.Sphere, Rose, new Vector3(0, 0.6f, 0), new Vector3(1.8f, 1.2f, 1.8f)).name = "Nucleus";
             look = PaintedMito.Load();
@@ -73,6 +80,33 @@ namespace Cytocoon.Game
 
         /// <summary>The orthographic size of the close-up shot (closeUpSize), or 0 when the painted look is off.</summary>
         public float CloseUpSize { get { return look != null ? look.Data.CloseUpSize : 0f; } }
+
+        /// <summary>True when the membrane is the painted wall and floor of job 058, false for the bead fallback.</summary>
+        public bool PaintedMembraneOn { get { return membrane != null; } }
+
+        /// <summary>
+        /// The world point of the `membrane close` shot: on the wall's centre line at angle 225° (towards the camera),
+        /// half way up the wall; and that shot's orthographic size. Only when the painted membrane is on.
+        /// </summary>
+        public Vector3 MembraneCloseUpPoint
+        {
+            get
+            {
+                float a = 225f * Mathf.Deg2Rad;
+                return Root.transform.TransformPoint(new Vector3(Mathf.Cos(a) * CellRadius, membrane.Data.WallHeight / 2f, Mathf.Sin(a) * CellRadius));
+            }
+        }
+
+        public float MembraneCloseUpSize { get { return membrane != null ? membrane.Data.CloseUpSize : 0f; } }
+
+        /// <summary>
+        /// The height of a transporter's centre: on top of the painted wall (its base at wallHeight), or where it stood
+        /// before job 058 (0.3 · CellRadius) on the bead ring.
+        /// </summary>
+        float TransporterY { get { return membrane != null ? membrane.Data.WallHeight + TransporterHeight / 2f : 0.3f * CellRadius; } }
+
+        /// <summary>A transporter is a cylinder primitive (2 high) scaled by 0.5: 1 world unit high.</summary>
+        const float TransporterHeight = 1f;
 
         /// <summary>One painted mitochondrion for organelle id: the shared mesh on the floor of slot i, with its own projector.</summary>
         GameObject PaintedMitochondrion(int id, Vector3 slot)
@@ -155,7 +189,7 @@ namespace Cytocoon.Game
                         case Kind.Transporter:
                         {
                             float a = ring++ * 0.9f + 0.3f;
-                            go = Shape(PrimitiveType.Cylinder, Plum, new Vector3(Mathf.Cos(a), 0.3f, Mathf.Sin(a)) * CellRadius, new Vector3(0.45f, 0.5f, 0.45f));
+                            go = Shape(PrimitiveType.Cylinder, Plum, new Vector3(Mathf.Cos(a) * CellRadius, TransporterY, Mathf.Sin(a) * CellRadius), new Vector3(0.45f, TransporterHeight / 2f, 0.45f));
                             break;
                         }
                         case Kind.Mitochondrion:
