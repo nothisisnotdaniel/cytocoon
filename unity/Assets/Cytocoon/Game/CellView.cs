@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Cytocoon.Core;
+using Cytocoon.Look;
 using UnityEngine;
 
 namespace Cytocoon.Game
@@ -8,7 +9,9 @@ namespace Cytocoon.Game
     /// Draws what the player sees (an <see cref="Observation"/>) as simple 3D shapes under the fixed isometric
     /// camera: a ring of membrane beads, the nucleus, one shape per organelle, viruses as dark cubes and finished
     /// divisions as small daughter cells. Placeholder look from the adapter job in the ART.md palette; the art
-    /// jobs replace it. Floats live only here; it never changes the game state.
+    /// jobs replace it. Mitochondria are the painted proxy of job 049 (<see cref="PaintedMito"/>, one
+    /// <see cref="MitoProjector"/> each), or the old capsule when that look cannot load. Floats live only here;
+    /// it never changes the game state.
     /// </summary>
     public sealed class CellView
     {
@@ -24,6 +27,8 @@ namespace Cytocoon.Game
         readonly List<Kind> organelleKinds = new List<Kind>();
         readonly List<GameObject> viruses = new List<GameObject>();
         readonly List<GameObject> daughters = new List<GameObject>();
+        readonly List<MitoProjector> mitos = new List<MitoProjector>();
+        readonly MitoLook look;
         string organelleKey = "", virusKey = "";
         int daughterCount = -1;
 
@@ -35,7 +40,7 @@ namespace Cytocoon.Game
             Root.transform.SetParent(parent, false);
             var probe = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             baseMaterial = probe.GetComponent<Renderer>().sharedMaterial;
-            Object.Destroy(probe);
+            Kill(probe);
             var floor = Shape(PrimitiveType.Cylinder, Floor, Vector3.zero, new Vector3(CellRadius * 2f, 0.05f, CellRadius * 2f));
             floor.name = "Cytoplasm";
             for (int i = 0; i < 56; i++)
@@ -45,6 +50,46 @@ namespace Cytocoon.Game
                 bead.name = "Membrane";
             }
             Shape(PrimitiveType.Sphere, Rose, new Vector3(0, 0.6f, 0), new Vector3(1.8f, 1.2f, 1.8f)).name = "Nucleus";
+            look = PaintedMito.Load();
+        }
+
+        /// <summary>Destroys an object, also in edit mode (the editor's shot command draws without playing).</summary>
+        static void Kill(Object o)
+        {
+            if (o == null) return;
+            if (Application.isPlaying) Object.Destroy(o);
+            else Object.DestroyImmediate(o);
+        }
+
+        /// <summary>The first mitochondrion drawn (null when there is none or the painted look is off).</summary>
+        public MitoProjector FirstMito { get { return mitos.Count > 0 ? mitos[0] : null; } }
+
+        /// <summary>The world point at the middle of a mitochondrion (for the close-up shot).</summary>
+        public Vector3 MitoCentre(MitoProjector p)
+        {
+            Vec3 c = p.Pose.ToWorld(look.Model.Centre);
+            return Root.transform.TransformPoint(new Vector3(c.X, c.Y, c.Z));
+        }
+
+        /// <summary>The orthographic size of the close-up shot (closeUpSize), or 0 when the painted look is off.</summary>
+        public float CloseUpSize { get { return look != null ? look.Data.CloseUpSize : 0f; } }
+
+        /// <summary>One painted mitochondrion for organelle id: the shared mesh on the floor of slot i, with its own projector.</summary>
+        GameObject PaintedMitochondrion(int id, Vector3 slot)
+        {
+            InstancePose pose = MitoLook.Pose(look.Data, id, 0.0, slot.x, 0.02f, slot.z);
+            var go = new GameObject();
+            go.transform.SetParent(Root.transform, false);
+            go.transform.localPosition = new Vector3(pose.Origin.X, pose.Origin.Y, pose.Origin.Z);
+            go.transform.localRotation = Quaternion.Euler(0f, pose.YawDeg, 0f);
+            go.transform.localScale = Vector3.one * pose.Scale;
+            go.AddComponent<MeshFilter>().sharedMesh = PaintedMito.Mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterials = PaintedMito.Materials;
+            var p = go.AddComponent<MitoProjector>();
+            p.Init(look, id, pose, r);
+            mitos.Add(p);
+            return go;
         }
 
         Material Mat(Color c)
@@ -61,7 +106,7 @@ namespace Cytocoon.Game
         GameObject Shape(PrimitiveType type, Color c, Vector3 pos, Vector3 scale)
         {
             var go = GameObject.CreatePrimitive(type);
-            Object.Destroy(go.GetComponent<Collider>());
+            Kill(go.GetComponent<Collider>());
             go.transform.SetParent(Root.transform, false);
             go.transform.localPosition = pos;
             go.transform.localScale = scale;
@@ -97,8 +142,9 @@ namespace Cytocoon.Game
             if (key != organelleKey)
             {
                 organelleKey = key;
-                foreach (var go in organelles) Object.Destroy(go);
+                foreach (var go in organelles) Kill(go);
                 organelles.Clear();
+                mitos.Clear();
                 organelleKinds.Clear();
                 int slot = 0, ring = 0;
                 foreach (Organelle o in list)
@@ -112,7 +158,14 @@ namespace Cytocoon.Game
                             go = Shape(PrimitiveType.Cylinder, Plum, new Vector3(Mathf.Cos(a), 0.3f, Mathf.Sin(a)) * CellRadius, new Vector3(0.45f, 0.5f, 0.45f));
                             break;
                         }
-                        case Kind.Mitochondrion: go = Shape(PrimitiveType.Capsule, Ochre, Slot(slot++), new Vector3(0.6f, 0.7f, 0.6f)); break;
+                        case Kind.Mitochondrion:
+                            if (look != null) go = PaintedMitochondrion(o.Id, Slot(slot++));
+                            else
+                            {
+                                go = Shape(PrimitiveType.Capsule, Ochre, Slot(slot++), new Vector3(0.6f, 0.7f, 0.6f));
+                                go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                            }
+                            break;
                         case Kind.Ribosome: go = Shape(PrimitiveType.Sphere, Rose, Slot(slot++), Vector3.one * 0.4f); break;
                         case Kind.Vacuole: go = Shape(PrimitiveType.Sphere, Water, Slot(slot++), Vector3.one * 0.95f); break;
                         default: go = Shape(PrimitiveType.Sphere, Plum, Slot(slot++), Vector3.one * 0.6f); break;
@@ -127,7 +180,7 @@ namespace Cytocoon.Game
             if (vkey != virusKey)
             {
                 virusKey = vkey;
-                foreach (var go in viruses) Object.Destroy(go);
+                foreach (var go in viruses) Kill(go);
                 viruses.Clear();
                 foreach (Virus x in vs)
                 {
@@ -140,7 +193,7 @@ namespace Cytocoon.Game
             if (v.Divisions != daughterCount)
             {
                 daughterCount = v.Divisions;
-                foreach (var go in daughters) Object.Destroy(go);
+                foreach (var go in daughters) Kill(go);
                 daughters.Clear();
                 for (int i = 0; i < v.Divisions; i++)
                 {
@@ -149,11 +202,13 @@ namespace Cytocoon.Game
                 }
             }
             // Cosmetic motion from the fixed-step clock (never from wall time), interpolated within a step.
-            float t = (float)((v.Frame + alpha) / Core.Game.StepsPerSecond);
+            // Mitochondria never turn (job 049): only their glow breathes.
+            double clock = (v.Frame + alpha) / Core.Game.StepsPerSecond;
+            float t = (float)clock;
+            foreach (MitoProjector p in mitos) p.Breathe(clock);
             for (int i = 0; i < organelles.Count; i++)
             {
-                if (organelleKinds[i] == Kind.Mitochondrion) organelles[i].transform.localRotation = Quaternion.Euler(90f, t * 20f + i * 40f, 0f);
-                else if (organelleKinds[i] == Kind.Ribosome) organelles[i].transform.localScale = Vector3.one * (0.4f + 0.04f * Mathf.Sin(t * 2f + i));
+                if (organelleKinds[i] == Kind.Ribosome) organelles[i].transform.localScale = Vector3.one * (0.4f + 0.04f * Mathf.Sin(t * 2f + i));
             }
             for (int i = 0; i < viruses.Count; i++) viruses[i].transform.localRotation = Quaternion.Euler(45f, t * 15f + i * 30f, 45f);
         }

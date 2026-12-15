@@ -26,6 +26,8 @@ namespace Cytocoon.Game
         bool saved;
 
         public Session Session { get { return session; } }
+        /// <summary>The view of the current run (the editor's shot command frames the close-up with it).</summary>
+        public CellView View { get { return view; } }
         public PlatformInput PlayerInput { get { return input; } }
         public bool Paused { get; set; }
         public int Speed { get; private set; } = 1;
@@ -48,7 +50,11 @@ namespace Cytocoon.Game
             session.SoftlockFrames = int.MaxValue; // a human may leave the cell running; the watchdog is for bots
             accumulator = 0;
             saved = false;
-            if (view != null) Destroy(view.Root);
+            if (view != null)
+            {
+                if (Application.isPlaying) Destroy(view.Root);
+                else DestroyImmediate(view.Root);
+            }
             view = new CellView(transform);
             if (viewCamera == null) viewCamera = Camera.main;
             if (viewCamera != null) CellView.Fit(viewCamera);

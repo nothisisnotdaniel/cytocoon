@@ -103,58 +103,71 @@ namespace Cytocoon.EditorTools
             File.WriteAllText(outFile, sb.Append("}\n").ToString());
         }
 
-        /// <summary>-cytocoonScene start -cytocoonMoment first-frame|grown|virus -cytocoonOut FILE.png</summary>
+        /// <summary>-cytocoonScene start (moment first-frame|grown|virus) or mito (moment whole|close) -cytocoonOut FILE.png</summary>
         public static void Shot()
         {
             try
             {
                 string scene = Arg("-cytocoonScene", "start"), moment = Arg("-cytocoonMoment", "first-frame");
                 string file = Path.GetFullPath(Arg("-cytocoonOut", "../build/shots/" + scene + "-" + moment + ".png"));
-                if (scene != "start") { Done(2, "unknown scene '" + scene + "' (start)"); return; }
+                string[] moments;
+                switch (scene)
+                {
+                    case "start": moments = new[] { "first-frame", "grown", "virus" }; break;
+                    case "mito": moments = new[] { "whole", "close" }; break;
+                    default: Done(2, "unknown scene '" + scene + "' (start, mito)"); return;
+                }
+                if (Array.IndexOf(moments, moment) < 0) { Done(2, "unknown moment '" + moment + "' for scene " + scene + " (" + string.Join(", ", moments) + ")"); return; }
                 EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
                 var loop = UnityEngine.Object.FindFirstObjectByType<GameLoop>();
                 if (loop == null) { Done(1, MainScene + " has no GameLoop"); return; }
                 var cam = loop.viewCamera != null ? loop.viewCamera : Camera.main;
-                var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
-                cam.targetTexture = rt;
                 loop.Begin(1);
-                switch (moment)
+                if (moment == "first-frame") loop.Tick(InputFrame.None);
+                else
                 {
-                    case "first-frame":
-                        loop.Tick(InputFrame.None);
-                        break;
-                    case "grown":
-                    case "virus":
+                    // grown and both mito moments: the greedy seed-1 run until two divisions; virus: until two viruses.
+                    Difficulty d;
+                    IPolicy bot = Policies.Create("greedy", 1, out d);
+                    for (int i = 0; i < 20000 && !loop.Session.Done; i++)
                     {
-                        Difficulty d;
-                        IPolicy bot = Policies.Create("greedy", 1, out d);
-                        for (int i = 0; i < 20000 && !loop.Session.Done; i++)
-                        {
-                            loop.Tick(bot.Decide(loop.Session.View));
-                            if (moment == "grown" && loop.Session.View.Divisions >= 2) break;
-                            if (moment == "virus" && loop.Session.View.Viruses >= 2) break;
-                        }
-                        break;
+                        loop.Tick(bot.Decide(loop.Session.View));
+                        if (moment != "virus" && loop.Session.View.Divisions >= 2) break;
+                        if (moment == "virus" && loop.Session.View.Viruses >= 2) break;
                     }
-                    default: Done(2, "unknown moment '" + moment + "' (first-frame, grown, virus)"); return;
                 }
                 loop.Render();
-                cam.Render();
-                var prev = RenderTexture.active;
-                RenderTexture.active = rt;
-                var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
-                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
-                tex.Apply();
-                RenderTexture.active = prev;
-                cam.targetTexture = null;
-                Directory.CreateDirectory(Path.GetDirectoryName(file));
-                File.WriteAllBytes(file, tex.EncodeToPNG());
+                if (moment == "close")
+                {
+                    MitoProjector first = loop.View.FirstMito;
+                    if (first == null) { Done(1, "mito close: the grown state has no painted mitochondrion (none built, or the look is off: see the warning above)"); return; }
+                    cam.transform.position = loop.View.MitoCentre(first) - cam.transform.forward * 40f;
+                    cam.orthographicSize = loop.View.CloseUpSize;
+                }
+                Capture(cam, file);
                 Done(0, "shot " + file);
             }
             catch (Exception e)
             {
                 Done(1, "shot crashed: " + e);
             }
+        }
+
+        /// <summary>Renders the camera into a 1280×720 PNG at file.</summary>
+        static void Capture(Camera cam, string file)
+        {
+            var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
+            cam.targetTexture = rt;
+            cam.Render();
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            tex.Apply();
+            RenderTexture.active = prev;
+            cam.targetTexture = null;
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            File.WriteAllBytes(file, tex.EncodeToPNG());
         }
     }
 }

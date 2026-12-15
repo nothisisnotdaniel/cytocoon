@@ -1,0 +1,53 @@
+# Cytocoon mitochondrion look (view only: the rules never read this file).
+# "key = value" lines; '#' starts a comment; decimals use a dot. The tunables have the ranges of the spec of
+# job 049 and are checked on load; on any error the game logs one warning and draws the old ochre capsule.
+
+# --- Tunables
+mitoScale = 1.0            # size of each mitochondrion relative to its slot (0.5..2.0)
+length = 1.5               # hull length, world units; the cell radius is 4 (0.8..2.5)
+halfWidth = 0.4            # hull half width (0.2..0.7)
+heightRatio = 0.72         # hull height over width (0.4..1.0)
+bend = 0.14                # bean curve of the hull (0.0..0.4)
+yaw = 17.5                 # the one fixed facing in degrees, matching the painting (-180..180)
+chimneyGrowPx = 2          # proxy chimneys and legs this much wider than painted, painting px (0..8)
+bleedPx = 6                # how far paint is extended into the background, painting px (0..24)
+keyTolerance = 0.08        # colour distance per channel (0..1) that counts as background (0.0..0.3)
+fitTolerancePx = 6         # allowed gap between proxy and painted chimney or leg ends, painting px (1..16)
+glowBase = 0.55            # glow brightness at the bottom of a breath (0.0..1.0)
+breathDepth = 0.4          # how much brighter the glow gets at the top of a breath (0.0..1.0)
+breathPeriodS = 2.5        # seconds of game time per breath; at least 1 keeps it under 3 Hz (1.0..8.0)
+breathPhaseStepS = 0.37    # phase offset per organelle Id, seconds (0.0..8.0)
+glowLift = 0.004           # how far the glow fold sits above the hull (0.001..0.02)
+shadeAmount = 0.3          # strength of the toon cel tones over the painting (0.0..1.0)
+outlinePx = 1.5            # ink outline width in screen pixels (0.0..4.0)
+closeUpSize = 0.85         # orthographic size of the `mito close` shot (0.4..3.0)
+
+# --- Fit data, measured on mock/gemini/mitochondrion-iso-v1.jpg (not tuned)
+paintW = 2576
+paintH = 1449
+# the painted hull box (painting px, y down), without chimneys and legs
+hullLeft = 588
+hullRight = 1958
+hullTop = 318
+hullBottom = 1176
+# chimney.<n> = baseX baseY topY radius   (the base where it leaves the roof, the top of its mouth)
+chimney.1 = 902 352 212 34       # the tall copper chimney
+chimney.2 = 757 380 262 13
+chimney.3 = 830 330 300 8
+chimney.4 = 972 318 276 10
+chimney.5 = 1352 515 330 30      # the three ochre chimneys on the back rim
+chimney.6 = 1528 548 410 30
+chimney.7 = 1645 565 430 28
+# leg.<n> = hullX hullY footX footY radius   (where the pipe leaves the hull, the centre of its foot)
+leg.1 = 620 720 525 860 22       # front left end
+leg.2 = 685 810 645 890 10       # the thin copper one
+leg.3 = 780 870 695 1035 24
+leg.4 = 870 920 800 1085 24
+leg.5 = 1000 965 925 1170 27
+leg.6 = 1170 1100 1125 1215 32   # the copper elbow under the tear
+leg.7 = 1340 1085 1315 1250 21
+leg.8 = 1460 1110 1460 1290 22
+leg.9 = 1595 1150 1595 1240 12
+leg.10 = 1805 1050 1875 1180 22  # the three at the right end
+leg.11 = 1885 1015 1970 1155 22
+leg.12 = 1965 855 2080 985 22

@@ -1,0 +1,499 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text.RegularExpressions;
+using Cytocoon.Look;
+
+namespace Cytocoon.Sim.Tests
+{
+    /// <summary>The mitochondrion's look data and the helpers that load it (job 049).</summary>
+    public static class LookFixtures
+    {
+        public static string Path_ { get { return Path.Combine(Program.DataDir(TestRunner.Root), "mitochondrion.txt"); } }
+        public static string Text { get { return File.ReadAllText(Path_); } }
+        public static MitoData Data { get { return MitoData.Parse(Text); } }
+
+        static MitoLook look;
+        public static MitoLook Look { get { return look ?? (look = MitoLook.Parse(Text)); } }
+
+        /// <summary>The real data with every line starting with "key =" replaced by the given line (or removed when null).</summary>
+        public static string Replace(string key, string line)
+        {
+            var lines = new List<string>(Text.Replace("\r\n", "\n").Split('\n'));
+            var rx = new Regex("^\\s*" + Regex.Escape(key) + "\\s*=");
+            for (int i = lines.Count - 1; i >= 0; i--)
+                if (rx.IsMatch(lines[i]))
+                {
+                    if (line == null) lines.RemoveAt(i); else lines[i] = line;
+                }
+            return string.Join("\n", lines);
+        }
+
+        public static string WithoutLegs() { return WithoutLines("leg."); }
+
+        /// <summary>The real data without the lines that start with the prefix.</summary>
+        public static string WithoutLines(string prefix)
+        {
+            var lines = new List<string>(Text.Replace("\r\n", "\n").Split('\n'));
+            lines.RemoveAll(l => l.TrimStart().StartsWith(prefix, StringComparison.Ordinal));
+            return string.Join("\n", lines);
+        }
+
+        public static string F(float v) { return v.ToString("0.###", CultureInfo.InvariantCulture); }
+
+        /// <summary>The largest distance (painting px) of a tube's side vertices from its projected axis.</summary>
+        public static float ProjectedRadius(MitoModel m, FittedPipe p)
+        {
+            PaintPoint a = m.Projection.PaintPx(p.Start), b = m.Projection.PaintPx(p.End);
+            float dx = b.X - a.X, dy = b.Y - a.Y, l = MathF.Sqrt(dx * dx + dy * dy);
+            float best = 0f;
+            for (int i = p.FirstSideVertex; i < p.FirstSideVertex + p.SideVertexCount; i++)
+            {
+                PaintPoint q = m.Projection.PaintPx(m.Vertices[i]);
+                float d = Math.Abs((q.X - a.X) * dy - (q.Y - a.Y) * dx) / l;
+                best = Math.Max(best, d);
+            }
+            return best;
+        }
+    }
+
+    public static class LookDataTests
+    {
+        /// <summary>AC-2: the real look data parses, every tunable is in range, and the fit data lie on the painting.</summary>
+        [Test]
+        public static void RealDataIsValid()
+        {
+            MitoData d = LookFixtures.Data;
+            foreach (MitoData.Tunable t in MitoData.Tunables)
+            {
+                float v = d.Get(t.Name);
+                Assert.True(v >= t.Min && v <= t.Max, t.Name + " = " + LookFixtures.F(v) + " inside " + LookFixtures.F(t.Min) + ".." + LookFixtures.F(t.Max));
+            }
+            Assert.Equal(18, MitoData.Tunables.Length, "the spec's table has 18 tunables");
+            Assert.True(d.Chimneys.Count >= 1, "at least one chimney");
+            Assert.True(d.Legs.Count >= 1, "at least one leg");
+            Assert.True(d.HullLeft >= 0 && d.HullRight <= d.PaintW && d.HullTop >= 0 && d.HullBottom <= d.PaintH, "hull box on the painting");
+            foreach (PaintedChimney c in d.Chimneys)
+                Assert.True(c.BaseX >= 0 && c.BaseX <= d.PaintW && c.BaseY >= 0 && c.BaseY <= d.PaintH && c.TopY >= 0 && c.TopY <= d.PaintH
+                            && c.Radius > 0 && c.Radius <= d.PaintW, c.Key + " on the painting");
+            foreach (PaintedLeg l in d.Legs)
+                Assert.True(l.HullX >= 0 && l.HullX <= d.PaintW && l.FootX >= 0 && l.FootX <= d.PaintW && l.HullY >= 0 && l.HullY <= d.PaintH
+                            && l.FootY >= 0 && l.FootY <= d.PaintH && l.Radius > 0, l.Key + " on the painting");
+            Assert.Equal(2576f, d.PaintW, "paintW is the painting's width");
+            Assert.Equal(1449f, d.PaintH, "paintH is the painting's height");
+        }
+
+        static void Refused(string text, string mustName, string what)
+        {
+            try
+            {
+                MitoData.Parse(text);
+            }
+            catch (FormatException e)
+            {
+                Assert.True(e.Message.Contains(mustName), what + ": the message '" + e.Message + "' names '" + mustName + "'");
+                return;
+            }
+            throw new AssertFailed(what + ": no FormatException");
+        }
+
+        static int LineOf(string text, string key)
+        {
+            string[] lines = text.Replace("\r\n", "\n").Split('\n');
+            for (int i = 0; i < lines.Length; i++) if (lines[i].TrimStart().StartsWith(key + " ", StringComparison.Ordinal)) return i + 1;
+            return -1;
+        }
+
+        /// <summary>AC-3: bad data throws a FormatException that names the line or the key.</summary>
+        [Test]
+        public static void BadDataIsRefused()
+        {
+            string malformed = LookFixtures.Replace("bend", "bend 0.14");
+            Refused(malformed, "line " + LineOf(LookFixtures.Text, "bend"), "a malformed line");
+            Refused(LookFixtures.Replace("bend", "bend = soft"), "bend", "a value that is not a number");
+            Refused(LookFixtures.Text + "\nsparkle = 3\n", "sparkle", "an unknown key");
+            Refused(LookFixtures.Replace("mitoScale", "mitoScale = 2.5"), "mitoScale", "a value outside its range");
+            Refused(LookFixtures.Replace("breathPeriodS", "breathPeriodS = 0.5"), "breathPeriodS", "a breath faster than 1 Hz");
+            Refused(LookFixtures.WithoutLegs(), "leg.<n>", "no leg");
+            Refused(LookFixtures.WithoutLines("chimney."), "chimney.<n>", "no chimney");
+            Refused(LookFixtures.Replace("glowLift", null), "glowLift", "a missing tunable");
+            Refused(LookFixtures.Text + "\nyaw = 10\n", "yaw", "a key set twice");
+            Refused(LookFixtures.Replace("leg.1", "leg.1 = 620 720 525 1500 22"), "leg.1", "a foot below the painting");
+            Refused(LookFixtures.Replace("chimney.1", "chimney.1 = 902 352 212"), "chimney.1", "a chimney with three numbers");
+            Assert.Throws<FormatException>(() => MitoData.Parse(null), "a missing file");
+            Assert.Throws<FormatException>(() => MitoData.Parse(""), "an empty file");
+        }
+
+        /// <summary>The look data never reaches the rules: Core never names the look helper.</summary>
+        [Test]
+        public static void CoreNeverReferencesLook()
+        {
+            string core = Path.Combine(TestRunner.Root, "unity", "Assets", "Cytocoon", "Core");
+            var files = new List<string>(Directory.GetFiles(core, "*", SearchOption.AllDirectories));
+            files.Sort(string.CompareOrdinal);
+            foreach (string f in files)
+            {
+                if (f.EndsWith(".meta", StringComparison.Ordinal)) continue;
+                Assert.True(!File.ReadAllText(f).Contains("Cytocoon.Look"), Path.GetFileName(f) + " does not reference Cytocoon.Look");
+            }
+            string look = Path.Combine(TestRunner.Root, "unity", "Assets", "Cytocoon", "Look");
+            foreach (string f in Directory.GetFiles(look, "*.cs"))
+            {
+                string s = File.ReadAllText(f);
+                Assert.True(!s.Contains("UnityEngine") && !s.Contains("UnityEditor") && !s.Contains("Random"), Path.GetFileName(f) + " is plain C# with no randomness");
+            }
+            Assert.True(File.ReadAllText(Path.Combine(look, "Cytocoon.Look.asmdef")).Contains("\"noEngineReferences\": true"), "the asmdef has noEngineReferences");
+        }
+    }
+
+    public static class LookProjectionTests
+    {
+        /// <summary>AC-4: the painting coordinate of a hull point does not depend on the instance's origin or scale.</summary>
+        [Test]
+        public static void ProjectionBelongsToTheInstance()
+        {
+            MitoModel m = LookFixtures.Look.Model;
+            MitoData d = m.Data;
+            var poses = new[]
+            {
+                new InstancePose(new Vec3(1.2f, 0.02f, -0.7f), d.MitoScale, d.Yaw),
+                new InstancePose(new Vec3(-2.9f, 0.02f, 2.4f), d.MitoScale, d.Yaw),
+                new InstancePose(new Vec3(0.4f, 0.02f, 3.1f), 0.5f, d.Yaw),
+                new InstancePose(new Vec3(-1.5f, 0.02f, -2.2f), 2.0f, d.Yaw),
+            };
+            for (int i = 0; i < m.HullVertexCount; i += 37)
+            {
+                Vec3 p = m.Vertices[i];
+                PaintPoint want = m.Projection.PaintPx(p);
+                float wu, wv;
+                m.Projection.PaintUv(p, out wu, out wv);
+                foreach (InstancePose pose in poses)
+                {
+                    PaintPoint got = m.Projection.PaintPx(pose.ToWorld(p), pose);
+                    Assert.True(Math.Abs(got.X / d.PaintW - wu) < 1e-4f && Math.Abs((1f - got.Y / d.PaintH) - wv) < 1e-4f,
+                                "hull vertex " + i + " at " + pose.Origin + " scale " + LookFixtures.F(pose.Scale) + ": " + got + " vs " + want);
+                }
+            }
+            // the hull's projected box maps onto the painted hull box
+            float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
+            for (int i = 0; i < m.HullVertexCount; i++)
+            {
+                PaintPoint q = m.Projection.PaintPx(m.Vertices[i]);
+                minX = Math.Min(minX, q.X); maxX = Math.Max(maxX, q.X); minY = Math.Min(minY, q.Y); maxY = Math.Max(maxY, q.Y);
+            }
+            Assert.True(Math.Abs(minX - d.HullLeft) <= 1f && Math.Abs(maxX - d.HullRight) <= 1f && Math.Abs(minY - d.HullTop) <= 1f && Math.Abs(maxY - d.HullBottom) <= 1f,
+                        "hull box " + LookFixtures.F(minX) + ".." + LookFixtures.F(maxX) + " x " + LookFixtures.F(minY) + ".." + LookFixtures.F(maxY));
+        }
+
+        /// <summary>The planes the shader gets give the same texture coordinate as the projection (within 1e-4).</summary>
+        [Test]
+        public static void ShaderPlanesMatchTheProjection()
+        {
+            MitoModel m = LookFixtures.Look.Model;
+            float[] up, vp;
+            m.Projection.UvPlanes(out up, out vp);
+            for (int i = 0; i < m.Vertices.Count; i += 23)
+            {
+                Vec3 p = m.Vertices[i];
+                float u, v;
+                m.Projection.PaintUv(p, out u, out v);
+                float su = p.X * up[0] + p.Y * up[1] + p.Z * up[2] + up[3];
+                float sv = p.X * vp[0] + p.Y * vp[1] + p.Z * vp[2] + vp[3];
+                Assert.True(Math.Abs(su - u) < 1e-4f && Math.Abs(sv - v) < 1e-4f, "vertex " + i + ": planes give (" + su + ", " + sv + "), projection (" + u + ", " + v + ")");
+            }
+        }
+    }
+
+    public static class LookFitTests
+    {
+        /// <summary>AC-5: every proxy chimney's projected base and top lie on the painted ones, and its width fits.</summary>
+        [Test]
+        public static void ChimneysFitThePainting()
+        {
+            MitoModel m = LookFixtures.Look.Model;
+            MitoData d = m.Data;
+            Assert.Equal(d.Chimneys.Count, m.Chimneys.Count, "one proxy chimney per painted one");
+            for (int i = 0; i < d.Chimneys.Count; i++)
+            {
+                PaintedChimney c = d.Chimneys[i];
+                FittedPipe p = m.Chimneys[i];
+                PaintPoint b = m.Projection.PaintPx(p.Start), t = m.Projection.PaintPx(p.End);
+                Assert.True(b.DistanceTo(c.Base) <= d.FitTolerancePx, c.Key + ": base at " + b + ", painted " + c.Base);
+                Assert.True(t.DistanceTo(c.Top) <= d.FitTolerancePx, c.Key + ": top at " + t + ", painted " + c.Top);
+                Assert.True(p.End.Y > p.Start.Y, c.Key + " stands up");
+                float r = LookFixtures.ProjectedRadius(m, p);
+                Assert.True(r >= c.Radius && r <= c.Radius + d.ChimneyGrowPx + 1f, c.Key + ": radius " + LookFixtures.F(r) + " px, painted " + LookFixtures.F(c.Radius));
+            }
+        }
+
+        /// <summary>AC-6: every proxy leg runs from the painted hull end to a foot on the floor under the painted foot.</summary>
+        [Test]
+        public static void LegsFitThePainting()
+        {
+            MitoModel m = LookFixtures.Look.Model;
+            MitoData d = m.Data;
+            Assert.Equal(d.Legs.Count, m.Legs.Count, "one proxy leg per painted one");
+            for (int i = 0; i < d.Legs.Count; i++)
+            {
+                PaintedLeg l = d.Legs[i];
+                FittedPipe p = m.Legs[i];
+                PaintPoint h = m.Projection.PaintPx(p.Start), f = m.Projection.PaintPx(p.End);
+                Assert.True(h.DistanceTo(l.HullEnd) <= d.FitTolerancePx, l.Key + ": hull end at " + h + ", painted " + l.HullEnd);
+                Assert.True(f.DistanceTo(l.Foot) <= d.FitTolerancePx, l.Key + ": foot at " + f + ", painted " + l.Foot);
+                Assert.True(Math.Abs(p.End.Y) <= 0.001f, l.Key + ": the foot is on the floor (mesh y = 0), y = " + p.End.Y);
+                float r = LookFixtures.ProjectedRadius(m, p);
+                Assert.True(r >= l.Radius && r <= l.Radius + d.ChimneyGrowPx + 1f, l.Key + ": radius " + LookFixtures.F(r) + " px, painted " + LookFixtures.F(l.Radius));
+            }
+        }
+    }
+
+    public static class LookBleedTests
+    {
+        const int Bg = 0x2A1A1D, Ochre = 0xD6A24C, Ink = 0x12070B;
+
+        /// <summary>AC-7: the bleed fills the background within bleedPx of the paint and nothing else.</summary>
+        [Test]
+        public static void BleedRemovesTheFringe()
+        {
+            const int w = 64, h = 64;
+            const float bleed = 6f, tol = 0.08f;
+            var img = new int[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float dx = x - 31.5f, dy = y - 31.5f, r = MathF.Sqrt(dx * dx + dy * dy);
+                    img[y * w + x] = r <= 14f ? Ochre : (r <= 15f ? Ink : Bg);
+                }
+            var before = (int[])img.Clone();
+            int[] o = PaintBleed.Apply(img, w, h, Bg, tol, bleed);
+            for (int i = 0; i < img.Length; i++) Assert.Equal(before[i], img[i], "the input is not changed");
+            int ringPixels = 0, bled = 0;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    int i = y * w + x;
+                    if (before[i] != Bg)
+                    {
+                        Assert.Equal(before[i], o[i], "painted pixel (" + x + ", " + y + ") is unchanged");
+                        if (before[i] == Ink) ringPixels++;
+                        continue;
+                    }
+                    // Euclidean distance to the nearest painted pixel (the ring is the outermost paint)
+                    float best = float.MaxValue;
+                    for (int q = 0; q < img.Length; q++)
+                        if (before[q] != Bg)
+                        {
+                            float dx = q % w - x, dy = q / w - y;
+                            best = Math.Min(best, dx * dx + dy * dy);
+                        }
+                    if (best <= bleed * bleed)
+                    {
+                        Assert.True(!PaintBleed.IsBackground(o[i], Bg, tol), "(" + x + ", " + y + ") within 6 px of the ring is paint now");
+                        Assert.Equal(Ink, o[i], "(" + x + ", " + y + ") takes the ring's colour");
+                        bled++;
+                    }
+                    else Assert.Equal(Bg, o[i], "(" + x + ", " + y + ") further than 6 px stays background");
+                }
+            Assert.True(ringPixels > 50 && bled > 500, "the image has a ring (" + ringPixels + ") and a bled band (" + bled + ")");
+            int[] none = PaintBleed.Apply(img, w, h, Bg, tol, 0f);
+            for (int i = 0; i < img.Length; i++) Assert.Equal(img[i], none[i], "bleedPx 0 changes nothing");
+        }
+
+        [Test]
+        public static void BackgroundKeyUsesTheTolerancePerChannel()
+        {
+            Assert.True(PaintBleed.IsBackground(0x29181C, Bg, 0.08f), "JPEG noise around the background is background");
+            Assert.True(PaintBleed.IsBackground(Bg + 0x140000, Bg, 0.08f), "20 of 255 in one channel is inside 0.08");
+            Assert.True(!PaintBleed.IsBackground(Bg + 0x150000, Bg, 0.08f), "21 of 255 is outside 0.08");
+            Assert.True(!PaintBleed.IsBackground(Ink, Bg, 0.08f), "the ink is paint");
+            Assert.True(PaintBleed.IsBackground(Bg, Bg, 0f), "the exact colour at tolerance 0");
+        }
+    }
+
+    public static class LookGlowTests
+    {
+        /// <summary>AC-8: the glow is a pure function of (t, Id), within its range, periodic, out of step between Ids.</summary>
+        [Test]
+        public static void GlowBreathesDeterministicallyAndSlowly()
+        {
+            MitoData d = LookFixtures.Data;
+            double period = d.BreathPeriodS;
+            double[] times = { 0, 0.1, 0.7, 1.3, 2.49, 7.77, 60, 3599.9, 3600 };
+            for (int id = 1; id <= 50; id++)
+                foreach (double t in times)
+                {
+                    float g = MitoLook.Glow(d, t, id);
+                    Assert.Equal(g, MitoLook.Glow(d, t, id), "same t and Id, same value");
+                    Assert.True(g >= d.GlowBase - 1e-6f && g <= d.GlowBase + d.BreathDepth + 1e-6f, "Id " + id + " t " + t + ": " + g + " in range");
+                    Assert.True(Math.Abs(MitoLook.Glow(d, t + period, id) - g) < 1e-5f, "Id " + id + " t " + t + ": repeats after breathPeriodS");
+                }
+            Assert.True(d.BreathPhaseStepS > 0f, "the real data steps the phase");
+            Assert.True(MitoLook.Glow(d, 0, 1) != MitoLook.Glow(d, 0, 2), "Ids 1 and 2 breathe out of step");
+            Assert.True(d.BreathPeriodS >= 1f, "a breath takes at least 1 s (under 3 Hz)");
+            // it really breathes: over one period it reaches near both ends
+            float lo = float.MaxValue, hi = float.MinValue;
+            for (int k = 0; k < 600; k++)
+            {
+                float g = MitoLook.Glow(d, k * period / 600.0, 7);
+                lo = Math.Min(lo, g); hi = Math.Max(hi, g);
+            }
+            Assert.True(lo < d.GlowBase + 0.01f && hi > d.GlowBase + d.BreathDepth - 0.01f, "it spans glowBase..glowBase + breathDepth");
+        }
+    }
+
+    public static class LookPoseTests
+    {
+        /// <summary>AC-9: every instance keeps the painting's yaw at every time.</summary>
+        [Test]
+        public static void MitochondrionDoesNotTurn()
+        {
+            MitoData d = LookFixtures.Data;
+            foreach (double t in new[] { 0, 1.3, 60, 3600 })
+                for (int id = 1; id <= 50; id++)
+                {
+                    Assert.Equal(d.Yaw, MitoLook.Yaw(d, id, t), "yaw of Id " + id + " at t " + t);
+                    Assert.Equal(d.Yaw, MitoLook.Pose(d, id, t, 1f, 0.02f, -1f).YawDeg, "pose yaw of Id " + id + " at t " + t);
+                }
+        }
+    }
+
+    public static class LookMeshTests
+    {
+        static string Key(int a, int b, int c) { return a + "," + b + "," + c; }
+
+        /// <summary>AC-10: the glow fold is a lifted copy of the tear's hull triangles, and the hull keeps all of its own.</summary>
+        [Test]
+        public static void GlowFoldIsASeparatePiece()
+        {
+            MitoModel m = LookFixtures.Look.Model;
+            float lift = m.Data.GlowLift;
+            Assert.True(m.GlowTriangles.Count > 0, "the glow fold is not empty");
+            Assert.Equal(MitoModel.Rings * MitoModel.Sides * 2, m.HullTriangleCount, "the hull holds all its triangles");
+            var hull = new HashSet<string>();
+            for (int t = 0; t < m.HullTriangleCount * 3; t += 3) hull.Add(Key(m.BodyTriangles[t], m.BodyTriangles[t + 1], m.BodyTriangles[t + 2]));
+            for (int t = 0; t < m.GlowTriangles.Count; t += 3)
+            {
+                var src = new int[3];
+                for (int k = 0; k < 3; k++)
+                {
+                    int g = m.GlowTriangles[t + k];
+                    Assert.True(g >= m.GlowFirstVertex && m.Parts[g] == MitoPart.Glow, "glow vertex " + g + " is its own vertex");
+                    int h = m.GlowSource[g - m.GlowFirstVertex];
+                    src[k] = h;
+                    Assert.True(h < m.HullVertexCount, "glow vertex " + g + " copies a hull vertex");
+                    Vec3 want = m.Vertices[h] + m.Normals[h] * lift;
+                    Assert.True((m.Vertices[g] - want).Length <= 1e-4f, "glow vertex " + g + " is lifted by glowLift along the normal");
+                }
+                Assert.True(hull.Contains(Key(src[0], src[1], src[2])), "glow triangle " + t / 3 + " copies a hull triangle");
+                int inTear = 0;
+                for (int k = 0; k < 3; k++) if (m.Tear[src[k]] > MitoModel.TearThreshold) inTear++;
+                Assert.True(inTear >= 2, "glow triangle " + t / 3 + " lies in the tear");
+            }
+        }
+
+        /// <summary>The mesh faces outward (Unity's clockwise front), so the shading and the inverted-hull ink work.</summary>
+        [Test]
+        public static void MeshFacesOutward()
+        {
+            MitoModel m = LookFixtures.Look.Model;
+            int checkedTris = 0, wrong = 0;
+            for (int t = 0; t < m.BodyTriangles.Count; t += 3)
+            {
+                int a = m.BodyTriangles[t], b = m.BodyTriangles[t + 1], c = m.BodyTriangles[t + 2];
+                Vec3 f = Vec3.Cross(m.Vertices[b] - m.Vertices[a], m.Vertices[c] - m.Vertices[a]);
+                if (f.Length < 1e-9f) continue;
+                checkedTris++;
+                if (Vec3.Dot(f, m.Normals[a] + m.Normals[b] + m.Normals[c]) <= 0f) wrong++;
+            }
+            Assert.True(checkedTris > 5000 && wrong == 0, wrong + " of " + checkedTris + " triangles face against their normals");
+            // hull normals point away from the bean's centre line
+            int inward = 0;
+            for (int i = 0; i < m.HullVertexCount; i++)
+            {
+                Vec3 v = m.Vertices[i];
+                Vec3 axis = new Vec3(v.X, m.Data.HalfWidth * m.Data.HeightRatio * 0.35f + 0.02f, 0f);
+                if (Vec3.Dot(v - axis, m.Normals[i]) < -1e-4f) inward++;
+            }
+            Assert.True(inward < m.HullVertexCount / 20, inward + " hull normals point inward");
+            Assert.Equal(m.Vertices.Count, m.Normals.Count, "one normal per vertex");
+            Assert.Equal(m.Vertices.Count, m.Parts.Count, "one part id per vertex");
+            Assert.True(m.Vertices.Count < 65535, "fits 16-bit indices");
+        }
+    }
+
+    public static class LedgerTests
+    {
+        static string Section(string md, string heading)
+        {
+            int i = md.IndexOf("\n" + heading + "\n", StringComparison.Ordinal);
+            if (i < 0) return "";
+            int j = md.IndexOf("\n## ", i + heading.Length + 1, StringComparison.Ordinal);
+            return j < 0 ? md.Substring(i) : md.Substring(i, j - i);
+        }
+
+        /// <summary>
+        /// AC-11: every file under unity/Assets/Art has exactly one ASSETS.md row with its size and an allowed
+        /// licence, and every Gemini row names a listed prompt and a mock/gemini original with the same bytes.
+        /// </summary>
+        [Test]
+        public static void LedgerFollowsTheGeminiRule()
+        {
+            string root = TestRunner.Root;
+            string game = File.ReadAllText(Path.Combine(root, "GAME.md")).Replace("\r\n", "\n");
+            var licences = new HashSet<string>();
+            foreach (string line in Section(game, "## Allowed asset licences").Split('\n'))
+            {
+                Match lm = Regex.Match(line, "^- (\\S+)");
+                if (lm.Success) licences.Add(lm.Groups[1].Value);
+            }
+            Assert.True(licences.Contains("own"), "GAME.md lists the licence own");
+            string prompts = File.ReadAllText(Path.Combine(root, "mock", "gemini", "prompts.md"));
+            var promptIds = new HashSet<string>();
+            foreach (Match pm in Regex.Matches(prompts, "^\\| `[^`]+` \\| ([A-Z0-9]+),", RegexOptions.Multiline)) promptIds.Add(pm.Groups[1].Value);
+            Assert.True(promptIds.Contains("T2"), "prompts.md lists prompt T2");
+
+            var rows = new Dictionary<string, string[]>();
+            var count = new Dictionary<string, int>();
+            foreach (string line in File.ReadAllText(Path.Combine(root, "ASSETS.md")).Replace("\r\n", "\n").Split('\n'))
+            {
+                if (!line.StartsWith("| unity/", StringComparison.Ordinal)) continue;
+                string[] cells = line.Trim().Trim('|').Split('|');
+                Assert.Equal(5, cells.Length, "ledger row '" + line + "' has five cells");
+                for (int k = 0; k < cells.Length; k++) cells[k] = cells[k].Trim();
+                rows[cells[0]] = cells;
+                count[cells[0]] = (count.ContainsKey(cells[0]) ? count[cells[0]] : 0) + 1;
+            }
+            string art = Path.Combine(root, "unity", "Assets", "Art");
+            var files = new List<string>();
+            if (Directory.Exists(art))
+                foreach (string f in Directory.GetFiles(art, "*", SearchOption.AllDirectories))
+                    if (!f.EndsWith(".meta", StringComparison.Ordinal) && !Path.GetFileName(f).StartsWith(".", StringComparison.Ordinal))
+                        files.Add(Path.GetRelativePath(root, f).Replace('\\', '/'));
+            files.Sort(string.CompareOrdinal);
+            foreach (string f in files)
+            {
+                Assert.True(count.ContainsKey(f), f + " has a ledger row");
+                Assert.Equal(1, count[f], f + ": rows");
+                string[] r = rows[f];
+                Assert.Equal(new FileInfo(Path.Combine(root, f)).Length.ToString(CultureInfo.InvariantCulture), r[4], f + ": bytes");
+                Assert.True(licences.Contains(r[2]), f + ": licence '" + r[2] + "' is allowed");
+            }
+            foreach (KeyValuePair<string, string[]> kv in rows)
+            {
+                Assert.True(File.Exists(Path.Combine(root, kv.Key)), kv.Key + " (a ledger row) exists");
+                string source = kv.Value[1];
+                if (source.IndexOf("Gemini", StringComparison.Ordinal) < 0) continue;
+                Match g = Regex.Match(source, "^copy of mock/gemini/([^ ()]+) \\(Gemini, prompt ([A-Z0-9]+)\\)");
+                Assert.True(g.Success, kv.Key + ": the source '" + source + "' reads 'copy of mock/gemini/<file> (Gemini, prompt <id>)'");
+                Assert.True(promptIds.Contains(g.Groups[2].Value), kv.Key + ": prompt " + g.Groups[2].Value + " is listed in prompts.md");
+                string original = Path.Combine(root, "mock", "gemini", g.Groups[1].Value);
+                Assert.True(File.Exists(original), kv.Key + ": the original mock/gemini/" + g.Groups[1].Value + " exists");
+                byte[] a = File.ReadAllBytes(original), b = File.ReadAllBytes(Path.Combine(root, kv.Key));
+                Assert.True(a.Length == b.Length && ((ReadOnlySpan<byte>)a).SequenceEqual(b), kv.Key + " has the same bytes as its original");
+                Assert.Equal("own", kv.Value[2], kv.Key + ": a Gemini painting's licence");
+                Assert.Equal("owner (Gemini)", kv.Value[3], kv.Key + ": a Gemini painting's author");
+            }
+        }
+    }
+}

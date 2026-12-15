@@ -40,6 +40,15 @@ molecules, never from another game's units or buildings.
   Steam Deck.
 - Models are **procedural, made in code** by the asset-maker (licence own), with painted textures generated in
   code too. Detail grows with zoom: what is invisible at the whole-cell view is not modelled at that level.
+- An organelle may instead use a **camera-projected painting**: a proxy mesh made in code, with a painting of the
+  organelle from the game camera, made by the owner with Gemini, projected onto it (toon tones and ink outline on
+  top). The mitochondrion uses it (`mitochondrion-iso-v1.jpg`). Such an organelle never turns, because the
+  painting is valid for one view only; other facings need one painting each. The painting's background is a
+  plain `#2A1A1D`, so the game can key it out and bleed paint into it.
+- Ledger of a Gemini painting: the original stays in `mock/gemini/` with its prompt in `mock/gemini/prompts.md`.
+  The copy under `unity/Assets/Art/` gets one `ASSETS.md` row with source
+  `copy of mock/gemini/<file> (Gemini, prompt <id>)`, licence `own` and author `owner (Gemini)`. Only the owner
+  makes these paintings; the factory never generates or downloads one.
 
 ## Shapes and lines
 
