@@ -12,14 +12,20 @@ namespace Cytocoon.Look
         public readonly MitoData Data;
         public readonly MitoModel Model;
 
-        public MitoLook(MitoData data)
+        public MitoLook(MitoData data) : this(data, null) { }
+
+        /// <summary>Builds the mesh and times it with the host's clock (milliseconds; null records no times).</summary>
+        public MitoLook(MitoData data, Func<double> clockMs)
         {
             Data = data;
-            Model = MitoModel.Build(data);
+            Model = MitoModel.Build(data, clockMs);
         }
 
         /// <summary>Parses the text of mitochondrion.txt and builds the mesh. Throws FormatException on bad data.</summary>
         public static MitoLook Parse(string text) { return new MitoLook(MitoData.Parse(text)); }
+
+        /// <summary>Like <see cref="Parse(string)"/>, and times the build with the host's clock (milliseconds).</summary>
+        public static MitoLook Parse(string text, Func<double> clockMs) { return new MitoLook(MitoData.Parse(text), clockMs); }
 
         /// <summary>
         /// The yaw of an instance (degrees) at cosmetic time t: always the painting's yaw. The painting is valid for

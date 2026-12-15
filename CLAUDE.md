@@ -46,6 +46,11 @@ reference-profile: this Mac (Apple silicon), headless .NET 10 host: frameMs is t
   stop at 30 minutes of game time (`timeout`). Each run also reports its `checksum`.
 - `record --seed <s> --policy <p> --out <file>` (a runner command, not a factory one) records a bot run as a
   replay; `001-smoke.replay` is `record --seed 1 --policy greedy --out playtest/replays/001-smoke.replay`.
+- `look-time [--runs N]` (a runner command, N 1..50, default 5) builds the mitochondrion model N times from
+  `data/mitochondrion.txt` in the .NET host and prints one JSON line (`passes`, `runs`, `buildMsMedian`,
+  `buildMsMax`, `shapeMsMedian`, `msPerPassMedian`, `placeMsMedian`, `builds`); it writes no files. The players log
+  the same numbers once per process: `Cytocoon: mitochondrion model built in … ms (… shaping passes, … ms, … ms per
+  pass)` in `Player.log` (macOS, Windows) and the Xcode console (iPhone).
 - `shot` renders the scene's camera in the Unity editor (batchmode with graphics, offscreen) to
   `build/shots/<scene>-<moment>.png` at 1280x720. Scene `start`; moments `first-frame`, `grown` (a greedy normal
   seed-1 run after its second division) and `virus` (the same run once two viruses are in). The OnGUI HUD

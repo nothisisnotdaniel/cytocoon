@@ -5,11 +5,13 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using Cytocoon.Core;
+using Cytocoon.Look;
 
 namespace Cytocoon.Sim
 {
     /// <summary>
-    /// Headless host: `test`, `replay FILE`, `bots --seed S --runs N --policy P`, `record --seed S --policy P --out FILE`.
+    /// Headless host: `test`, `replay FILE`, `bots --seed S --runs N --policy P`, `record --seed S --policy P --out FILE`,
+    /// `look-time [--runs N]` (times the mitochondrion model build, job 054).
     /// Paths are relative to the game folder (the working directory, or --root). The last stdout line is JSON.
     /// </summary>
     public static class Program
@@ -50,10 +52,97 @@ namespace Cytocoon.Sim
 
         public static GameData LoadData(string root) { return new GameData(File.ReadAllText(Path.Combine(DataDir(root), "tuning.txt"))); }
 
+        const string Usage = "usage: test | replay FILE | bots --seed S --runs N --policy P | record --seed S --policy P --out FILE | look-time [--runs N]";
+
+        /// <summary>The fewest and most builds `look-time` makes.</summary>
+        public const int LookTimeMinRuns = 1, LookTimeMaxRuns = 50;
+
+        /// <summary>How many instances one `look-time` run places to time the per-instance path.</summary>
+        public const int LookTimeInstances = 100;
+
+        static double ClockMs() { return Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency; }
+
+        /// <summary>The median of a list (the mean of the middle two for an even count; 0 for none).</summary>
+        public static double Median(List<double> xs)
+        {
+            var s = new List<double>(xs);
+            s.Sort();
+            int n = s.Count;
+            if (n == 0) return 0.0;
+            return n % 2 == 1 ? s[n / 2] : (s[n / 2 - 1] + s[n / 2]) / 2.0;
+        }
+
+        /// <summary>
+        /// The per-instance path of a placed mitochondrion (pose, glow, phase, the projection's planes and a painting
+        /// pixel through the pose) for `count` ids, as CellView and MitoProjector run it; returns a value so none of it
+        /// is optimised away.
+        /// </summary>
+        public static double PlaceInstances(MitoLook look, int count)
+        {
+            double sink = 0.0;
+            for (int id = 1; id <= count; id++)
+            {
+                InstancePose pose = MitoLook.Pose(look.Data, id, 0.0, id * 0.1f, 0.02f, -id * 0.1f);
+                sink += MitoLook.Glow(look.Data, id * 0.25, id);
+                sink += MitoLook.Phase(look.Data, id);
+                float[] u, v;
+                look.Model.Projection.UvPlanes(out u, out v);
+                PaintPoint q = look.Model.Projection.PaintPx(pose.ToWorld(look.Model.Centre), pose);
+                sink += u[3] + v[3] + q.X + q.Y;
+            }
+            return sink;
+        }
+
+        /// <summary>
+        /// `look-time`: builds the mitochondrion model `runs` times from the real look data with a Stopwatch clock and
+        /// times the per-instance path; returns the JSON line. Writes no files. Throws ArgumentOutOfRangeException for
+        /// runs outside 1..50 and the IO or FormatException of a missing or bad data file.
+        /// </summary>
+        public static string LookTime(string root, int runs)
+        {
+            if (runs < LookTimeMinRuns || runs > LookTimeMaxRuns)
+                throw new ArgumentOutOfRangeException(nameof(runs), "--runs must be " + LookTimeMinRuns + ".." + LookTimeMaxRuns);
+            MitoData data = MitoData.Parse(File.ReadAllText(Path.Combine(DataDir(root), "mitochondrion.txt")));
+            var total = new List<double>();
+            var shape = new List<double>();
+            var perPass = new List<double>();
+            var place = new List<double>();
+            int passes = 0;
+            int before = MitoModel.Builds;
+            double sink = 0.0;
+            for (int i = 0; i < runs; i++)
+            {
+                var look = new MitoLook(data, ClockMs);
+                BuildTimes t = look.Model.Times;
+                passes = t.Passes;
+                total.Add(t.TotalMs);
+                shape.Add(t.ShapeMs);
+                perPass.Add(t.MsPerPass);
+                double s0 = ClockMs();
+                sink += PlaceInstances(look, LookTimeInstances);
+                double s1 = ClockMs();
+                place.Add(Math.Max(0.0, s1 - s0) / LookTimeInstances);
+            }
+            int builds = MitoModel.Builds - before;
+            double max = 0.0;
+            foreach (double x in total) max = Math.Max(max, x);
+            if (double.IsNaN(sink)) Console.Error.WriteLine("look-time: the per-instance path gave NaN");
+            var sb = new StringBuilder("{");
+            sb.Append("\"passes\": ").Append(passes.ToString(CultureInfo.InvariantCulture));
+            sb.Append(", \"runs\": ").Append(runs.ToString(CultureInfo.InvariantCulture));
+            sb.Append(", \"buildMsMedian\": ").Append(Json.Num(Median(total)));
+            sb.Append(", \"buildMsMax\": ").Append(Json.Num(max));
+            sb.Append(", \"shapeMsMedian\": ").Append(Json.Num(Median(shape)));
+            sb.Append(", \"msPerPassMedian\": ").Append(Json.Num(Median(perPass)));
+            sb.Append(", \"placeMsMedian\": ").Append(Json.Num(Median(place)));
+            sb.Append(", \"builds\": ").Append(builds.ToString(CultureInfo.InvariantCulture));
+            return sb.Append('}').ToString();
+        }
+
         static int Run(List<string> a)
         {
             string root = Path.GetFullPath(Opt(a, "--root", Directory.GetCurrentDirectory()));
-            if (a.Count == 0) throw new UsageException("usage: test | replay FILE | bots --seed S --runs N --policy P | record --seed S --policy P --out FILE");
+            if (a.Count == 0) throw new UsageException(Usage);
             string cmd = a[0];
             a.RemoveAt(0);
             switch (cmd)
@@ -120,6 +209,22 @@ namespace Cytocoon.Sim
                     RunResult r = BotRun(policy, seed, LoadData(root), max);
                     File.WriteAllText(Path.Combine(root, output), r.Replay.Write());
                     Console.WriteLine(r.ReplayJson());
+                    return 0;
+                }
+                case "look-time":
+                {
+                    int runs = Int(Opt(a, "--runs", "5"), "--runs");
+                    if (a.Count != 0) throw new UsageException("unknown arguments: " + string.Join(" ", a));
+                    if (runs < LookTimeMinRuns || runs > LookTimeMaxRuns)
+                        throw new UsageException("look-time [--runs N]: N must be " + LookTimeMinRuns + ".." + LookTimeMaxRuns);
+                    string json;
+                    try { json = LookTime(root, runs); }
+                    catch (Exception e) when (e is IOException || e is FormatException || e is UnauthorizedAccessException)
+                    {
+                        Console.Error.WriteLine("cytocoon-sim: look-time: " + e.Message);
+                        return 1;
+                    }
+                    Console.WriteLine(json);
                     return 0;
                 }
                 default:

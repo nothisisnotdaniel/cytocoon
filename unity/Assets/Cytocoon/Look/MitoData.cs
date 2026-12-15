@@ -35,7 +35,7 @@ namespace Cytocoon.Look
     /// the painting. "key = value" lines, '#' starts a comment, numbers in the invariant culture. Anything wrong
     /// (a malformed line, an unknown or repeated key, a missing key, a value outside its range, a fit pixel outside
     /// the painting, no chimney or no leg, fewer than MinOutlinePoints outline points, an even hullSmoothRings,
-    /// an endCapRings that is not whole) throws a FormatException naming the line or the key.
+    /// an endCapRings or shapePasses that is not whole) throws a FormatException naming the line or the key.
     /// </summary>
     public sealed class MitoData
     {
@@ -70,6 +70,7 @@ namespace Cytocoon.Look
             new Tunable("outlineTolerancePx", 1f, 48f),
             new Tunable("hullSmoothRings", 1f, 15f),
             new Tunable("endCapRings", 2f, 24f),
+            new Tunable("shapePasses", 8f, 96f),
         };
 
         /// <summary>The fewest outline points the file must give.</summary>
@@ -107,6 +108,8 @@ namespace Cytocoon.Look
         public int HullSmoothRings { get { return (int)values["hullSmoothRings"]; } }
         /// <summary>How many rings at each end of the hull the end-cap factor may grow or shrink (whole).</summary>
         public int EndCapRings { get { return (int)values["endCapRings"]; } }
+        /// <summary>How many shaping passes fit the hull to the painted outline when the model is built (whole, job 054).</summary>
+        public int ShapePasses { get { return (int)values["shapePasses"]; } }
         public float PaintW { get { return values["paintW"]; } }
         public float PaintH { get { return values["paintH"]; } }
         public float HullLeft { get { return values["hullLeft"]; } }
@@ -217,6 +220,9 @@ namespace Cytocoon.Look
             float caps = d.values["endCapRings"];
             if (caps != MathF.Floor(caps))
                 throw Bad(lineOf["endCapRings"], "'endCapRings' = " + caps.ToString(CultureInfo.InvariantCulture) + " must be a whole number");
+            float passes = d.values["shapePasses"];
+            if (passes != MathF.Floor(passes))
+                throw Bad(lineOf["shapePasses"], "'shapePasses' = " + passes.ToString(CultureInfo.InvariantCulture) + " must be a whole number");
             foreach (string k in FitKeys) if (!d.values.ContainsKey(k)) throw BadKey(k, "missing");
             if (d.PaintW < 1f || d.PaintW > 16384f) throw Bad(lineOf["paintW"], "'paintW' must be 1..16384");
             if (d.PaintH < 1f || d.PaintH > 16384f) throw Bad(lineOf["paintH"], "'paintH' must be 1..16384");

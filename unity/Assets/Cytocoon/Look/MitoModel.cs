@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Cytocoon.Look
 {
@@ -44,8 +45,6 @@ namespace Cytocoon.Look
         public const float TearThreshold = 0.3f;
         /// <summary>How far a chimney or a leg reaches into the hull past its end on the hull, so no gap shows (object units).</summary>
         public const float ChimneySink = 0.03f;
-        /// <summary>The fixed number of shaping passes; each ends by recomputing the projection from the shaped hull.</summary>
-        public const int ShapePasses = 48;
         /// <summary>The largest change of a roof or belly factor between neighbouring rings, as a part of the larger one.</summary>
         public const float MaxRingStep = 0.12f;
 
@@ -94,21 +93,52 @@ namespace Cytocoon.Look
         /// <summary>Per ring, the end-cap factor: scales the whole cross-section; exactly 1 outside the end zones.</summary>
         public float[] Cap { get; private set; }
 
+        /// <summary>
+        /// The times of this model's build (job 054): every time is 0 when no clock was handed in; Passes always
+        /// counts the shaping passes that ran.
+        /// </summary>
+        public BuildTimes Times { get; private set; }
+
+        static int builds;
+
+        /// <summary>
+        /// How many times <see cref="Build"/> has run in this process (view only, never in the rules or the state
+        /// hash). BuildBean leaves it alone. It lets the tests show which paths build a model.
+        /// </summary>
+        public static int Builds { get { return System.Threading.Volatile.Read(ref builds); } }
+
         MitoModel(MitoData data) { Data = data; }
 
         /// <summary>Builds the whole proxy mesh: the hull shaped to the painted outline, the pipes fitted to the painting.</summary>
-        public static MitoModel Build(MitoData data)
+        public static MitoModel Build(MitoData data) { return Build(data, null); }
+
+        /// <summary>
+        /// Builds the whole proxy mesh and, when the host hands in a clock (milliseconds), times the whole build and
+        /// the shaping alone. The look never reads a clock itself; a null clock records no times.
+        /// </summary>
+        public static MitoModel Build(MitoData data, Func<double> clockMs)
         {
+            System.Threading.Interlocked.Increment(ref builds);
             var m = new MitoModel(data);
+            double start = Read(clockMs);
             m.BuildHull();
-            m.Shape();
+            double shapeStart = Read(clockMs);
+            int passes = m.Shape();
+            double shapeEnd = Read(clockMs);
             m.Unfold();
             m.FinishHull();
             foreach (PaintedChimney c in data.Chimneys) m.Chimneys.Add(m.FitChimney(c));
             foreach (PaintedLeg l in data.Legs) m.Legs.Add(m.FitLeg(l));
             m.BuildGlow();
+            double end = Read(clockMs);
+            m.Times = new BuildTimes(passes, passes == 0 ? 0.0 : Span(shapeStart, shapeEnd), Span(start, end));
             return m;
         }
+
+        static double Read(Func<double> clockMs) { return clockMs == null ? 0.0 : clockMs(); }
+
+        /// <summary>The time from a to b, never below 0 (a clock that goes backwards is clamped).</summary>
+        static double Span(double a, double b) { double d = b - a; return d > 0.0 && !double.IsInfinity(d) ? d : 0.0; }
 
         /// <summary>The unshaped bean of job 049 (every factor 1) with its projection, and no pipes or glow (for fitting).</summary>
         public static MitoModel BuildBean(MitoData data)
@@ -359,7 +389,8 @@ namespace Cytocoon.Look
         // ------------------------------------------------------------------ shaping the hull to the painted outline
 
         /// <summary>
-        /// Fits the roof, belly and end-cap factors to the painted outline in ShapePasses passes. In each pass:
+        /// Fits the roof, belly and end-cap factors to the painted outline in shapePasses passes (the look data) and
+        /// returns how many passes ran (0 when the outline has fewer than 3 points). In each pass:
         /// - every inner ring solves the roof and belly factors whose projected reach across the centre line meets
         ///   the outline on the same line (Target, Solve), with its end-cap factor held;
         /// - each ring in the end zones (endCapRings at each end) takes the mean demand of the outline points that
@@ -371,16 +402,17 @@ namespace Cytocoon.Look
         /// then the hull is placed again and the projection recomputed from it. Arrays only, in index order: the same
         /// data always gives the same hull.
         /// </summary>
-        void Shape()
+        int Shape()
         {
-            if (Data.Outline.Count < 3) return;
+            if (Data.Outline.Count < 3) return 0;
+            int passes = Data.ShapePasses;
             var outline = new PaintPoint[Data.Outline.Count];
             for (int k = 0; k < outline.Length; k++) outline[k] = Data.Outline[k].Point;
             var reach = new float[Sides];
             var px = new PaintPoint[HullVertexCount];
             var capLog = new float[Rings + 1];
             var capW = new float[Rings + 1];
-            for (int pass = 0; pass < ShapePasses; pass++)
+            for (int pass = 0; pass < passes; pass++)
             {
                 for (int k = 0; k < HullVertexCount; k++) px[k] = Projection.PaintPx(Vertices[k]);
                 PaintPoint a0 = Projection.PaintPx(RingCentre(0)), a1 = Projection.PaintPx(RingCentre(Rings));
@@ -426,6 +458,7 @@ namespace Cytocoon.Look
                 LimitSteps(Belly);
                 PlaceHull();
             }
+            return passes;
         }
 
         /// <summary>
@@ -833,6 +866,36 @@ namespace Cytocoon.Look
                     GlowTriangles.Add(dst);
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// The times of one model build (job 054), measured with the clock the host hands to
+    /// <see cref="MitoModel.Build(MitoData, Func{double})"/>: the shaping passes that ran, the time in the shaping,
+    /// the whole build (from the bean to the glow fold) and the time per pass. Without a clock every time is 0.
+    /// </summary>
+    public sealed class BuildTimes
+    {
+        public readonly int Passes;
+        public readonly double ShapeMs, TotalMs;
+
+        public BuildTimes(int passes, double shapeMs, double totalMs)
+        {
+            Passes = passes;
+            ShapeMs = shapeMs > 0.0 ? shapeMs : 0.0;
+            TotalMs = totalMs > 0.0 ? totalMs : 0.0;
+        }
+
+        /// <summary>ShapeMs / Passes, 0 when no pass ran.</summary>
+        public double MsPerPass { get { return Passes > 0 ? ShapeMs / Passes : 0.0; } }
+
+        static string Ms(double v) { return v.ToString("0.0", CultureInfo.InvariantCulture); }
+
+        /// <summary>The one line the player logs (invariant culture, one decimal).</summary>
+        public string Describe()
+        {
+            return "Cytocoon: mitochondrion model built in " + Ms(TotalMs) + " ms (" + Passes.ToString(CultureInfo.InvariantCulture)
+                   + " shaping passes, " + Ms(ShapeMs) + " ms, " + Ms(MsPerPass) + " ms per pass)";
         }
     }
 }

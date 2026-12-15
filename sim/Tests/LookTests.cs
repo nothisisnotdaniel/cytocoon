@@ -70,7 +70,7 @@ namespace Cytocoon.Sim.Tests
                 float v = d.Get(t.Name);
                 Assert.True(v >= t.Min && v <= t.Max, t.Name + " = " + LookFixtures.F(v) + " inside " + LookFixtures.F(t.Min) + ".." + LookFixtures.F(t.Max));
             }
-            Assert.Equal(21, MitoData.Tunables.Length, "the spec tables of jobs 049 and 050 have 21 tunables");
+            Assert.Equal(22, MitoData.Tunables.Length, "the spec tables of jobs 049, 050 and 054 have 22 tunables");
             Assert.True(d.Chimneys.Count >= 1, "at least one chimney");
             Assert.True(d.Legs.Count >= 1, "at least one leg");
             Assert.True(d.HullLeft >= 0 && d.HullRight <= d.PaintW && d.HullTop >= 0 && d.HullBottom <= d.PaintH, "hull box on the painting");
@@ -569,6 +569,31 @@ namespace Cytocoon.Sim.Tests
             MitoProjection p = LookFixtures.Look.Model.Projection;
             float ratio = p.ScaleY / p.ScaleX;
             Assert.True(ratio >= 0.85f && ratio <= 1.15f, "ScaleY / ScaleX = " + LookFixtures.F(ratio) + " inside 0.85..1.15");
+        }
+
+        /// <summary>FNV-1a over the bits of every vertex and normal of the model, in index order.</summary>
+        public static string HullHash(MitoModel m)
+        {
+            var h = Cytocoon.Core.Hash.Start();
+            h.Add(m.Vertices.Count);
+            for (int i = 0; i < m.Vertices.Count; i++)
+            {
+                Vec3 p = m.Vertices[i], n = m.Normals[i];
+                h.Add(BitConverter.SingleToInt32Bits(p.X)); h.Add(BitConverter.SingleToInt32Bits(p.Y)); h.Add(BitConverter.SingleToInt32Bits(p.Z));
+                h.Add(BitConverter.SingleToInt32Bits(n.X)); h.Add(BitConverter.SingleToInt32Bits(n.Y)); h.Add(BitConverter.SingleToInt32Bits(n.Z));
+            }
+            return h.Hex;
+        }
+
+        /// <summary>The hash of the real data's model measured on the base commit 7692637 of job 054 (48 passes as a constant).</summary>
+        public const string HullHashAt48 = "b1bb33d8d6aae478";
+
+        /// <summary>AC-2 (job 054): at shapePasses = 48 the hull is bit-identical to the hull before job 054.</summary>
+        [Test]
+        public static void HullUnchangedAt48Passes()
+        {
+            MitoModel m = MitoModel.Build(LookFixtures.Data);
+            Assert.Equal(HullHashAt48, HullHash(m), "the hash of every vertex and normal at 48 passes");
         }
 
         /// <summary>AC-9 (job 050): the same data gives the same shape, bit for bit.</summary>
