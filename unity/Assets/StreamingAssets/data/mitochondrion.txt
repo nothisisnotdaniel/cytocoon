@@ -8,7 +8,7 @@ length = 1.5               # hull length, world units; the cell radius is 4 (0.8
 halfWidth = 0.4            # hull half width (0.2..0.7)
 heightRatio = 0.72         # hull height over width (0.4..1.0)
 bend = 0.14                # bean curve of the hull (0.0..0.4)
-yaw = -122.0                 # the one fixed facing in degrees, re-fitted to the painting by job 050 (-180..180)
+yaw = -122.0               # the one fixed facing in degrees, re-fitted to the painting by job 050 (-180..180)
 chimneyGrowPx = 2          # proxy chimneys and legs this much wider than painted, painting px (0..8)
 bleedPx = 6                # how far paint is extended into the background, painting px (0..24)
 keyTolerance = 0.08        # colour distance per channel (0..1) that counts as background (0.0..0.3)
@@ -21,7 +21,7 @@ glowLift = 0.004           # how far the glow fold sits above the hull (0.001..0
 shadeAmount = 0.3          # strength of the toon cel tones over the painting (0.0..1.0)
 outlinePx = 1.5            # ink outline width in screen pixels (0.0..4.0)
 closeUpSize = 0.85         # orthographic size of the `mito close` shot (0.4..3.0)
-outlineTolerancePx = 32    # allowed gap between the hull's projected silhouette and the painted outline, painting px (1..48)
+outlineTolerancePx = 32    # allowed gap between the hull's projected silhouette and the painted outline, painting px (1..48; 32 by the owner, job 050)
 hullSmoothRings = 5        # width in rings of the smoothing window of the roof, belly and end-cap factors, odd (1..15)
 endCapRings = 10           # rings at each end of the hull whose end-cap factor may grow or shrink, whole (2..24)
 
