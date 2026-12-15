@@ -13,4 +13,6 @@ and its file), `[h]` a task for you. `(after: #3)` waits until item 3 is done. T
 - [x] [#2](backlog/002-prototype-three-ways-to-texture-the.md) Prototype three ways to texture the mitochondrion (after: #1) → 048-mitochondrion-texture-test.a77ddd91e5694db4b95b67454d9e4c32
 - [x] [#3](backlog/003-painted-mitochondrion-on-a-proxy-mesh.md) Painted mitochondrion on a proxy mesh → 049-painted-mito-proxy-mesh.bcdcb4ba0a3e4aa580670ab22e7d0e10
 - [h] [#4](backlog/004-feel-check-painted-mitochondrion-look-and.md) Feel check: Painted mitochondrion look and breathing glow
+- [ ] [#5](backlog/005-mitochondrion-hull-fits-the-painting.md) Mitochondrion hull fits the painting
+- [ ] [#6](backlog/006-calmer-mitochondrion-glow.md) Calmer mitochondrion glow
 
