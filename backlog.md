@@ -17,4 +17,5 @@ and its file), `[h]` a task for you. `(after: #3)` waits until item 3 is done. T
 - [x] [#6](backlog/006-calmer-mitochondrion-glow.md) Calmer mitochondrion glow → 051-calmer-mito-glow.b6e104c28feb4c6f8ed401858f0ad519
 - [h] [#7](backlog/007-feel-check-mitochondrion-reads-as-one.md) Feel check: Mitochondrion reads as one solid body at the fixed facing
 - [ ] [#8](backlog/008-time-the-mitochondrion-hull-shaping.md) Time the mitochondrion hull shaping
+- [h] [#9](backlog/009-feel-check-mitochondrion-glow-softness.md) Feel check: Mitochondrion glow softness
 
