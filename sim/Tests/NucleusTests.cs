@@ -113,7 +113,7 @@ namespace Cytocoon.Sim.Tests
             Refused(NucleusFixtures.Replace("shadeAmount", null), "shadeAmount", "a missing tunable");
             Refused(NucleusFixtures.Replace("domeRight", "domeRight = 700"), "domeRight", "a dome box with left >= right");
             Refused(NucleusFixtures.Replace("domeBottom", "domeBottom = 300"), "domeBottom", "a dome box with top >= bottom");
-            Refused(NucleusFixtures.Replace("root.2", "root.2 = 814 964 486 900 21"), "root.2", "a root foot above its dome point");
+            Refused(NucleusFixtures.Replace("root.2", "root.2 = 814 884 478 850 30"), "root.2", "a root foot above its dome point");
             Refused(NucleusFixtures.Replace("spire.3", "spire.9 = 1162 394 1162 331 16"), "spire.3", "spire numbering with a gap");
             Refused(NucleusFixtures.Replace("spire.1", "spire.1 = 840 660 835 460"), "spire.1", "a spire with four numbers");
             Refused(NucleusFixtures.Replace("bleedPx", "bleedPx = wide"), "bleedPx", "a value that is not a number");

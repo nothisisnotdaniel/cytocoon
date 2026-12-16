@@ -3,7 +3,7 @@
 # job 059 and are checked on load; on any error the game logs one warning and draws the old rose sphere.
 
 # --- Tunables
-domeRadius = 0.6           # horizontal radius of the dome at the floor, world units; the cell radius is 4 (0.4..1.0). Re-fitted to the painting by job 059 (start 0.7): the widest root foot (root.2, cut flat on the floor) then lies at 1.075, inside footprintMax
+domeRadius = 0.6           # horizontal radius of the dome at the floor, world units; the cell radius is 4 (0.4..1.0). Re-fitted to the painting by job 059 (start 0.7): the widest root foot (root.7, cut flat on the floor) then lies at 1.093, inside footprintMax
 domeHeight = 0.65          # height of the dome's top above the floor (0.4..1.4). Re-fitted to the painting by job 059 (start 0.8): the painting's x and y scales of the dome then agree (915.8 and 917.0 px per unit)
 domeRings = 12             # rings of the dome from foot to top, whole (6..32)
 domeSides = 32             # sides of the dome around its axis, whole (16..96)
@@ -37,12 +37,13 @@ spire.5 = 1672 472 1668 420 12     # small, right back
 spire.6 = 1735 512 1729 319 28     # right shoulder
 spire.7 = 1845 680 1842 512 24     # far right
 
-# root.<n> = domeX domeY footX footY radius   (where it leaves the dome, the centre of its foot, its half width)
-root.1 = 800 793 571 871 15        # upper left
-root.2 = 814 964 486 1079 21       # middle left, the longest
-root.3 = 943 1079 686 1236 21      # lower left
-root.4 = 1171 936 1114 1336 25     # front left
-root.5 = 1486 936 1600 1350 25     # front right
-root.6 = 1729 1050 1929 1250 20    # lower right
-root.7 = 1900 907 2157 1064 20     # middle right
-root.8 = 1871 736 2100 864 15      # upper right
+# root.<n> = domeX domeY footX footY radius   (where it leaves the dome, the centre of its foot, its half width).
+# Job 059 nits: each segment runs along the painted shaft (every point of it on paint) and the half width covers the shaft, so no root shows as a detached sliver
+root.1 = 770 783 563 863 40        # upper left
+root.2 = 814 884 478 1071 38       # middle left, the longest
+root.3 = 943 1079 686 1236 40      # lower left
+root.4 = 1171 946 1154 1344 40     # front left
+root.5 = 1486 916 1608 1342 40     # front right
+root.6 = 1759 1050 1945 1218 38    # lower right
+root.7 = 1910 907 2149 1056 30     # middle right
+root.8 = 1891 726 2100 848 36      # upper right
