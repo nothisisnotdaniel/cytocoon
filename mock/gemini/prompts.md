@@ -17,7 +17,7 @@ Gemini images count as licence own. Each image notes the prompt it came from.
 | `texture-mitochondrion-hull-v1.jpg` | T1, Texture sheet for the mitochondrion (with `cell-v1.jpg` and `mitochondrion-v1.jpg` attached) |
 | `membrane-iso-v1.jpg` | T3, The empty cell from the game camera (with `cell-v1.jpg`, `hud-living-frames-v1.jpg` and `membrane-attack-v1.jpg` attached) |
 | `nucleus-iso-v1.jpg` | T4, The nucleus from the game camera (with `cell-v1.jpg` and `vista-v1.jpg` attached); asked for 1:1, Gemini returned 16:9 (2688x1512) |
-| `transporter-iso-v1.jpg` | T5, A transporter from the game camera (with `cell-v1.jpg` and `atp-synthase-v1.jpg` attached) |
+| `transporter-iso-v1.jpg` | T5, A transporter from the game camera (with `cell-v1.jpg` and `atp-synthase-v1.jpg` attached); asked for 1:1, Gemini returned 4:3 (2304x1728), made by the owner from a lower view than the game camera |
 
 ## 1. The cell (key art), 16:9
 

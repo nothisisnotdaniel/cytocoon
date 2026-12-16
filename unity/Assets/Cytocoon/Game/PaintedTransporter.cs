@@ -31,7 +31,11 @@ namespace Cytocoon.Game
         /// <summary>Loads the shared look once; null (after one warning) when the data, the painting or the shader is missing or bad.</summary>
         public static TransporterModel Load()
         {
-            if (tried && (model == null || (mesh != null && body != null && bled != null))) return model;
+            // Load once. A failed load stays failed (one warning per process). A good load is made again only when Unity
+            // destroyed its mesh, material or painting (a scene reload in the editor).
+            bool failed = tried && model == null;
+            bool stillAlive = mesh != null && body != null && bled != null;
+            if (failed || (tried && stillAlive)) return model;
             tried = true;
             model = null;
             try
