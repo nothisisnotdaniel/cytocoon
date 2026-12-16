@@ -26,4 +26,5 @@ and its file), `[h]` a task for you. `(after: #3)` waits until item 3 is done. T
 - [h] [#15](backlog/015-feel-check-mitochondrion-glow-breathing.md) Feel check: Mitochondrion glow breathing
 - [h] [#16](backlog/016-feel-check-hull-shaping-cost-on.md) Feel check: Hull shaping cost on the slowest device
 - [h] [#17](backlog/017-feel-check-painted-membrane-wall-dark.md) Feel check: Painted membrane wall: dark fringe, ring seam and front-wall occlusion
+- [h] [#18](backlog/018-feel-check-painted-nucleus-roots-rim.md) Feel check: Painted nucleus: roots, rim and size at the cell heart
 
