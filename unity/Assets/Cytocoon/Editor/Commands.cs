@@ -103,7 +103,7 @@ namespace Cytocoon.EditorTools
             File.WriteAllText(outFile, sb.Append("}\n").ToString());
         }
 
-        /// <summary>-cytocoonScene start (moment first-frame|grown|virus) or mito (moment whole|close) -cytocoonOut FILE.png</summary>
+        /// <summary>-cytocoonScene start (moment first-frame|grown|virus), mito (moment whole|close), membrane (moment close) or nucleus (moment close) -cytocoonOut FILE.png</summary>
         public static void Shot()
         {
             try
@@ -116,7 +116,8 @@ namespace Cytocoon.EditorTools
                     case "start": moments = new[] { "first-frame", "grown", "virus" }; break;
                     case "mito": moments = new[] { "whole", "close" }; break;
                     case "membrane": moments = new[] { "close" }; break;
-                    default: Done(2, "unknown scene '" + scene + "' (start, mito, membrane)"); return;
+                    case "nucleus": moments = new[] { "close" }; break;
+                    default: Done(2, "unknown scene '" + scene + "' (start, mito, membrane, nucleus)"); return;
                 }
                 if (Array.IndexOf(moments, moment) < 0) { Done(2, "unknown moment '" + moment + "' for scene " + scene + " (" + string.Join(", ", moments) + ")"); return; }
                 EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
@@ -124,8 +125,8 @@ namespace Cytocoon.EditorTools
                 if (loop == null) { Done(1, MainScene + " has no GameLoop"); return; }
                 var cam = loop.viewCamera != null ? loop.viewCamera : Camera.main;
                 loop.Begin(1);
-                // first-frame and membrane close: the first-frame state.
-                if (moment == "first-frame" || scene == "membrane") loop.Tick(InputFrame.None);
+                // first-frame, membrane close and nucleus close: the first-frame state.
+                if (moment == "first-frame" || scene == "membrane" || scene == "nucleus") loop.Tick(InputFrame.None);
                 else
                 {
                     // grown and both mito moments: the greedy seed-1 run until two divisions; virus: until two viruses.
@@ -145,6 +146,13 @@ namespace Cytocoon.EditorTools
                     if (!loop.View.PaintedMembraneOn) { Done(1, "membrane close: the painted membrane is off (see the warning above)"); return; }
                     cam.transform.position = loop.View.MembraneCloseUpPoint - cam.transform.forward * 40f;
                     cam.orthographicSize = loop.View.MembraneCloseUpSize;
+                }
+                else if (scene == "nucleus")
+                {
+                    // the middle of the painted nucleus, at closeUpSize of nucleus.txt
+                    if (!loop.View.PaintedNucleusOn) { Done(1, "nucleus close: the painted nucleus is off (see the warning above)"); return; }
+                    cam.transform.position = loop.View.NucleusCloseUpPoint - cam.transform.forward * 40f;
+                    cam.orthographicSize = loop.View.NucleusCloseUpSize;
                 }
                 else if (moment == "close")
                 {

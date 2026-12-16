@@ -8,7 +8,8 @@ namespace Cytocoon.Game
     /// <summary>
     /// Draws what the player sees (an <see cref="Observation"/>) as simple 3D shapes under the fixed isometric
     /// camera: the painted membrane wall and floor of job 058 (<see cref="PaintedMembrane"/>, or a ring of membrane
-    /// beads on a floor cylinder when that look cannot load), the nucleus, one shape per organelle, viruses as dark cubes and finished
+    /// beads on a floor cylinder when that look cannot load), the painted nucleus of job 059
+    /// (<see cref="PaintedNucleus"/>, or the old rose sphere when that look cannot load), one shape per organelle, viruses as dark cubes and finished
     /// divisions as small daughter cells. Placeholder look from the adapter job in the ART.md palette; the art
     /// jobs replace it. Mitochondria are the painted proxy of job 049 (<see cref="PaintedMito"/>, one
     /// <see cref="MitoProjector"/> each), or the old capsule when that look cannot load. Floats live only here;
@@ -31,6 +32,7 @@ namespace Cytocoon.Game
         readonly List<MitoProjector> mitos = new List<MitoProjector>();
         readonly MitoLook look;
         readonly MembraneModel membrane;
+        readonly NucleusModel nucleus;
         string organelleKey = "", virusKey = "";
         int daughterCount = -1;
 
@@ -56,7 +58,9 @@ namespace Cytocoon.Game
                     bead.name = "Membrane";
                 }
             }
-            Shape(PrimitiveType.Sphere, Rose, new Vector3(0, 0.6f, 0), new Vector3(1.8f, 1.2f, 1.8f)).name = "Nucleus";
+            nucleus = PaintedNucleus.Load();
+            if (nucleus != null) PaintedNucleus.Create(Root.transform);   // the painted nucleus (job 059), made once
+            else Shape(PrimitiveType.Sphere, Rose, new Vector3(0, 0.6f, 0), new Vector3(1.8f, 1.2f, 1.8f)).name = "Nucleus";
             look = PaintedMito.Load();
         }
 
@@ -98,6 +102,20 @@ namespace Cytocoon.Game
         }
 
         public float MembraneCloseUpSize { get { return membrane != null ? membrane.Data.CloseUpSize : 0f; } }
+
+        /// <summary>True when the nucleus is the painted proxy of job 059, false for the rose sphere fallback.</summary>
+        public bool PaintedNucleusOn { get { return nucleus != null; } }
+
+        /// <summary>
+        /// The world point of the `nucleus close` shot: on the nucleus's axis, half way up the dome; and that shot's
+        /// orthographic size (closeUpSize). Only when the painted nucleus is on.
+        /// </summary>
+        public Vector3 NucleusCloseUpPoint
+        {
+            get { return Root.transform.TransformPoint(new Vector3(0f, PaintedNucleus.Lift + (nucleus != null ? nucleus.Data.DomeHeight / 2f : 0.6f), 0f)); }
+        }
+
+        public float NucleusCloseUpSize { get { return nucleus != null ? nucleus.Data.CloseUpSize : 0f; } }
 
         /// <summary>
         /// The height of a transporter's centre: on top of the painted wall (its base at wallHeight), or where it stood
