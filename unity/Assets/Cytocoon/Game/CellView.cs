@@ -9,7 +9,9 @@ namespace Cytocoon.Game
     /// Draws what the player sees (an <see cref="Observation"/>) as simple 3D shapes under the fixed isometric
     /// camera: the painted membrane wall and floor of job 058 (<see cref="PaintedMembrane"/>, or a ring of membrane
     /// beads on a floor cylinder when that look cannot load), the painted nucleus of job 059
-    /// (<see cref="PaintedNucleus"/>, or the old rose sphere when that look cannot load), one shape per organelle, viruses as dark cubes and finished
+    /// (<see cref="PaintedNucleus"/>, or the old rose sphere when that look cannot load), one shape per organelle (transporters
+    /// are the painted machines of job 060, <see cref="PaintedTransporter"/>, or the old plum cylinders when that look
+    /// cannot load; both stand at <see cref="TransporterLook.Place"/>), viruses as dark cubes and finished
     /// divisions as small daughter cells. Placeholder look from the adapter job in the ART.md palette; the art
     /// jobs replace it. Mitochondria are the painted proxy of job 049 (<see cref="PaintedMito"/>, one
     /// <see cref="MitoProjector"/> each), or the old capsule when that look cannot load. Floats live only here;
@@ -33,6 +35,7 @@ namespace Cytocoon.Game
         readonly MitoLook look;
         readonly MembraneModel membrane;
         readonly NucleusModel nucleus;
+        readonly TransporterModel transporter;
         string organelleKey = "", virusKey = "";
         int daughterCount = -1;
 
@@ -62,6 +65,7 @@ namespace Cytocoon.Game
             if (nucleus != null) PaintedNucleus.Create(Root.transform);   // the painted nucleus (job 059), made once
             else Shape(PrimitiveType.Sphere, Rose, new Vector3(0, 0.6f, 0), new Vector3(1.8f, 1.2f, 1.8f)).name = "Nucleus";
             look = PaintedMito.Load();
+            transporter = PaintedTransporter.Load();   // the painted transporter (job 060): mesh, painting and material, made once
         }
 
         /// <summary>Destroys an object, also in edit mode (the editor's shot command draws without playing).</summary>
@@ -118,13 +122,32 @@ namespace Cytocoon.Game
         public float NucleusCloseUpSize { get { return nucleus != null ? nucleus.Data.CloseUpSize : 0f; } }
 
         /// <summary>
-        /// The height of a transporter's centre: on top of the painted wall (its base at wallHeight), or where it stood
-        /// before job 058 (0.3 · CellRadius) on the bead ring.
+        /// The height of a transporter's base (job 060): the painted wall's top (wallHeight) when the painted membrane is
+        /// on, else 0.7, the foot of the cylinder on the bead ring (its centre stood at 0.3 · CellRadius before job 058).
         /// </summary>
-        float TransporterY { get { return membrane != null ? membrane.Data.WallHeight + TransporterHeight / 2f : 0.3f * CellRadius; } }
+        float TransporterBaseY { get { return membrane != null ? membrane.Data.WallHeight : 0.7f; } }
 
-        /// <summary>A transporter is a cylinder primitive (2 high) scaled by 0.5: 1 world unit high.</summary>
+        /// <summary>The fallback transporter is a cylinder primitive (2 high) scaled by 0.5: 1 world unit high, its centre half of that above the base.</summary>
         const float TransporterHeight = 1f;
+
+        /// <summary>True when the transporters are the painted machines of job 060, false for the cylinder fallback.</summary>
+        public bool PaintedTransporterOn { get { return transporter != null; } }
+
+        /// <summary>
+        /// The world point of the `transporter close` shot: on the first transporter's axis (ring place 0), half its height
+        /// above its base; and that shot's orthographic size (closeUpSize). Only when the painted transporter is on.
+        /// </summary>
+        public Vector3 TransporterCloseUpPoint
+        {
+            get
+            {
+                Vec3 b = TransporterLook.Place(0, CellRadius, TransporterBaseY);
+                float h = transporter != null ? transporter.Top / 2f : TransporterHeight / 2f;
+                return Root.transform.TransformPoint(new Vector3(b.X, b.Y + h, b.Z));
+            }
+        }
+
+        public float TransporterCloseUpSize { get { return transporter != null ? transporter.Data.CloseUpSize : 0f; } }
 
         /// <summary>One painted mitochondrion for organelle id: the shared mesh on the floor of slot i, with its own projector.</summary>
         GameObject PaintedMitochondrion(int id, Vector3 slot)
@@ -206,8 +229,9 @@ namespace Cytocoon.Game
                     {
                         case Kind.Transporter:
                         {
-                            float a = ring++ * 0.9f + 0.3f;
-                            go = Shape(PrimitiveType.Cylinder, Plum, new Vector3(Mathf.Cos(a) * CellRadius, TransporterY, Mathf.Sin(a) * CellRadius), new Vector3(0.45f, TransporterHeight / 2f, 0.45f));
+                            Vec3 at = TransporterLook.Place(ring++, CellRadius, TransporterBaseY);
+                            if (transporter != null) go = PaintedTransporter.Create(Root.transform, at);
+                            else go = Shape(PrimitiveType.Cylinder, Plum, new Vector3(at.X, at.Y + TransporterHeight / 2f, at.Z), new Vector3(0.45f, TransporterHeight / 2f, 0.45f));
                             break;
                         }
                         case Kind.Mitochondrion:
