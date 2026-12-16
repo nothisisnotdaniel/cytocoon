@@ -26,3 +26,7 @@ makes these paintings; the factory never generates or downloads one.
 | unity/Assets/Art/Nucleus.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
 | unity/Assets/Art/Nucleus/Resources.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
 | unity/Assets/Art/Nucleus/Resources/nucleus-iso-v1.jpg.meta | code-drawn (Unity import settings) | own | asset-maker | 3005 |
+| unity/Assets/Art/Transporter/Resources/transporter-iso-v1.jpg | copy of mock/gemini/transporter-iso-v1.jpg (Gemini, prompt T5) | own | owner (Gemini) | 679324 |
+| unity/Assets/Art/Transporter.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Transporter/Resources.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Transporter/Resources/transporter-iso-v1.jpg.meta | code-drawn (Unity import settings) | own | asset-maker | 3005 |
