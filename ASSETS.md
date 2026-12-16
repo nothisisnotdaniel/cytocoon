@@ -22,3 +22,7 @@ makes these paintings; the factory never generates or downloads one.
 | unity/Assets/Art/Membrane.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
 | unity/Assets/Art/Membrane/Resources.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
 | unity/Assets/Art/Membrane/Resources/membrane-iso-v1.jpg.meta | code-drawn (Unity import settings) | own | asset-maker | 3005 |
+| unity/Assets/Art/Nucleus/Resources/nucleus-iso-v1.jpg | copy of mock/gemini/nucleus-iso-v1.jpg (Gemini, prompt T4) | own | owner (Gemini) | 694481 |
+| unity/Assets/Art/Nucleus.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Nucleus/Resources.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Nucleus/Resources/nucleus-iso-v1.jpg.meta | code-drawn (Unity import settings) | own | asset-maker | 3005 |
