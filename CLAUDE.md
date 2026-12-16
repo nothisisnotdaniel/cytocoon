@@ -55,7 +55,8 @@ reference-profile: this Mac (Apple silicon), headless .NET 10 host: frameMs is t
   `build/shots/<scene>-<moment>.png` at 1280x720. Scene `start`; moments `first-frame`, `grown` (a greedy normal
   seed-1 run after its second division) and `virus` (the same run once two viruses are in). Scene `mito`;
   moments `whole` and `close` (the grown run, close on the first mitochondrion). Scene `membrane`; moment `close`
-  (the first frame, close on the painted wall nearest the camera). The OnGUI HUD is not in shots.
+  (the first frame, close on the painted wall nearest the camera). Scene `nucleus`; moment `close` (the first
+  frame, close on the middle of the painted nucleus). The OnGUI HUD is not in shots.
 - `run` starts `build/macos/Cytocoon.app` (`build/windows/Cytocoon.exe` on Windows), building it first if missing.
 - In the game: keys 1-5 build (transporter, mitochondrion, ribosome, vacuole, lysosome), Space pauses, Tab
   changes speed (1x, 2x, 3x). Replays of human games go to the player's `persistentDataPath/replays`.
