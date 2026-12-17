@@ -7,7 +7,7 @@ using Cytocoon.Look;
 
 namespace Cytocoon.Sim.Tests
 {
-    /// <summary>The painted transporter's look data, proxy and placement (job 060).</summary>
+    /// <summary>The painted transporter's look data and proxy (job 060) and its placement (job 062).</summary>
     public static class TransporterFixtures
     {
         public static string Path_ { get { return Path.Combine(Program.DataDir(TestRunner.Root), TransporterData.File); } }
@@ -135,7 +135,7 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(MitoData.Background, TransporterData.Background, "the same background key as the mitochondrion (#2A1A1D)");
         }
 
-        /// <summary>AC-11: no file under Core names the transporter's look types.</summary>
+        /// <summary>AC-11 (jobs 060 and 062): no file under Core names the transporter's look types.</summary>
         [Test]
         public static void CoreNeverNamesTheTransporterLook()
         {
@@ -145,7 +145,7 @@ namespace Cytocoon.Sim.Tests
             foreach (string f in files)
             {
                 string s = File.ReadAllText(f);
-                foreach (string type in new[] { "TransporterData", "TransporterModel", "TransporterProjection", "TransporterLook" })
+                foreach (string type in new[] { "TransporterData", "TransporterModel", "TransporterProjection", "TransporterLook", "TransporterRing" })
                     Assert.True(!s.Contains(type), Path.GetFileName(f) + " does not name " + type);
             }
         }
@@ -339,39 +339,325 @@ namespace Cytocoon.Sim.Tests
         }
     }
 
+    /// <summary>Where the transporters stand (job 062): on the floor on one ring beside the membrane's inner face.</summary>
     public static class TransporterPlaceTests
     {
-        /// <summary>AC-6: the transporters stand at today's angle and radius, at the given base height.</summary>
-        [Test]
-        public static void TransportersStandWhereTheyStandToday()
+        const float PaintedWallInner = 3.875f, BeadWallInner = 3.725f, PaintedMachine = 0.347f, CylinderMachine = 0.225f;
+
+        /// <summary>The ring of the painted look on the painted membrane (radius 3.448, y 0).</summary>
+        static TransporterRing PaintedRing(TransporterData d) { return TransporterLook.Ring(PaintedWallInner, 0f, PaintedMachine, d); }
+
+        /// <summary>The ring of the cylinder fallback inside the bead fallback (radius 3.42, y 0.05).</summary>
+        static TransporterRing FallbackRing(TransporterData d) { return TransporterLook.Ring(BeadWallInner, 0.05f, CylinderMachine, d); }
+
+        static double Deg(Vec3 p)
         {
-            foreach (float baseY in new[] { 0.85f, 0.7f })
-                for (int ring = 0; ring <= 9; ring++)
+            double a = Math.Atan2(p.Z, p.X) * 180.0 / Math.PI;
+            return a < 0 ? a + 360.0 : a;
+        }
+
+        static float Apart(Vec3 a, Vec3 b) { return TransporterFixtures.Horizontal(a - b); }
+
+        /// <summary>Every pair of places 0 .. count − 1 is at least min apart in the floor plane.</summary>
+        static void PairsApart(TransporterRing ring, int count, float min, string what)
+        {
+            for (int i = 0; i < count; i++)
+                for (int j = i + 1; j < count; j++)
                 {
-                    Vec3 p = TransporterLook.Place(ring, 4f, baseY);
-                    double a = ring * 0.9 + 0.3;
-                    Assert.True(Math.Abs(p.X - Math.Cos(a) * 4.0) <= 1e-4 && Math.Abs(p.Z - Math.Sin(a) * 4.0) <= 1e-4,
-                                "ring " + ring + " at angle " + a.ToString("0.###", CultureInfo.InvariantCulture) + " on radius 4");
-                    Assert.True(Math.Abs(TransporterFixtures.Horizontal(p) - 4f) <= 1e-4f, "ring " + ring + " on radius 4");
-                    Assert.Equal(baseY, p.Y, "ring " + ring + " at baseY");
+                    float d = Apart(TransporterLook.Place(i, ring), TransporterLook.Place(j, ring));
+                    Assert.True(d >= min, what + ": places " + i + " and " + j + " are " + TransporterFixtures.F(d) + " apart, at least " + TransporterFixtures.F(min));
                 }
         }
 
-        /// <summary>AC-6: CellView places both the painted transporter and the cylinder fallback with TransporterLook.Place, on wallHeight or 0.7.</summary>
+        /// <summary>Places 0 .. count − 1 keep wallGap of free floor between their widest part and the wall's inner face.</summary>
+        static void ClearOfWall(TransporterRing ring, float wallInner, float wallGap, int count, string what)
+        {
+            for (int k = 0; k < count; k++)
+            {
+                float free = wallInner - TransporterFixtures.Horizontal(TransporterLook.Place(k, ring)) - ring.MachineRadius;
+                Assert.True(free >= wallGap - 1e-4f, what + ": place " + k + " keeps " + TransporterFixtures.F(free) + " to the wall, at least wallGap " + TransporterFixtures.F(wallGap));
+            }
+        }
+
+        /// <summary>AC-1 (job 062): the first 28 places lie on the ring radius, on the floor's top, for both looks.</summary>
+        [Test]
+        public static void TransportersStandOnTheFloorOnTheRing()
+        {
+            TransporterData d = TransporterFixtures.Data;
+            Assert.True(Math.Abs(d.MachineRadius - PaintedMachine) <= 1e-6f, "the painted machine's widest radius is the larger of collarRadius and headRadius (0.347)");
+            TransporterRing painted = PaintedRing(d), fallback = FallbackRing(d);
+            Assert.True(Math.Abs(painted.Radius - 3.448f) <= 1e-4f, "the painted ring's radius is 3.875 - 0.08 - 0.347 = 3.448, got " + TransporterFixtures.F(painted.Radius));
+            Assert.True(Math.Abs(fallback.Radius - 3.42f) <= 1e-4f, "the fallback ring's radius is 3.725 - 0.08 - 0.225 = 3.42, got " + TransporterFixtures.F(fallback.Radius));
+            for (int k = 0; k <= 27; k++)
+            {
+                Vec3 p = TransporterLook.Place(k, painted), q = TransporterLook.Place(k, fallback);
+                Assert.True(Math.Abs(TransporterFixtures.Horizontal(p) - 3.448f) <= 1e-4f, "place " + k + " on radius 3.448 (painted)");
+                Assert.Equal(0f, p.Y, "place " + k + " on the painted floor (y)");
+                Assert.True(Math.Abs(TransporterFixtures.Horizontal(q) - 3.42f) <= 1e-4f, "place " + k + " on radius 3.42 (fallback)");
+                Assert.Equal(0.05f, q.Y, "place " + k + " on the fallback floor's top (y)");
+            }
+        }
+
+        /// <summary>AC-2 (job 062): the angles follow the stride and the lap shifts, and place 56 repeats place 0.</summary>
+        [Test]
+        public static void TransporterAnglesFollowTheStride()
+        {
+            TransporterRing ring = PaintedRing(TransporterFixtures.Data);
+            int[] places = { 0, 1, 2, 3, 14 };
+            double[] want = { 17.0, 145.571, 274.143, 42.714, 29.857 };
+            for (int n = 0; n < places.Length; n++)
+            {
+                double got = Deg(TransporterLook.Place(places[n], ring));
+                Assert.True(Math.Abs(got - want[n]) <= 0.01, "place " + places[n] + " at " + want[n].ToString("0.###", CultureInfo.InvariantCulture) + " degrees, got "
+                            + got.ToString("0.###", CultureInfo.InvariantCulture));
+            }
+            Vec3 a = TransporterLook.Place(0, ring), b = TransporterLook.Place(56, ring);
+            Assert.True(a.X == b.X && a.Y == b.Y && a.Z == b.Z, "place 56 equals place 0");
+            // one lap visits every place once, and the laps 0 to 3 are shifted by 0, 1/2, 1/4 and 3/4 of a step
+            double step = 360.0 / 14;
+            var seen = new HashSet<int>();
+            for (int k = 0; k < 14; k++) seen.Add((int)Math.Round((Deg(TransporterLook.Place(k, ring)) - 17.0 + 360.0) % 360.0 / step) % 14);
+            Assert.Equal(14, seen.Count, "the first lap visits every place once");
+            double[] shift = { 0.0, 0.5, 0.25, 0.75 };
+            for (int lap = 0; lap < 4; lap++)
+            {
+                double got = (Deg(TransporterLook.Place(lap * 14, ring)) - 17.0) / step;
+                Assert.True(Math.Abs(got - shift[lap]) <= 1e-3, "lap " + lap + " is shifted by " + shift[lap].ToString(CultureInfo.InvariantCulture) + " of a step");
+            }
+        }
+
+        /// <summary>AC-3 (job 062): the first 28 transporters never touch each other, on both rings.</summary>
+        [Test]
+        public static void First28TransportersNeverOverlap()
+        {
+            TransporterData d = TransporterFixtures.Data;
+            PairsApart(PaintedRing(d), 28, 2f * 0.347f + 0.02f, "the painted ring");
+            PairsApart(FallbackRing(d), 28, 2f * 0.347f + 0.02f, "the fallback ring");
+        }
+
+        /// <summary>AC-4 (job 062): every pair of the 56 places is at least 0.3 apart.</summary>
+        [Test]
+        public static void LaterTransportersStayApart()
+        {
+            TransporterData d = TransporterFixtures.Data;
+            PairsApart(PaintedRing(d), 56, 0.3f, "the painted ring");
+            PairsApart(FallbackRing(d), 56, 0.3f, "the fallback ring");
+        }
+
+        /// <summary>AC-5 (job 062): the widest part of every transporter keeps wallGap to the wall's inner face.</summary>
+        [Test]
+        public static void TransportersAreClearOfTheWall()
+        {
+            TransporterData d = TransporterFixtures.Data;
+            ClearOfWall(PaintedRing(d), PaintedWallInner, d.WallGap, 56, "the painted ring");
+            ClearOfWall(FallbackRing(d), BeadWallInner, d.WallGap, 56, "the fallback ring");
+            // the painted membrane's inner face is the 3.875 used here
+            Assert.True(Math.Abs(MembraneFixtures.Model.InnerRadius - PaintedWallInner) <= 1e-5f, "MembraneModel.InnerRadius is 3.875");
+        }
+
+        /// <summary>AC-6 (job 062): the other organelles' slots and the viruses stay inside the ring, and only move inwards.</summary>
+        [Test]
+        public static void OtherOrganellesAreClearOfTheTransporters()
+        {
+            TransporterRing ring = PaintedRing(TransporterFixtures.Data);
+            const float limit = 3.448f - 0.347f - 0.05f;
+            bool capped = false, kept = false;
+            foreach (float footprint in new[] { 0.22f, 0.3f, 0.475f, 0.7f, 0.75f })
+                for (int i = 0; i <= 95; i++)
+                {
+                    float slot = 1.6f + 1.9f * MathF.Sqrt((i % 24 + 0.5f) / 24f);   // CellView.Slot's radius before the cap
+                    float r = TransporterLook.SlotRadius(slot, footprint, ring);
+                    string what = "slot " + i + " with footprint " + TransporterFixtures.F(footprint);
+                    Assert.True(r + footprint <= limit + 1e-4f, what + " reaches " + TransporterFixtures.F(r + footprint) + ", at most " + TransporterFixtures.F(limit));
+                    Assert.True(r >= 1.6f, what + " is never below radius 1.6");
+                    Assert.True(r <= slot, what + " never moves outwards");
+                    if (slot + footprint <= limit) { Assert.Equal(slot, r, what + " is already inside the cap and does not move"); kept = true; }
+                    else capped = true;
+                }
+            Assert.True(capped && kept, "some slots are capped and some stay");
+            float virus = TransporterLook.SlotRadius(3.1f, 0.35f, ring);
+            Assert.True(virus + 0.35f <= limit + 1e-4f, "a virus reaches " + TransporterFixtures.F(virus + 0.35f) + ", at most " + TransporterFixtures.F(limit));
+            Assert.True(virus >= 1.6f && virus <= 3.1f, "a virus only moves inwards");
+            Assert.Equal(2f, TransporterLook.SlotRadius(2f, 0.3f, ring), "a slot radius inside the cap comes back unchanged");
+            Assert.Equal(1.6f, TransporterLook.SlotRadius(1.7f, 5f, ring), "the result is never below 1.6");
+        }
+
+        /// <summary>AC-7 (job 062): the placement tunables are data, and bad ones are refused naming the line or key.</summary>
+        [Test]
+        public static void PlacementTunablesAreData()
+        {
+            TransporterData d = TransporterFixtures.Data;
+            Assert.Equal(0.08f, d.WallGap, "wallGap");
+            Assert.Equal(0.05f, d.OrganelleGap, "organelleGap");
+            Assert.Equal(14, d.RingPlaces, "ringPlaces");
+            Assert.Equal(5, d.RingStride, "ringStride");
+            Assert.Equal(17f, d.RingStartDeg, "ringStartDeg");
+            // the values reach the ring
+            TransporterData e = TransporterData.Parse(TransporterFixtures.Replace("wallGap", "wallGap = 0.2").Replace("ringStartDeg = 17", "ringStartDeg = 90")
+                                                                           .Replace("ringPlaces = 14", "ringPlaces = 12").Replace("organelleGap = 0.05", "organelleGap = 0.3"));
+            TransporterRing ring = PaintedRing(e);
+            Assert.True(Math.Abs(ring.Radius - (3.875f - 0.2f - 0.347f)) <= 1e-5f, "a changed wallGap moves the ring");
+            Assert.Equal(12, ring.Places, "a changed ringPlaces reaches the ring");
+            Assert.Equal(5, ring.Stride, "ringStride reaches the ring");
+            Assert.Equal(90f, ring.StartDeg, "a changed ringStartDeg reaches the ring");
+            Assert.Equal(0.3f, ring.OrganelleGap, "a changed organelleGap reaches the ring");
+            Assert.True(Math.Abs(Deg(TransporterLook.Place(0, ring)) - 90.0) <= 0.01, "the first transporter stands at ringStartDeg");
+
+            string[] keys = { "wallGap", "organelleGap", "ringPlaces", "ringStride", "ringStartDeg" };
+            foreach (string k in keys) Refused(TransporterFixtures.Replace(k, null), k, "a missing " + k);
+            string[] outside = { "wallGap = 0.01", "wallGap = 0.6", "organelleGap = -0.1", "organelleGap = 0.6", "ringPlaces = 5", "ringPlaces = 17",
+                                 "ringStride = 0", "ringStride = 16", "ringStartDeg = -1", "ringStartDeg = 361" };
+            foreach (string line in outside)
+            {
+                string k = line.Substring(0, line.IndexOf(' '));
+                Refused(TransporterFixtures.Replace(k, line), k, line);
+            }
+            Refused(TransporterFixtures.Replace("ringPlaces", "ringPlaces = 13.5"), "ringPlaces", "ringPlaces = 13.5");
+            Refused(TransporterFixtures.Replace("ringStride", "ringStride = 4.5"), "ringStride", "ringStride = 4.5");
+            Refused(TransporterFixtures.Replace("ringStride", "ringStride = 15"), "ringStride", "ringStride 15 with ringPlaces 14");
+            Refused(TransporterFixtures.Replace("ringStride", "ringStride = 14"), "ringStride", "ringStride 14 with ringPlaces 14");
+            Refused(TransporterFixtures.Replace("ringStride", "ringStride = 7"), "ringStride", "ringStride 7 shares a factor with ringPlaces 14");
+            Refused(TransporterFixtures.Replace("ringStride", "ringStride = 4"), "ringStride", "ringStride 4 shares a factor with ringPlaces 14");
+        }
+
+        static void Refused(string text, string mustName, string what)
+        {
+            try
+            {
+                TransporterData.Parse(text);
+            }
+            catch (FormatException e)
+            {
+                Assert.True(e.Message.Contains(mustName) || e.Message.Contains("line " + TransporterFixtures.LineOf(mustName)),
+                            what + ": the message '" + e.Message + "' names '" + mustName + "' or its line");
+                return;
+            }
+            throw new AssertFailed(what + ": no FormatException");
+        }
+
+        /// <summary>AC-8 (job 062): without the data the ring uses the built-in values, which are valid and keep the places apart and off the wall.</summary>
+        [Test]
+        public static void FallbackRingWorksWithoutTheData()
+        {
+            TransporterRing painted = PaintedRing(null), fallback = FallbackRing(null);
+            Assert.True(Math.Abs(painted.Radius - (3.875f - 0.08f - 0.347f)) <= 1e-5f, "the fallback wallGap is 0.08");
+            Assert.Equal(0.05f, painted.OrganelleGap, "the fallback organelleGap");
+            Assert.Equal(14, painted.Places, "the fallback ringPlaces");
+            Assert.Equal(5, painted.Stride, "the fallback ringStride");
+            Assert.Equal(17f, painted.StartDeg, "the fallback ringStartDeg");
+            Assert.Equal(0.347f, painted.MachineRadius, "the machine radius handed in");
+            Assert.Equal(0.05f, fallback.BaseY, "the floor height handed in");
+            var values = new Dictionary<string, float>
+            {
+                { "wallGap", TransporterLook.FallbackWallGap }, { "organelleGap", TransporterLook.FallbackOrganelleGap }, { "ringPlaces", TransporterLook.FallbackPlaces },
+                { "ringStride", TransporterLook.FallbackStride }, { "ringStartDeg", TransporterLook.FallbackStartDeg },
+            };
+            int found = 0;
+            foreach (MitoData.Tunable t in TransporterData.Tunables)
+            {
+                float v;
+                if (!values.TryGetValue(t.Name, out v)) continue;
+                found++;
+                Assert.True(v >= t.Min && v <= t.Max, "the fallback " + t.Name + " = " + TransporterFixtures.F(v) + " is inside its range");
+            }
+            Assert.Equal(5, found, "the five placement tunables have a range");
+            Assert.True(TransporterLook.FallbackStride < TransporterLook.FallbackPlaces
+                        && TransporterData.CommonFactor(TransporterLook.FallbackPlaces, TransporterLook.FallbackStride) == 1, "the fallback stride shares no factor with the places");
+            PairsApart(painted, 28, 2f * 0.347f + 0.02f, "the painted ring without data");
+            PairsApart(fallback, 28, 2f * 0.347f + 0.02f, "the fallback ring without data");
+            ClearOfWall(painted, PaintedWallInner, TransporterLook.FallbackWallGap, 56, "the painted ring without data");
+            ClearOfWall(fallback, BeadWallInner, TransporterLook.FallbackWallGap, 56, "the fallback ring without data");
+        }
+
+        /// <summary>The body of a member of CellView from its declaration to the next blank line.</summary>
+        static string Member(string view, string declaration)
+        {
+            int a = view.IndexOf(declaration, StringComparison.Ordinal);
+            Assert.True(a >= 0, "CellView has '" + declaration + "'");
+            int b = view.IndexOf("\n\n", a, StringComparison.Ordinal);
+            return b < 0 ? view.Substring(a) : view.Substring(a, b - a);
+        }
+
+        /// <summary>AC-9 (job 062): CellView places both looks through Place, and the other organelles and the viruses through SlotRadius.</summary>
         [Test]
         public static void CellViewPlacesBothLooksThroughPlace()
         {
-            string view = TransporterFixtures.Game("CellView.cs");
+            string view = TransporterFixtures.Game("CellView.cs").Replace("\r\n", "\n");
             string c = TransporterFixtures.TransporterCase(view);
-            Match place = Regex.Match(c, "Vec3 (\\w+) = TransporterLook\\.Place\\(ring\\+\\+, CellRadius, TransporterBaseY\\);");
-            Assert.True(place.Success, "the transporter case takes its base point from TransporterLook.Place(ring++, CellRadius, TransporterBaseY)");
+            Match place = Regex.Match(c, "Vec3 (\\w+) = TransporterLook\\.Place\\(\\w+\\+\\+, ring\\);");
+            Assert.True(place.Success, "the transporter case takes its base point from TransporterLook.Place(<index>++, ring)");
             string at = place.Groups[1].Value;
             Assert.True(Regex.IsMatch(c, "PaintedTransporter\\.Create\\(Root\\.transform, " + at + "\\)"), "the painted transporter stands at that point");
             Assert.True(Regex.IsMatch(c, "PrimitiveType\\.Cylinder, Plum, new Vector3\\(" + at + "\\.X, " + at + "\\.Y \\+ TransporterHeight / 2f, " + at + "\\.Z\\)"),
                         "the cylinder fallback stands on that point, its centre half its height up");
+            Assert.True(view.Contains("const float TransporterHeight = 1f;"), "the cylinder is 1 high, so its centre is 0.5 above the point");
             Assert.True(!c.Contains("Mathf.Cos") && !c.Contains("Mathf.Sin"), "the transporter case computes no angle of its own");
-            Assert.True(view.Contains("float TransporterBaseY { get { return membrane != null ? membrane.Data.WallHeight : 0.7f; } }"),
-                        "the base height is wallHeight when the painted membrane is on, else 0.7");
+            Assert.True(Member(view, "Vector3 Slot(int i, float footprint)").Contains("TransporterLook.SlotRadius("), "Slot caps its radius with TransporterLook.SlotRadius");
+            int virus = view.IndexOf("foreach (Virus x in vs)", StringComparison.Ordinal);
+            Assert.True(virus > 0, "CellView.Draw places the viruses");
+            string virusBody = view.Substring(virus, view.IndexOf("viruses.Add(", virus, StringComparison.Ordinal) - virus);
+            Assert.True(virusBody.Contains("TransporterLook.SlotRadius(") && !virusBody.Contains("* 3.1f"), "the virus placement caps its radius with TransporterLook.SlotRadius");
+            Assert.True(Member(view, "public Vector3 TransporterCloseUpPoint").Contains("TransporterLook.Place(0, ring)"), "the close-up point is place 0 of the ring");
+            Assert.True(!view.Contains("membrane.Data.WallHeight : 0.7f"), "the transporters no longer stand on the wall's top");
+            // the ring is built once, in the constructor, from the membrane in use, the shape drawn and the file's data
+            int ctor = view.IndexOf("public CellView(", StringComparison.Ordinal);
+            string body = view.Substring(ctor, view.IndexOf("\n        }\n", ctor, StringComparison.Ordinal) - ctor);
+            Assert.True(body.Contains("ring = TransporterLook.Ring(") && body.Contains("membrane.InnerRadius") && body.Contains("PaintedTransporter.Data"),
+                        "the constructor builds the ring from MembraneModel.InnerRadius and the look data");
+            Assert.Equal(1, Regex.Matches(view, "TransporterLook\\.Ring\\(").Count, "the ring is built once");
+            foreach (string slot in new[] { "Slot(slot++, RibosomeFootprint)", "Slot(slot++, VacuoleFootprint)", "Slot(slot++, SphereFootprint)", "Slot(slot++, CapsuleFootprint)",
+                                            "Slot(slot++, look.Data.Length / 2f * look.Data.MitoScale)" })
+                Assert.True(view.Contains(slot), "CellView places a shape with " + slot);
+            foreach (string value in new[] { "RibosomeFootprint = 0.22f", "VacuoleFootprint = 0.475f", "SphereFootprint = 0.3f", "CapsuleFootprint = 0.7f", "VirusFootprint = 0.35f",
+                                             "CylinderRadius = 0.225f", "BeadSize = 0.55f", "FallbackFloorTop = 0.05f" })
+                Assert.True(view.Contains(value), "CellView has " + value);
+            Assert.True(TransporterFixtures.Game("PaintedTransporter.cs").Contains("parsed = data;"), "the parsed data is kept when the painting or the shader fails");
+        }
+
+        /// <summary>AC-10 (job 062): the close shot holds the whole first machine and the wall's rim behind it.</summary>
+        [Test]
+        public static void CloseShotFramesTheMachineAndTheWall()
+        {
+            TransporterModel m = TransporterFixtures.Model;
+            TransporterData d = m.Data;
+            MembraneModel wall = MembraneFixtures.Model;
+            TransporterRing ring = TransporterLook.Ring(wall.InnerRadius, 0f, d.MachineRadius, d);
+            Vec3 b = TransporterLook.Place(0, ring);
+            Vec3 centre = new Vec3(b.X, b.Y + m.Top / 2f, b.Z);   // CellView.TransporterCloseUpPoint
+            Vec3 outward = new Vec3(b.X, 0f, b.Z).Normalized;
+            float halfH = d.CloseUpSize, halfW = d.CloseUpSize * 16f / 9f;
+            var points = new[]
+            {
+                new KeyValuePair<string, Vec3>("the transporter's lowest point", new Vec3(b.X, b.Y - d.CollarSink, b.Z)),
+                new KeyValuePair<string, Vec3>("the transporter's apex", new Vec3(b.X, b.Y + m.Top, b.Z)),
+                new KeyValuePair<string, Vec3>("the wall's rim behind it", new Vec3(outward.X * MembraneFixtures.CellRadius, wall.Data.WallHeight, outward.Z * MembraneFixtures.CellRadius)),
+            };
+            foreach (KeyValuePair<string, Vec3> p in points)
+            {
+                float x = Vec3.Dot(p.Value - centre, IsoCamera.Right), y = Vec3.Dot(p.Value - centre, IsoCamera.Up);
+                Assert.True(Math.Abs(x) < halfW && Math.Abs(y) < halfH, p.Key + " is at (" + TransporterFixtures.F(x) + ", " + TransporterFixtures.F(y) + ") from the shot's middle, inside "
+                            + TransporterFixtures.F(halfW) + " x " + TransporterFixtures.F(halfH));
+            }
+            Assert.True(Vec3.Dot(outward, IsoCamera.Forward) > 0f, "place 0 is on the far side of the cell from the camera");
+        }
+
+        /// <summary>AC-11 (job 062): the placement is the same every time, and uses no random source and no clock.</summary>
+        [Test]
+        public static void PlacementIsDeterministicAndViewOnly()
+        {
+            foreach (bool withData in new[] { true, false })
+            {
+                TransporterRing a = PaintedRing(withData ? TransporterFixtures.Data : null), b = PaintedRing(withData ? TransporterFixtures.Data : null);
+                for (int k = 0; k <= 55; k++)
+                {
+                    Vec3 p = TransporterLook.Place(k, a), q = TransporterLook.Place(k, b);
+                    Assert.True(BitConverter.SingleToInt32Bits(p.X) == BitConverter.SingleToInt32Bits(q.X) && BitConverter.SingleToInt32Bits(p.Y) == BitConverter.SingleToInt32Bits(q.Y)
+                                && BitConverter.SingleToInt32Bits(p.Z) == BitConverter.SingleToInt32Bits(q.Z), "place " + k + " is bit-equal on a second call");
+                }
+            }
+            string model = File.ReadAllText(Path.Combine(TestRunner.Root, "unity", "Assets", "Cytocoon", "Look", "TransporterModel.cs"));
+            foreach (string banned in new[] { "Random", "DateTime", "Stopwatch", "Time." })
+                Assert.True(!model.Contains(banned), "TransporterModel.cs does not name " + banned);
         }
     }
 

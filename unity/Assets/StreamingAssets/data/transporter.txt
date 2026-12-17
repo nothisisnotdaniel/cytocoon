@@ -1,6 +1,6 @@
 # Cytocoon transporter look (view only: the rules never read this file).
 # "key = value" lines; '#' starts a comment; decimals use a dot. The tunables have the ranges of the spec of
-# job 060 and are checked on load; on any error the game logs one warning and draws the old plum cylinders.
+# jobs 060 and 062 and are checked on load; on any error the game logs one warning and draws the old plum cylinders.
 #
 # Fit (job 060): the owner's painting is seen from lower than the game camera (its collar ring is flatter than a
 # ring under the game camera). With collarRadius as the scale, the other part sizes were fitted so that the
@@ -11,7 +11,7 @@
 # --- Tunables
 collarRadius = 0.3         # radius of the collar, world units; the cell radius is 4, the wall 0.25 thick (0.15..0.45); sets the painting's scale
 collarHeight = 0.087       # height of the collar's side (0.04..0.3). Re-fitted to the painting by job 060 (start 0.12)
-collarSink = 0.06          # how deep the collar sits in the wall's top (0.0..0.2)
+collarSink = 0.06          # how deep the collar sits in the floor (0.0..0.2)
 stalkRadius = 0.153        # radius of the stalk (0.03..0.2). Re-fitted to the painting by job 060 (start 0.08): the stalk's flared roots
 stalkHeight = 0.465        # height of the stalk from the collar's top to the head (0.1..0.7). Re-fitted to the painting by job 060 (start 0.35)
 headRadius = 0.347         # horizontal radius of the head (0.12..0.45). Re-fitted to the painting by job 060 (start 0.28): the head is wider than the collar
@@ -27,6 +27,13 @@ scaleTolerance = 0.15      # allowed difference between the painting's x and y s
 shadeAmount = 0.3          # strength of the toon cel tones over the painting (0.0..1.0)
 outlinePx = 1.5            # ink outline width in screen pixels (0.0..4.0)
 closeUpSize = 0.8          # orthographic size of the `transporter close` shot (0.3..3.0)
+
+# --- Placement (job 062): the transporters stand on the floor on one ring just inside the membrane
+wallGap = 0.08             # free floor between a transporter's widest part and the wall's inner face, world units (0.02..0.5)
+organelleGap = 0.05        # free floor between a transporter's widest part and the nearest other organelle or virus, world units (0.0..0.5)
+ringPlaces = 14            # places per lap of the ring, whole (6..16); more places put neighbours closer
+ringStride = 5             # how many places the next transporter skips, whole (1..15); smaller than ringPlaces and sharing no factor with it
+ringStartDeg = 17          # angle of the first transporter, degrees from +x towards +z (0..360)
 
 # --- Fit data, measured on mock/gemini/transporter-iso-v1.jpg (painting px, y down; not tuned)
 paintW = 2304

@@ -20,6 +20,7 @@ namespace Cytocoon.Game
 
         static bool tried, warned;
         static TransporterModel model;
+        static TransporterData parsed;
         static Mesh mesh;
         static Material body;
         static Texture2D bled;
@@ -27,6 +28,13 @@ namespace Cytocoon.Game
 
         public static Mesh Mesh { get { return mesh; } }
         public static Material Material { get { return body; } }
+
+        /// <summary>
+        /// The look data of `transporter.txt` once <see cref="Load"/> has parsed it, also when the painting or the
+        /// shader then failed (the cylinders stand on the ring from the file's values, job 062); null when the file
+        /// itself is missing or bad.
+        /// </summary>
+        public static TransporterData Data { get { return parsed; } }
 
         /// <summary>Loads the shared look once; null (after one warning) when the data, the painting or the shader is missing or bad.</summary>
         public static TransporterModel Load()
@@ -38,10 +46,12 @@ namespace Cytocoon.Game
             if (failed || (tried && stillAlive)) return model;
             tried = true;
             model = null;
+            parsed = null;
             try
             {
                 string text = File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "data", TransporterData.File));
                 TransporterData data = TransporterData.Parse(text);
+                parsed = data;
                 TransporterModel m = TransporterModel.Build(data);
                 Shader shader = Resources.Load<Shader>(MitoShader.Resource);
                 if (shader == null) shader = Shader.Find(MitoShader.Name);
@@ -140,7 +150,8 @@ namespace Cytocoon.Game
         }
 
         /// <summary>
-        /// One transporter under parent at its base point, with no rotation and scale 1: the shared mesh and the shared
+        /// One transporter under parent at its base point (on the floor beside the wall, job 062; the collar sinks
+        /// collarSink into the floor), with no rotation and scale 1: the shared mesh and the shared
         /// material. Made only when the organelle list changes; it never builds the mesh, the painting or the material.
         /// </summary>
         public static GameObject Create(Transform parent, Vec3 basePoint)
