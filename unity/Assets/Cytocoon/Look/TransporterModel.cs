@@ -5,7 +5,7 @@ namespace Cytocoon.Look
 {
     /// <summary>
     /// The proxy mesh of the painted transporter (job 060), built once from the data and shared by every transporter.
-    /// Object space: y up, the axis on x = z = 0, y = 0 at the wall's top (the base), no yaw. One closed lathe around
+    /// Object space: y up, the axis on x = z = 0, y = 0 at the floor's top (the base), no yaw. One closed lathe around
     /// the y axis with `sides` sides, in one triangle list (one submesh), welded (one vertex per profile point and
     /// side, so the ink outline does not split). Its profile, from the bottom up:
     /// <list type="bullet">
@@ -274,17 +274,100 @@ namespace Cytocoon.Look
         }
     }
 
-    /// <summary>Where the transporters stand (job 060): today's places on the wall, in the cell's space.</summary>
+    /// <summary>
+    /// The transporter ring (job 062): the one circle around the cell's centre the transporters stand on, on the floor
+    /// just inside the membrane. Built once by <see cref="TransporterLook.Ring"/>.
+    /// </summary>
+    public readonly struct TransporterRing
+    {
+        /// <summary>The ring's radius: the wall's inner face − wallGap − MachineRadius.</summary>
+        public readonly float Radius;
+
+        /// <summary>The height of a transporter's base point: the top of the floor.</summary>
+        public readonly float BaseY;
+
+        /// <summary>The places per lap, and how many places the next transporter skips (the two share no factor).</summary>
+        public readonly int Places, Stride;
+
+        /// <summary>The angle of the first transporter, degrees from +x towards +z.</summary>
+        public readonly float StartDeg;
+
+        /// <summary>The widest horizontal radius of the shape drawn on the ring.</summary>
+        public readonly float MachineRadius;
+
+        /// <summary>The free floor between a transporter's widest part and the nearest other organelle or virus.</summary>
+        public readonly float OrganelleGap;
+
+        public TransporterRing(float radius, float baseY, int places, int stride, float startDeg, float machineRadius, float organelleGap)
+        {
+            Radius = radius; BaseY = baseY; Places = places; Stride = stride; StartDeg = startDeg; MachineRadius = machineRadius; OrganelleGap = organelleGap;
+        }
+    }
+
+    /// <summary>
+    /// Where the transporters stand (job 062): on the cell floor beside the membrane's inner face, in the cell's space,
+    /// and how far out the other organelles and the viruses may sit. Pure functions of the index, the look data and
+    /// the membrane in use: no randomness, no clock.
+    /// </summary>
     public static class TransporterLook
     {
-        /// <summary>The angle step and offset of the transporters around the ring (radians, from +x towards +z).</summary>
-        public const float AngleStep = 0.9f, AngleOffset = 0.3f;
+        /// <summary>
+        /// The placement values used only when `transporter.txt` cannot be parsed at all (the tunables' start values);
+        /// whenever the file parses, its values are used.
+        /// </summary>
+        public const float FallbackWallGap = 0.08f, FallbackOrganelleGap = 0.05f, FallbackStartDeg = 17f;
+        public const int FallbackPlaces = 14, FallbackStride = 5;
 
-        /// <summary>The base point of the transporter on ring place ring: angle ring · 0.9 + 0.3 on radius cellRadius, at height baseY.</summary>
-        public static Vec3 Place(int ring, float cellRadius, float baseY)
+        /// <summary>The laps before the places repeat, and each lap's shift as a part of one step between places.</summary>
+        public const int Laps = 4;
+        static readonly float[] LapShift = { 0f, 0.5f, 0.25f, 0.75f };
+
+        /// <summary>The smallest radius of an organelle's floor slot (the innermost slot ring, around the nucleus).</summary>
+        public const float MinSlotRadius = 1.6f;
+
+        /// <summary>
+        /// The ring for a membrane whose inner face is at radius wallInner and whose floor's top is at floorY, for a
+        /// shape of horizontal radius machineRadius. The gaps, places, stride and start angle come from data, or are
+        /// the fallback values when data is null.
+        /// </summary>
+        public static TransporterRing Ring(float wallInner, float floorY, float machineRadius, TransporterData data)
         {
-            float a = ring * AngleStep + AngleOffset;
-            return new Vec3(MathF.Cos(a) * cellRadius, baseY, MathF.Sin(a) * cellRadius);
+            float wallGap = data != null ? data.WallGap : FallbackWallGap;
+            return new TransporterRing(wallInner - wallGap - machineRadius, floorY,
+                                       data != null ? data.RingPlaces : FallbackPlaces,
+                                       data != null ? data.RingStride : FallbackStride,
+                                       data != null ? data.RingStartDeg : FallbackStartDeg,
+                                       machineRadius,
+                                       data != null ? data.OrganelleGap : FallbackOrganelleGap);
+        }
+
+        /// <summary>
+        /// The angle (degrees, from +x towards +z) of transporter k (0 for the first, counting transporters only). A
+        /// lap visits every place once, Stride places at a time; laps 1, 2 and 3 are shifted by 1/2, 1/4 and 3/4 of a
+        /// step, and place 4 · Places repeats place 0. The angle never depends on how many transporters there are.
+        /// </summary>
+        public static float AngleDeg(int k, TransporterRing ring)
+        {
+            int lap = k / ring.Places % Laps, i = k % ring.Places, slot = i * ring.Stride % ring.Places;
+            return ring.StartDeg + (slot + LapShift[lap]) * (360f / ring.Places);
+        }
+
+        /// <summary>The base point of transporter k: on the ring's radius at its angle, on the floor's top.</summary>
+        public static Vec3 Place(int k, TransporterRing ring)
+        {
+            double a = AngleDeg(k, ring) * Math.PI / 180.0;
+            return new Vec3((float)Math.Cos(a) * ring.Radius, ring.BaseY, (float)Math.Sin(a) * ring.Radius);
+        }
+
+        /// <summary>
+        /// The radius of a floor slot (or a virus) whose shape reaches footprint from its centre: slotRadius, capped so
+        /// the shape keeps OrganelleGap of free floor to the transporters' widest part, and never less than
+        /// MinSlotRadius. A slot already inside the cap does not move.
+        /// </summary>
+        public static float SlotRadius(float slotRadius, float footprint, TransporterRing ring)
+        {
+            float cap = ring.Radius - ring.MachineRadius - ring.OrganelleGap - footprint;
+            return Math.Max(MinSlotRadius, Math.Min(slotRadius, cap));
         }
     }
 }

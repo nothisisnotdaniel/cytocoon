@@ -32,15 +32,16 @@ namespace Cytocoon.Look
     }
 
     /// <summary>
-    /// The look data of the painted transporter (`data/transporter.txt`, job 060): the tunables and the fit data
+    /// The look data of the painted transporter (`data/transporter.txt`, jobs 060 and 062): the tunables and the fit data
     /// measured on the painting `transporter-iso-v1.jpg`. Same format as `membrane.txt` and `nucleus.txt`: "key = value"
     /// lines, '#' starts a comment, numbers in the invariant culture. Anything wrong throws a FormatException naming
     /// the line or the key: a malformed line, an unknown or repeated key, a missing key, a value outside its range, a
     /// whole-number tunable that is not whole, a box with left ≥ right or top ≥ bottom or a corner outside the
     /// painting, parts out of order (the head's top y not smaller than the stalk's top y, or the stalk's top y not
     /// smaller than the collar's top y), a stalk box not narrower than both the collar and the head box, stalkRadius
-    /// not smaller than both collarRadius and headRadius, or a machine taller than heightMax
-    /// (collarHeight − collarSink + stalkHeight + headHeight).
+    /// not smaller than both collarRadius and headRadius, a machine taller than heightMax
+    /// (collarHeight − collarSink + stalkHeight + headHeight), or (job 062, the placement) a ringStride that is not
+    /// smaller than ringPlaces or shares a factor with it.
     /// </summary>
     public sealed class TransporterData
     {
@@ -67,10 +68,16 @@ namespace Cytocoon.Look
             new MitoData.Tunable("shadeAmount", 0.0f, 1.0f),
             new MitoData.Tunable("outlinePx", 0.0f, 4.0f),
             new MitoData.Tunable("closeUpSize", 0.3f, 3.0f),
+            // placement (job 062)
+            new MitoData.Tunable("wallGap", 0.02f, 0.5f),
+            new MitoData.Tunable("organelleGap", 0.0f, 0.5f),
+            new MitoData.Tunable("ringPlaces", 6f, 16f),
+            new MitoData.Tunable("ringStride", 1f, 15f),
+            new MitoData.Tunable("ringStartDeg", 0f, 360f),
         };
 
         /// <summary>The tunables that must be whole numbers.</summary>
-        public static readonly string[] WholeTunables = { "sides", "headRings" };
+        public static readonly string[] WholeTunables = { "sides", "headRings", "ringPlaces", "ringStride" };
 
         /// <summary>The painting's size (painting px).</summary>
         public static readonly string[] SizeKeys = { "paintW", "paintH" };
@@ -99,6 +106,11 @@ namespace Cytocoon.Look
         public float ShadeAmount { get { return values["shadeAmount"]; } }
         public float OutlinePx { get { return values["outlinePx"]; } }
         public float CloseUpSize { get { return values["closeUpSize"]; } }
+        public float WallGap { get { return values["wallGap"]; } }
+        public float OrganelleGap { get { return values["organelleGap"]; } }
+        public int RingPlaces { get { return (int)values["ringPlaces"]; } }
+        public int RingStride { get { return (int)values["ringStride"]; } }
+        public float RingStartDeg { get { return values["ringStartDeg"]; } }
         public float PaintW { get { return values["paintW"]; } }
         public float PaintH { get { return values["paintH"]; } }
         public PaintBox Collar { get { return boxes["collar"]; } }
@@ -107,6 +119,16 @@ namespace Cytocoon.Look
 
         /// <summary>The height of the proxy's highest point (the apex) above its base.</summary>
         public float Height { get { return CollarHeight - CollarSink + StalkHeight + HeadHeight; } }
+
+        /// <summary>The widest horizontal radius of the painted machine: the larger of collarRadius and headRadius.</summary>
+        public float MachineRadius { get { return Math.Max(CollarRadius, HeadRadius); } }
+
+        /// <summary>The largest whole number that divides both (a, b ≥ 1).</summary>
+        public static int CommonFactor(int a, int b)
+        {
+            while (b != 0) { int t = a % b; a = b; b = t; }
+            return a;
+        }
 
         /// <summary>The value of a tunable or size by its name in the file.</summary>
         public float Get(string key) { return values[key]; }
@@ -176,6 +198,11 @@ namespace Cytocoon.Look
             foreach (string k in WholeTunables)
                 if (d.values[k] != MathF.Floor(d.values[k]))
                     throw Bad(lineOf[k], "'" + k + "' = " + N(d.values[k]) + " must be a whole number");
+            if (d.RingStride >= d.RingPlaces)
+                throw Bad(lineOf["ringStride"], "'ringStride' = " + N(d.RingStride) + " must be smaller than 'ringPlaces' (" + N(d.RingPlaces) + ")");
+            if (CommonFactor(d.RingPlaces, d.RingStride) != 1)
+                throw Bad(lineOf["ringStride"], "'ringStride' = " + N(d.RingStride) + " shares the factor " + CommonFactor(d.RingPlaces, d.RingStride)
+                          + " with 'ringPlaces' (" + N(d.RingPlaces) + "), so a lap would not visit every place");
             foreach (string k in SizeKeys) if (!d.values.ContainsKey(k)) throw BadKey(k, "missing");
             foreach (string k in BoxKeys) if (!d.boxes.ContainsKey(k)) throw BadKey(k, "missing");
             if (d.PaintW < 1f || d.PaintW > 16384f) throw Bad(lineOf["paintW"], "'paintW' must be 1..16384");

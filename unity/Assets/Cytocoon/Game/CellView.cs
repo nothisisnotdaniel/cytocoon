@@ -11,7 +11,9 @@ namespace Cytocoon.Game
     /// beads on a floor cylinder when that look cannot load), the painted nucleus of job 059
     /// (<see cref="PaintedNucleus"/>, or the old rose sphere when that look cannot load), one shape per organelle (transporters
     /// are the painted machines of job 060, <see cref="PaintedTransporter"/>, or the old plum cylinders when that look
-    /// cannot load; both stand at <see cref="TransporterLook.Place"/>), viruses as dark cubes and finished
+    /// cannot load; both stand on the floor beside the wall at <see cref="TransporterLook.Place"/>, and every other
+    /// organelle and virus stays inside that ring through <see cref="TransporterLook.SlotRadius"/>, job 062), viruses
+    /// as dark cubes and finished
     /// divisions as small daughter cells. Placeholder look from the adapter job in the ART.md palette; the art
     /// jobs replace it. Mitochondria are the painted proxy of job 049 (<see cref="PaintedMito"/>, one
     /// <see cref="MitoProjector"/> each), or the old capsule when that look cannot load. Floats live only here;
@@ -36,6 +38,7 @@ namespace Cytocoon.Game
         readonly MembraneModel membrane;
         readonly NucleusModel nucleus;
         readonly TransporterModel transporter;
+        readonly TransporterRing ring;
         string organelleKey = "", virusKey = "";
         int daughterCount = -1;
 
@@ -52,12 +55,12 @@ namespace Cytocoon.Game
             if (membrane != null) PaintedMembrane.Create(Root.transform);   // the painted wall and floor (job 058), made once
             else
             {
-                var floor = Shape(PrimitiveType.Cylinder, Floor, Vector3.zero, new Vector3(CellRadius * 2f, 0.05f, CellRadius * 2f));
+                var floor = Shape(PrimitiveType.Cylinder, Floor, Vector3.zero, new Vector3(CellRadius * 2f, FallbackFloorTop, CellRadius * 2f));
                 floor.name = "Cytoplasm";
                 for (int i = 0; i < 56; i++)
                 {
                     float a = i * Mathf.PI * 2f / 56;
-                    var bead = Shape(PrimitiveType.Sphere, Membrane, new Vector3(Mathf.Cos(a), 0.25f, Mathf.Sin(a)) * CellRadius, Vector3.one * 0.55f);
+                    var bead = Shape(PrimitiveType.Sphere, Membrane, new Vector3(Mathf.Cos(a), 0.25f, Mathf.Sin(a)) * CellRadius, Vector3.one * BeadSize);
                     bead.name = "Membrane";
                 }
             }
@@ -66,6 +69,13 @@ namespace Cytocoon.Game
             else Shape(PrimitiveType.Sphere, Rose, new Vector3(0, 0.6f, 0), new Vector3(1.8f, 1.2f, 1.8f)).name = "Nucleus";
             look = PaintedMito.Load();
             transporter = PaintedTransporter.Load();   // the painted transporter (job 060): mesh, painting and material, made once
+            // The transporter ring (job 062), made once: the inner face and the floor's top of the membrane in use, the
+            // widest radius of the shape drawn, and the placement values of transporter.txt (PaintedTransporter.Data is
+            // null only when that file cannot be parsed; the ring then uses its built-in fallback values).
+            ring = TransporterLook.Ring(membrane != null ? membrane.InnerRadius : CellRadius - BeadSize / 2f,
+                                        membrane != null ? 0f : FallbackFloorTop,
+                                        transporter != null ? transporter.Data.MachineRadius : CylinderRadius,
+                                        PaintedTransporter.Data);
         }
 
         /// <summary>Destroys an object, also in edit mode (the editor's shot command draws without playing).</summary>
@@ -121,11 +131,21 @@ namespace Cytocoon.Game
 
         public float NucleusCloseUpSize { get { return nucleus != null ? nucleus.Data.CloseUpSize : 0f; } }
 
+        /// <summary>The bead fallback of the membrane: spheres this wide on the cell radius, on a flat floor cylinder whose top is this high.</summary>
+        const float BeadSize = 0.55f, FallbackFloorTop = 0.05f;
+
+        /// <summary>The fallback transporter's radius: a cylinder primitive (radius 0.5) scaled by 0.45.</summary>
+        const float CylinderRadius = 0.225f;
+
         /// <summary>
-        /// The height of a transporter's base (job 060): the painted wall's top (wallHeight) when the painted membrane is
-        /// on, else 0.7, the foot of the cylinder on the bead ring (its centre stood at 0.3 · CellRadius before job 058).
+        /// Half the widest horizontal size of the shapes on the floor slots (job 062): the ribosome at the top of its
+        /// pulse, the vacuole, the lysosome (and any other sphere placeholder), the capsule fallback of the
+        /// mitochondrion, and the virus cube.
         /// </summary>
-        float TransporterBaseY { get { return membrane != null ? membrane.Data.WallHeight : 0.7f; } }
+        const float RibosomeFootprint = 0.22f, VacuoleFootprint = 0.475f, SphereFootprint = 0.3f, CapsuleFootprint = 0.7f, VirusFootprint = 0.35f;
+
+        /// <summary>The radius the viruses sat on before job 062; capped like a floor slot.</summary>
+        const float VirusRadius = 3.1f;
 
         /// <summary>The fallback transporter is a cylinder primitive (2 high) scaled by 0.5: 1 world unit high, its centre half of that above the base.</summary>
         const float TransporterHeight = 1f;
@@ -134,14 +154,15 @@ namespace Cytocoon.Game
         public bool PaintedTransporterOn { get { return transporter != null; } }
 
         /// <summary>
-        /// The world point of the `transporter close` shot: on the first transporter's axis (ring place 0), half its height
-        /// above its base; and that shot's orthographic size (closeUpSize). Only when the painted transporter is on.
+        /// The world point of the `transporter close` shot: on the first transporter's axis (ring place 0, on the far
+        /// side of the cell, so the wall's inner face and rim are behind it), half its height above its base on the
+        /// floor; and that shot's orthographic size (closeUpSize). Only when the painted transporter is on.
         /// </summary>
         public Vector3 TransporterCloseUpPoint
         {
             get
             {
-                Vec3 b = TransporterLook.Place(0, CellRadius, TransporterBaseY);
+                Vec3 b = TransporterLook.Place(0, ring);
                 float h = transporter != null ? transporter.Top / 2f : TransporterHeight / 2f;
                 return Root.transform.TransformPoint(new Vector3(b.X, b.Y + h, b.Z));
             }
@@ -202,10 +223,14 @@ namespace Cytocoon.Game
             cam.farClipPlane = 100f;
         }
 
-        static Vector3 Slot(int i)
+        /// <summary>
+        /// The floor slot i of a shape that reaches footprint from its centre: its angle and height as ever, its radius
+        /// capped so the shape stays inside the transporter ring (job 062).
+        /// </summary>
+        Vector3 Slot(int i, float footprint)
         {
             float a = i * 2.39996f;
-            float r = 1.6f + 1.9f * Mathf.Sqrt((i % 24 + 0.5f) / 24f);
+            float r = TransporterLook.SlotRadius(1.6f + 1.9f * Mathf.Sqrt((i % 24 + 0.5f) / 24f), footprint, ring);
             return new Vector3(Mathf.Cos(a) * r, 0.35f, Mathf.Sin(a) * r);
         }
 
@@ -221,7 +246,7 @@ namespace Cytocoon.Game
                 organelles.Clear();
                 mitos.Clear();
                 organelleKinds.Clear();
-                int slot = 0, ring = 0;
+                int slot = 0, place = 0;
                 foreach (Organelle o in list)
                 {
                     GameObject go;
@@ -229,22 +254,22 @@ namespace Cytocoon.Game
                     {
                         case Kind.Transporter:
                         {
-                            Vec3 at = TransporterLook.Place(ring++, CellRadius, TransporterBaseY);
+                            Vec3 at = TransporterLook.Place(place++, ring);
                             if (transporter != null) go = PaintedTransporter.Create(Root.transform, at);
-                            else go = Shape(PrimitiveType.Cylinder, Plum, new Vector3(at.X, at.Y + TransporterHeight / 2f, at.Z), new Vector3(0.45f, TransporterHeight / 2f, 0.45f));
+                            else go = Shape(PrimitiveType.Cylinder, Plum, new Vector3(at.X, at.Y + TransporterHeight / 2f, at.Z), new Vector3(CylinderRadius * 2f, TransporterHeight / 2f, CylinderRadius * 2f));
                             break;
                         }
                         case Kind.Mitochondrion:
-                            if (look != null) go = PaintedMitochondrion(o.Id, Slot(slot++));
+                            if (look != null) go = PaintedMitochondrion(o.Id, Slot(slot++, look.Data.Length / 2f * look.Data.MitoScale));
                             else
                             {
-                                go = Shape(PrimitiveType.Capsule, Ochre, Slot(slot++), new Vector3(0.6f, 0.7f, 0.6f));
+                                go = Shape(PrimitiveType.Capsule, Ochre, Slot(slot++, CapsuleFootprint), new Vector3(0.6f, 0.7f, 0.6f));
                                 go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                             }
                             break;
-                        case Kind.Ribosome: go = Shape(PrimitiveType.Sphere, Rose, Slot(slot++), Vector3.one * 0.4f); break;
-                        case Kind.Vacuole: go = Shape(PrimitiveType.Sphere, Water, Slot(slot++), Vector3.one * 0.95f); break;
-                        default: go = Shape(PrimitiveType.Sphere, Plum, Slot(slot++), Vector3.one * 0.6f); break;
+                        case Kind.Ribosome: go = Shape(PrimitiveType.Sphere, Rose, Slot(slot++, RibosomeFootprint), Vector3.one * 0.4f); break;
+                        case Kind.Vacuole: go = Shape(PrimitiveType.Sphere, Water, Slot(slot++, VacuoleFootprint), Vector3.one * 0.95f); break;
+                        default: go = Shape(PrimitiveType.Sphere, Plum, Slot(slot++, SphereFootprint), Vector3.one * 0.6f); break;
                     }
                     go.name = Kinds.Id(o.Kind) + " " + o.Id;
                     organelles.Add(go);
@@ -261,7 +286,8 @@ namespace Cytocoon.Game
                 foreach (Virus x in vs)
                 {
                     float a = x.Id * 1.7f;
-                    var go = Shape(PrimitiveType.Cube, Threat, new Vector3(Mathf.Cos(a) * 3.1f, 0.5f, Mathf.Sin(a) * 3.1f), Vector3.one * 0.4f);
+                    float r = TransporterLook.SlotRadius(VirusRadius, VirusFootprint, ring);   // inside the transporter ring (job 062)
+                    var go = Shape(PrimitiveType.Cube, Threat, new Vector3(Mathf.Cos(a) * r, 0.5f, Mathf.Sin(a) * r), Vector3.one * 0.4f);
                     go.name = "virus " + x.Id;
                     viruses.Add(go);
                 }
