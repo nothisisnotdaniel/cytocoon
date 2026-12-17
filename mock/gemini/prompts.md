@@ -23,6 +23,7 @@ Gemini images count as licence own. Each image notes the prompt it came from.
 | `cells-glued-v1.jpg` | M2b, The finale (with `cells-four-v1.jpg` and `cell-v1.jpg` attached) |
 | `peroxisome-v1.jpg` | M3 with the fixes below (with `cell-v1.jpg`, `session-v2.jpg` and the first M3 result attached); the first run drew the peroxisome too small |
 | `title-v1.jpg` | M4, Title screen and difficulty (with `hud-living-frames-v1.jpg` and `vista-v1.jpg` attached) |
+| `title-motion-v1.mp4` | A Gemini video made from `title-v1.jpg`; its prompt was not recorded |
 
 ## 1. The cell (key art), 16:9
 
