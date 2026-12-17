@@ -46,9 +46,10 @@ One sitting: the whole first version takes about 30 minutes on normal. The game 
 
 ## Difficulty targets
 
-The first version is balanced on normal. Difficulties: easy and normal give setbacks only, so the cell never dies; on hard the cell can die. The bots
-play each difficulty as its own policy (`greedy-easy`, `greedy-normal`, `greedy-hard`), plus `random` as a
-sanity check. A run is `complete` when four cells are glued into the first multicellular organism; `deaths` counts cell deaths (hard only).
+The first version is balanced on normal. Difficulties: easy and normal give setbacks only, so the cell never
+dies; on hard the cell can die. The bots play each difficulty as its own policy (`greedy-easy`, `greedy-normal`,
+`greedy-hard`), plus `random` as a sanity check. A run is `complete` when four cells are glued into the first
+multicellular organism; `deaths` counts cell deaths (hard only).
 
 The numbers are not set yet: the first feature jobs set them once there is something to measure.
 
