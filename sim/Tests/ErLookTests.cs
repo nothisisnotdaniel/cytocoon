@@ -97,7 +97,11 @@ namespace Cytocoon.Sim.Tests
         [Test]
         public static void BadErDataIsRefused()
         {
-            Assert.True(ErFixtures.Data.ErScale >= 0.6f && ErFixtures.Data.CloseUpSize >= 0.8f, "the real er.txt parses");
+            ErData real = ErFixtures.Data;
+            Assert.True(real.ErScale >= 0.6f && real.CloseUpSize >= 0.8f, "the real er.txt parses");
+            // every bad value is made from the real data, so a new painting or new terraces keep each case bad
+            ErTerrace t1 = real.Terraces[0], t2 = real.Terraces[1], t3 = real.Terraces[2];
+            PaintedErChimney c1 = real.Chimneys[0];
             string[] bad =
             {
                 ErFixtures.Replace("erScale", "erScale = 1.7"),                 // outside its range
@@ -107,15 +111,18 @@ namespace Cytocoon.Sim.Tests
                 ErFixtures.Replace("terraceSides", "terraceSides = 32.5"),      // not whole
                 ErFixtures.Replace("terrace.3", null),                          // fewer than 3 terraces
                 ErFixtures.Replace("terrace.2", null),                          // a gap in the numbers
-                ErFixtures.Replace("terrace.2", "terrace.2 = 0.70 0.14"),       // not narrower than the one below
-                ErFixtures.Replace("terrace.3", "terrace.3 = 0.42 0.14"),       // not higher than the one below
-                ErFixtures.Replace("terrace.1", "terrace.1 = 0.95 0.07"),       // footprint above 0.9
-                ErFixtures.Replace("erScale", "erScale = 1.4"),                 // footprint above 0.9 through the scale
-                ErFixtures.Replace("terrace.1", "terrace.1 = 0.70"),            // one number short
-                ErFixtures.Replace("stackRight", "stackRight = 5"),             // left of stackLeft
-                ErFixtures.Replace("stackBottom", "stackBottom = 500"),         // outside the painting
+                ErFixtures.Replace("terrace.2", "terrace.2 = " + N(t1.Radius) + " " + N(t2.Height)),   // not narrower than the one below
+                ErFixtures.Replace("terrace.3", "terrace.3 = " + N(t3.Radius) + " " + N(t2.Height)),   // not higher than the one below
+                ErFixtures.Replace("terrace.1", "terrace.1 = " + N(0.95f / real.ErScale) + " " + N(t1.Height)),   // footprint above 0.9
+                ErFixtures.Replace("erScale", "erScale = " + N(Math.Min(1.6f, 0.95f / t1.Radius))),   // footprint above 0.9 through the scale
+                ErFixtures.Replace("terrace.1", "terrace.1 = " + N(t1.Radius)),   // one number short
+                ErFixtures.Replace("stackRight", "stackRight = " + N(real.StackLeft)),   // not right of stackLeft
+                ErFixtures.Replace("stackBottom", "stackBottom = " + N(real.PaintH + 1f)),   // outside the painting
+                ErFixtures.Replace("stackLeft", "stackLeft = -1"),              // outside the painting
+                ErFixtures.Replace("stackTop", "stackTop = " + N(real.StackBottom)),   // not above stackBottom
                 ErFixtures.Replace("paintW", null),                             // missing fit data
-                ErFixtures.Replace("chimney.1", "chimney.1 = 87 107 87 150 11"),// tip below the foot
+                ErFixtures.Replace("chimney.1", "chimney.1 = " + N(c1.BaseX) + " " + N(c1.BaseY) + " " + N(c1.TipX) + " " + N(c1.BaseY + 1f) + " " + N(c1.Radius)),   // tip below the foot
+                ErFixtures.Replace("chimney.1", "chimney.1 = " + N(real.PaintW + 1f) + " " + N(c1.BaseY) + " " + N(c1.TipX) + " " + N(c1.TipY) + " " + N(c1.Radius)),   // foot outside the painting
                 ErFixtures.Text + "\nerScale = 1.0\n",                          // set twice
                 ErFixtures.Text + "\nwobble = 1\n",                             // unknown key
                 ErFixtures.Text + "\nno equals sign\n",                         // malformed
@@ -132,6 +139,8 @@ namespace Cytocoon.Sim.Tests
             }
             Assert.Throws<FormatException>(() => ErData.Parse(null), "no text");
         }
+
+        static string N(float v) { return v.ToString(System.Globalization.CultureInfo.InvariantCulture); }
 
         /// <summary>The planes the shader gets give the same painting pixel as PaintPx, for every vertex.</summary>
         [Test]

@@ -8,8 +8,8 @@ depthRatio = 0.60          # depth of a terrace into the screen as a part of its
 terraceSides = 32          # sides of each terrace around its axis, whole (12..96)
 chimneySides = 8           # sides of each chimney tube, whole (4..16)
 chimneyTaper = 0.7         # radius of a chimney's mouth as a part of its radius at the foot (0.3..1.0)
-growPx = 5                 # how far the proxy reaches beyond the painted stack and chimneys, painting px (0..8)
-bleedPx = 15               # how far paint bleeds into the keyed background, painting px (0..32); as nucleus.txt
+growPx = 7                 # how far the proxy reaches beyond the painted stack and chimneys, painting px (0..8)
+bleedPx = 22               # how far paint bleeds into the keyed background, painting px (0..32); as nucleus.txt
 keyTolerance = 0.08        # colour distance per channel (0..1) from #2A1A1D that counts as background (0.0..0.3); the scale of nucleus.txt
 footprintMax = 0.9         # largest allowed footprint (radius of terrace.1 x erScale), world units; the cell radius is 4 (0.6..0.9)
 shadeAmount = 0.3          # strength of the toon cel tones over the painting (0.0..1.0)
@@ -24,21 +24,19 @@ terrace.2 = 0.58 0.32
 terrace.3 = 0.44 0.48
 
 # --- Fit data, measured on the painting Er/Resources/er-iso-v1.jpg (painting px, y down; not tuned).
-# The painting is the owner's Gemini painting mock/gemini/er-iso-v1.jpg (prompt T6, 2576 x 1449), trimmed of plain
-# #2A1A1D background (x 540, y 200, 1520 x 1060) and scaled to 1024 x 714 by tools/assets/make_er_painting.py: one
-# terraced stack with four chimneys, centred on the plain background. A painting saved at another scale needs no
-# change here (the game works in parts of paintW and paintH); another trim or another painting needs these numbers
-# measured again. growPx and bleedPx are in painting px, so they were scaled with the painting (old 410 px wide
-# crop: 2 and 6).
-paintW = 1024
-paintH = 714
-stackLeft = 20             # the terraces without the chimneys: the left end of the lowest terrace
-stackRight = 998           # the right end of the right-hand sheet (the ribosome bead beyond it is left out)
-stackTop = 82              # the back rim of the top terrace
-stackBottom = 694          # the front foot of the lowest terrace
+# The painting is the owner's Gemini painting mock/gemini/er-iso-v1.jpg (prompt T6, 2576 x 1449), shipped as an
+# unchanged copy like the nucleus and transporter paintings (ASSETS.md): one terraced stack with four chimneys,
+# centred on the plain #2A1A1D background. The game works in parts of paintW and paintH, so the size Unity imports
+# it at does not matter; another painting needs these numbers measured again. growPx and bleedPx are in painting px.
+paintW = 2576
+paintH = 1449
+stackLeft = 570            # the terraces without the chimneys: the left end of the lowest terrace
+stackRight = 2021          # the right end of the right-hand sheet (the ribosome bead beyond it is left out)
+stackTop = 322             # the back rim of the top terrace
+stackBottom = 1230         # the front foot of the lowest terrace
 
 # chimney.<n> = baseX baseY tipX tipY radius   (the middle of its foot, the middle of its mouth, its half width at the foot)
-chimney.1 = 321 218 321 116 26     # left
-chimney.2 = 456 194 456 42 37      # the tallest, back
-chimney.3 = 532 249 532 176 28     # small, front
-chimney.4 = 635 182 635 67 30      # right
+chimney.1 = 1016 524 1016 372 39   # left
+chimney.2 = 1217 488 1217 262 55   # the tallest, back
+chimney.3 = 1330 570 1330 461 42   # small, front
+chimney.4 = 1483 470 1483 300 45   # right

@@ -30,7 +30,7 @@ makes these paintings; the factory never generates or downloads one.
 | unity/Assets/Art/Transporter.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
 | unity/Assets/Art/Transporter/Resources.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
 | unity/Assets/Art/Transporter/Resources/transporter-iso-v1.jpg.meta | code-drawn (Unity import settings) | own | asset-maker | 3005 |
-| unity/Assets/Art/Er/Resources/er-iso-v1.jpg | copy of mock/gemini/er-iso-v1.jpg (Gemini, prompt T6), trimmed of plain background (x 540, y 200, 1520x1060) and scaled to 1024x714 by tools/assets/make_er_painting.py | own | owner (Gemini) | 230427 |
+| unity/Assets/Art/Er/Resources/er-iso-v1.jpg | copy of mock/gemini/er-iso-v1.jpg (Gemini, prompt T6) | own | owner (Gemini) | 315950 |
 | unity/Assets/Art/Er.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
 | unity/Assets/Art/Er/Resources.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
 | unity/Assets/Art/Er/Resources/er-iso-v1.jpg.meta | code-drawn (Unity import settings) | own | asset-maker | 3005 |
