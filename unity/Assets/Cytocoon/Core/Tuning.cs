@@ -29,6 +29,10 @@ namespace Cytocoon.Core
         public readonly int VirusCheckFrames, VirusChance, VirusMax, VirusLifeFrames, LysosomeFrames;
         /// <summary>Build costs in whole molecules, indexed by (int)Kind.</summary>
         public readonly int[] CostAtp = new int[Kinds.Count + 1], CostAmino = new int[Kinds.Count + 1];
+        /// <summary>The nucleus (job 066): the most nucleotides it takes per step, and the whole nucleotides one DNA copy takes.</summary>
+        public readonly int NucleusRate, DivideNucleotides;
+        /// <summary>Nucleotides to read the gene of a kind, in whole molecules, indexed by (int)Kind; 0 for a kind without a gene.</summary>
+        public readonly int[] GeneCost = new int[Kinds.Count + 1];
 
         public static Difficulty ParseDifficulty(string s)
         {
@@ -130,6 +134,10 @@ namespace Cytocoon.Core
                 CostAtp[(int)k] = get(Kinds.Id(k) + "Atp");
                 CostAmino[(int)k] = get(Kinds.Id(k) + "Amino");
             }
+            NucleusRate = get("nucleusRate");
+            DivideNucleotides = get("divideNucleotides");
+            foreach (Kind k in Kinds.All)
+                if (Kinds.HasGene(k)) GeneCost[(int)k] = get(Kinds.Id(k) + "Gene");
             if (GoalDivisions < 1 || DivideProteins < 1 || EnvFrames < 1 || VirusCheckFrames < 1 || LysosomeFrames < 1 || VirusLifeFrames < 1)
                 throw new FormatException("tuning: goalDivisions, divideProteins and the frame counts must be at least 1");
             // A division or a grow that needs more lipids than the cell can ever store would be a softlock (job 065).
@@ -137,6 +145,14 @@ namespace Cytocoon.Core
             if (GrowLipids > StorageBase) throw new FormatException("tuning: 'growLipids' must not be above 'storageBase'");
             if (SpaceMax < SpaceBase) throw new FormatException("tuning: 'spaceMax' must not be below 'spaceBase'");
             if (StartErs < 1) throw new FormatException("tuning: 'startErs' must be at least 1 (the starter ER is the way out of a cell without lipids)");
+            // The nucleus (job 066): a copy or a gene that can never be paid would stop the cell from dividing for good.
+            if (NucleusRate < 1) throw new FormatException("tuning: 'nucleusRate' must be at least 1");
+            if (DivideNucleotides < 1) throw new FormatException("tuning: 'divideNucleotides' must be at least 1");
+            foreach (Kind k in Kinds.All)
+                if (Kinds.HasGene(k) && GeneCost[(int)k] < 1) throw new FormatException("tuning: '" + Kinds.Id(k) + "Gene' must be at least 1");
+            if (StartTransporters < 1) throw new FormatException("tuning: 'startTransporters' must be at least 1 (the starter transporter brings in the nucleotides)");
+            if ((long)StartTransporters * ImportNucleotide * FoodMin / 100 < 1)
+                throw new FormatException("tuning: startTransporters x importNucleotide x foodMin / 100 must be at least 1 (else the DNA copy never finishes)");
             if (FoodMax < FoodMin || OxygenMax < OxygenMin)
                 throw new FormatException("tuning: foodMax/oxygenMax must not be below foodMin/oxygenMin");
             if (SetbackHealth < 1 || SetbackHealth > Game.FullHealth)

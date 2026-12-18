@@ -9,10 +9,17 @@ namespace Cytocoon.Sim.Tests
     {
         /// <summary>A quiet outside: no viruses, food and oxygen always 100 %.</summary>
         const string Quiet = "virusChance = 0\nfoodMin = 100\nfoodMax = 100\noxygenMin = 100\noxygenMax = 100\n";
-        /// <summary>Only the starter ER works: no transporter, mitochondrion or ribosome, no upkeep.</summary>
-        const string OnlyEr = Quiet + "startTransporters = 0\nstartMitochondria = 0\nstartRibosomes = 0\nupkeepAtp = 0\n";
+        /// <summary>
+        /// The starter transporter brings in nothing but nucleotides: a cell must have one since job 066
+        /// (startTransporters below 1 is refused), so these tests switch its glucose and amino acids off instead.
+        /// </summary>
+        const string NoImport = "importGlucose = 0\nimportAmino = 0\n";
+        /// <summary>Only the starter ER works: nothing comes in, no mitochondrion or ribosome, no upkeep.</summary>
+        const string OnlyEr = Quiet + NoImport + "startMitochondria = 0\nstartRibosomes = 0\nupkeepAtp = 0\n";
         /// <summary>Only the starter ribosome works: the ER has no glucose.</summary>
-        const string OnlyRibosome = Quiet + "startTransporters = 0\nstartMitochondria = 0\nupkeepAtp = 0\nstartGlucose = 0\nstartLipids = 0\n";
+        const string OnlyRibosome = Quiet + NoImport + "startMitochondria = 0\nupkeepAtp = 0\nstartGlucose = 0\nstartLipids = 0\n";
+        /// <summary>The DNA copy is full on the first step (job 066), for tests of what else a division takes.</summary>
+        const string DnaReady = "divideNucleotides = 1\nnucleusRate = 1000\nstartNucleotides = 1000\n";
 
         static Tuning T { get { return Fixtures.Data.NewGame(Difficulty.Normal, 1).Tuning; } }
         static int GrowCost { get { return T.GrowLipids * Game.Milli; } }
@@ -82,30 +89,36 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(lip + 2 * t.ErMakeLipid, two.Lipids, "two ERs make twice the lipids");
         }
 
-        /// <summary>AC-3: transporters bring nucleotides in, up to storage, and nothing spends them.</summary>
+        /// <summary>
+        /// AC-3: transporters bring nucleotides in, up to storage. Since job 066 the nucleus takes them for its DNA
+        /// copy, so what came in is the store plus the copy; with the copy full they fill the store.
+        /// </summary>
         [Test]
         public static void NucleotideImport()
         {
             Game g = New(Quiet + "foodMin = 70\nfoodMax = 70");
             for (int i = 0; i < 3; i++)
             {
-                int before = g.Nucleotides;
+                int before = g.Nucleotides + g.DnaCopied;
                 g.Step(InputFrame.None);
-                Assert.Equal(before + g.Count(Kind.Transporter) * g.Tuning.ImportNucleotide * 70 / 100, g.Nucleotides, "import x food / 100");
+                Assert.Equal(before + g.Count(Kind.Transporter) * g.Tuning.ImportNucleotide * 70 / 100, g.Nucleotides + g.DnaCopied, "import x food / 100");
             }
             Game two = New(Quiet + "startTransporters = 2");
             two.Step(InputFrame.None);
-            Assert.Equal(2 * two.Tuning.ImportNucleotide, two.Nucleotides - two.Tuning.StartNucleotides, "per transporter");
+            Assert.Equal(2 * two.Tuning.ImportNucleotide, two.Nucleotides + two.DnaCopied - two.Tuning.StartNucleotides, "per transporter");
 
-            Game full = New("importNucleotide = 40");
+            // no proteins, so no division empties the copy: once it is full nothing lowers the store
+            Game full = New("importNucleotide = 40\nstartAmino = 0\nimportAmino = 0");
             int last = full.Nucleotides;
             for (int i = 0; i < 6000; i++)
             {
-                full.Step(Fixtures.Scripted(i));
-                Assert.True(full.Nucleotides >= last, "nothing lowers nucleotides (step " + i + ")");
+                bool idle = full.NucleusIdle;
+                full.Step(i % 97 == 0 ? new InputFrame(Kinds.All[(i / 97) % Kinds.Count]) : InputFrame.None);
+                if (idle) Assert.True(full.Nucleotides >= last, "nothing lowers nucleotides while the nucleus is idle (step " + i + ")");
                 Assert.True(full.Nucleotides <= full.Storage, "nucleotides never pass storage (step " + i + ")");
                 last = full.Nucleotides;
             }
+            Assert.True(full.NucleusIdle, "the DNA copy is full");
             Assert.Equal(full.Storage, full.Nucleotides, "they fill up to storage");
         }
 
@@ -130,7 +143,7 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(atp, g.Atp, "a stopped ribosome uses no ATP");
             Assert.Equal(0, g.Divisions, "no lipids, no division");
 
-            const string onlyMito = Quiet + "startTransporters = 0\nstartRibosomes = 0\nupkeepAtp = 0\noxygenInflow = 0\nstartLipids = 100000\n";
+            const string onlyMito = Quiet + NoImport + "startRibosomes = 0\nupkeepAtp = 0\noxygenInflow = 0\nstartLipids = 100000\n";
             Game full = New(onlyMito + "startAtp = 100000");
             int glu = full.Glucose, oxy = full.Oxygen;
             full.Step(InputFrame.None);
@@ -148,7 +161,7 @@ namespace Cytocoon.Sim.Tests
         [Test]
         public static void DivisionNeedsProteinsAndLipids()
         {
-            Game g = New(Quiet + "divideProteins = 40\nstartLipids = 0");
+            Game g = New(Quiet + DnaReady + "divideProteins = 40\nstartLipids = 0");
             int need = g.Tuning.DivideLipids * Game.Milli;
             g.Step(InputFrame.None);
             Assert.Equal(0, Events(g, "lipids-short"), "not waiting before the proteins are ready");
@@ -172,7 +185,7 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(before + g.Tuning.ErMakeLipid - need, g.Lipids, "lipids drop by divideLipids");
             Assert.True(!g.WaitingForLipids, "the wait is over");
 
-            Game rich = New(Quiet + "divideProteins = 40\nstartLipids = 90000\ngoalDivisions = 1");
+            Game rich = New(Quiet + DnaReady + "divideProteins = 40\nstartLipids = 90000\ngoalDivisions = 1");
             rich.Step(InputFrame.None);
             rich.Step(InputFrame.None);
             Assert.Equal(1, rich.Divisions, "with lipids it divides at once");
@@ -205,7 +218,7 @@ namespace Cytocoon.Sim.Tests
                 Assert.Equal(b.StateHash(false).Hex, a.StateHash(false).Hex, refused + ": same state as a step with no input");
                 Assert.Equal(0, Events(a, "grow"), refused + ": no grow event");
             }
-            Game over = New(Quiet + "divideProteins = 20\nstartLipids = 90000\ngoalDivisions = 1");
+            Game over = New(Quiet + DnaReady + "divideProteins = 20\nstartLipids = 90000\ngoalDivisions = 1");
             over.Step(InputFrame.None);
             Assert.Equal(Outcome.Complete, over.End, "the run is over");
             string hash = over.StateHash(false).Hex;
@@ -245,7 +258,7 @@ namespace Cytocoon.Sim.Tests
             noAmino.Step(new InputFrame(Kind.Er));
             Assert.Equal(1, noAmino.Count(Kind.Er), "no amino acids: refused");
 
-            Game div = New(Quiet + "divideProteins = 20\nstartLipids = 90000");
+            Game div = New(Quiet + DnaReady + "divideProteins = 20\nstartLipids = 90000");
             int room = div.Space;
             div.Step(InputFrame.None);
             Assert.Equal(1, div.Divisions, "divided");
@@ -262,16 +275,16 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(grown, hurt.Space, "a setback leaves the room alone");
         }
 
-        /// <summary>AC-8: input codes 0 to 7, and a replay with the two new codes.</summary>
+        /// <summary>AC-8: input codes 0 to 7 (8 and 9 are the gene picks of job 066), and a replay with the two codes of job 065.</summary>
         [Test]
         public static void InputCodesAndReplay()
         {
             for (int b = 0; b <= 7; b++) Assert.Equal((byte)b, InputFrame.Unpack((byte)b).Pack(), "pack/unpack of " + b);
             Assert.Equal(Kind.Er, InputFrame.Unpack(6).Build, "6 builds an ER");
             Assert.True(InputFrame.Unpack(7).Grow && InputFrame.Unpack(7).Build == Kind.None, "7 grows");
-            Assert.Throws<FormatException>(() => InputFrame.Unpack(8), "byte 8");
+            Assert.Throws<FormatException>(() => InputFrame.Unpack(10), "byte 10");
             Assert.Throws<FormatException>(() => InputFrame.Unpack(255), "byte 255");
-            Assert.Throws<FormatException>(() => Replay.Parse("cytocoon-replay 1\nseed 1\nframes 1\ninput 1*08\n"), "replay with byte 8");
+            Assert.Throws<FormatException>(() => Replay.Parse("cytocoon-replay 1\nseed 1\nframes 1\ninput 1*0a\n"), "replay with byte 10");
 
             var rec = new Recorder(Difficulty.Normal, 5);
             Game g = Fixtures.Data.NewGame(Difficulty.Normal, 5);

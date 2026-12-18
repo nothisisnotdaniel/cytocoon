@@ -27,12 +27,25 @@ namespace Cytocoon.Core
     }
 
     /// <summary>
-    /// The one-line explanations of GAME.md's audience rule (job 065): one for every molecule, every organelle kind
-    /// and the Grow action. They live with the rules so every view shows the same text and a test can check them.
+    /// The one-line explanations of GAME.md's audience rule (job 065): one for every molecule, every organelle kind,
+    /// the Grow action, the nucleus, its DNA copy and its genes (job 066). They live with the rules so every view shows the same text and a test can check them.
     /// </summary>
     public static class Explain
     {
         public const string Grow = "Spend lipids on more membrane: room for one more organelle.";
+        public const string Nucleus = "Nucleus. Reads genes to unlock organelles and copies its DNA before a division.";
+        public const string DnaCopy = "DNA copy. The cell divides only with a full copy; reading a gene pauses it.";
+
+        /// <summary>The explanation of the gene of a kind; empty for a kind without a gene.</summary>
+        public static string OfGene(Kind k)
+        {
+            switch (k)
+            {
+                case Kind.Vacuole: return "Vacuole gene. The nucleus reads it from nucleotides; then you can build vacuoles.";
+                case Kind.Lysosome: return "Lysosome gene. The nucleus reads it from nucleotides; then you can build lysosomes.";
+                default: return "";
+            }
+        }
 
         public static string Of(Molecule m)
         {
@@ -43,7 +56,7 @@ namespace Cytocoon.Core
                 case Molecule.Amino: return "Building blocks from outside. Ribosomes chain them into proteins.";
                 case Molecule.Atp: return "The cell's energy. Every machine and every organelle runs on it.";
                 case Molecule.Lipids: return "Membrane material from the ER. They buy room and are needed to divide.";
-                default: return "The letters of DNA, taken in from outside. The nucleus will need them.";
+                default: return "The letters of DNA, from outside. The nucleus copies DNA and reads genes from them.";
             }
         }
 

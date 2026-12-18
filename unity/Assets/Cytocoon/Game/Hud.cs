@@ -7,16 +7,18 @@ namespace Cytocoon.Game
     /// <summary>
     /// Placeholder HUD (immediate-mode GUI): the six molecules with their icons, growth and room top left, the Grow
     /// button under them, pause and speed top right, the build menu along the bottom, and a one-line explanation at
-    /// the pointer over a molecule row, a build button or the Grow button (job 065). Where things go comes from
-    /// <see cref="HudLayout"/>, the icon shapes from <see cref="MoleculeIcons"/> and the explanations from
-    /// <see cref="Explain"/>. It reads the <see cref="Observation"/> and sends builds and grows through
+    /// the pointer over a molecule row, a build button or the Grow button (job 065). At the nucleus it draws a tag
+    /// that tells what the nucleus does, and a panel beside it (opened with the tag or N) with the DNA copy and one
+    /// button per gene (job 066). Where things go comes from <see cref="HudLayout"/>, the icon shapes from
+    /// <see cref="MoleculeIcons"/>, the nucleus's words from <see cref="HudText"/> and the explanations from
+    /// <see cref="Explain"/>. It reads the <see cref="Observation"/> and sends builds, grows and gene picks through
     /// <see cref="PlatformInput"/>, never into the rules directly. The UI jobs replace it (ART.md, living frames).
     /// </summary>
     public static class Hud
     {
-        static GUIStyle box, label, button, tip;
+        static GUIStyle box, label, button, tip, panel;
         static Texture2D[] icons;
-        static Texture2D tipBack;
+        static Texture2D tipBack, barBack, barFill;
         static readonly string[] Keys = { "1", "2", "3", "4", "5", "6" };
 
         static Color32 Hex(int rgb) { return new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255); }
@@ -40,9 +42,17 @@ namespace Cytocoon.Game
             return t;
         }
 
+        static Texture2D Pixel(Color32 c)
+        {
+            var t = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+            t.SetPixel(0, 0, c);
+            t.Apply();
+            return t;
+        }
+
         static void Styles()
         {
-            if (box != null && icons != null && icons[0] != null && tipBack != null) return;
+            if (box != null && icons != null && icons[0] != null && tipBack != null && barBack != null && barFill != null) return;
             Color cream = Hex(MoleculeIcons.Cream);
             box = new GUIStyle(GUI.skin.box);
             label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Overflow };
@@ -51,6 +61,10 @@ namespace Cytocoon.Game
             tipBack = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
             tipBack.SetPixel(0, 0, new Color32(0x1A, 0x10, 0x12, 245));
             tipBack.Apply();
+            barBack = Pixel(new Color32(0x4A, 0x34, 0x3A, 255));
+            barFill = Pixel(Hex(MoleculeIcons.Cream));
+            panel = new GUIStyle(GUI.skin.box);
+            panel.normal.background = tipBack;
             tip = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, wordWrap = false };
             tip.normal.background = tipBack;
             tip.normal.textColor = cream;
@@ -86,15 +100,15 @@ namespace Cytocoon.Game
                 GUI.Label(new Rect(row.X + indent, row.Y, row.W - indent, row.H), Molecules.Name(m) + " " + v.Amount(m), label);
                 if (input.HasPointer && row.Contains(input.PointerX, input.PointerY)) explain = Explain.Of(m);
             }
-            string growth = v.WaitingForLipids
-                ? "Proteins ready, needs lipids: " + v.Lipids + " / " + v.DivideLipids
-                : "Proteins " + v.ProteinPercent + " %  ·  Lipids " + v.Lipids + " / " + v.DivideLipids + " to divide";
+            // The divisions count moved from the growth line to the room line (job 066): the growth line now also
+            // tells the wait for the DNA copy and would no longer fit the box with it.
             string[] lines =
             {
-                growth + "  (divisions " + v.Divisions + " of " + v.GoalDivisions + ")",
+                HudText.Growth(v),
+                HudText.Dna(v),
                 "Health " + v.Health / 10 + " %" + (v.Starving ? "  starving" : "") + "  ·  Viruses " + v.Viruses,
                 "Outside: food " + v.FoodPercent + " %, oxygen " + v.OxygenPercent + " %",
-                "Room " + v.Organelles + " / " + v.Space + " (most " + v.SpaceMax + ")",
+                "Divisions " + v.Divisions + " of " + v.GoalDivisions + "  ·  Room " + v.Organelles + " / " + v.Space + " (most " + v.SpaceMax + ")",
                 "Storage " + v.Storage + " of each molecule",
             };
             float lineH = l.Text.H / HudLayout.TextLines;
@@ -111,12 +125,40 @@ namespace Cytocoon.Game
             for (int i = 0; i < Kinds.Count; i++)
             {
                 Kind k = Kinds.All[i];
-                // "6  ER / 50 ATP, 20 amino", the cost on its own line so the long names fit the button
-                string text = Keys[i] + "  " + Kinds.Label(k) + "\n" + v.CostAtp(k) + " ATP, " + v.CostAmino(k) + " amino";
+                // "6  ER / 50 ATP, 20 amino", the cost on its own line so the long names fit the button; a kind whose
+                // gene is not read yet says so instead of its cost and stays greyed
                 GUI.enabled = v.CanBuild(k);
-                if (GUI.Button(R(l.Build[i]), text, button)) input.Queue(k);
+                if (GUI.Button(R(l.Build[i]), HudText.BuildButton(v, k, Keys[i]), button)) input.Queue(k);
                 GUI.enabled = true;
                 if (input.HasPointer && l.Build[i].Contains(input.PointerX, input.PointerY)) explain = Explain.Of(k);
+            }
+            // The nucleus: its tag at the nucleus's place on screen and, when open, the panel beside it. Not over the
+            // end-of-game box, which lies at the same place.
+            if (!v.Over)
+            {
+                Vector2 at = loop.NucleusScreenPoint;
+                NucleusLayout n = l.Nucleus(at.x, at.y);
+                if (GUI.Button(R(n.Tag), HudText.Tag(v), button)) loop.NucleusPanelOpen = !loop.NucleusPanelOpen;
+                if (input.HasPointer && n.Tag.Contains(input.PointerX, input.PointerY)) explain = Explain.Nucleus;
+                if (loop.NucleusPanelOpen)
+                {
+                    GUI.Box(R(n.Panel), GUIContent.none, panel);
+                    GUI.Label(R(n.Title), HudText.PanelTitle, label);
+                    GUI.Label(R(n.CopyLine), HudText.CopyLine(v), label);
+                    GUI.DrawTexture(R(n.Bar), barBack);
+                    GUI.DrawTexture(R(n.BarFill(v.DnaPercent)), barFill);
+                    GUI.Label(R(n.Note), HudText.CopyNote(v), label);
+                    if (input.HasPointer && (n.CopyLine.Contains(input.PointerX, input.PointerY) || n.Bar.Contains(input.PointerX, input.PointerY)
+                                             || n.Note.Contains(input.PointerX, input.PointerY))) explain = Explain.DnaCopy;
+                    for (int i = 0; i < HudLayout.GeneKinds.Length; i++)
+                    {
+                        Kind k = HudLayout.GeneKinds[i];
+                        GUI.enabled = v.CanPickGene(k);
+                        if (GUI.Button(R(n.Gene[i]), HudText.GeneButton(v, k), button)) input.QueueGene(k);
+                        GUI.enabled = true;
+                        if (input.HasPointer && n.Gene[i].Contains(input.PointerX, input.PointerY)) explain = Explain.OfGene(k);
+                    }
+                }
             }
             if (v.Over)
             {

@@ -30,7 +30,9 @@ namespace Cytocoon.Core
     /// ER turns glucose and ATP into lipids. Lipids buy room (the player grows the membrane) and every division
     /// takes <see cref="Tuning.DivideProteins"/> proteins and <see cref="Tuning.DivideLipids"/> lipids; after
     /// <see cref="Tuning.GoalDivisions"/> divisions the cell is multicellular (the goal). A machine pauses while
-    /// its product is full. Nucleotides are only stored: the nucleus spends them in a later job.
+    /// its product is full. The nucleus (job 066) takes nucleotides from the store for one job at a time: it reads
+    /// the gene the player picked (a read gene unlocks the vacuole or the lysosome for the rest of the game), else
+    /// it copies its DNA; a division also needs a full copy, <see cref="Tuning.DivideNucleotides"/> nucleotides.
     /// The outside changes (food, oxygen), viruses get in and drain ATP; a cell that cannot pay its upkeep loses
     /// health and, at 0, suffers a setback (easy, normal) or dies (hard).
     /// </summary>
@@ -62,6 +64,12 @@ namespace Cytocoon.Core
         public int Grown { get; private set; }
         /// <summary>True while proteins are ready and the division waits for lipids.</summary>
         public bool WaitingForLipids { get; private set; }
+        /// <summary>Nucleotides in the DNA copy for the next division, 0..divideNucleotides x 1000 (job 066).</summary>
+        public int DnaCopied { get; private set; }
+        /// <summary>The kind whose gene the nucleus reads now, or None.</summary>
+        public Kind Reading { get; private set; }
+        /// <summary>Nucleotides read of the gene being read, in milli-molecules; 0 while no gene is read.</summary>
+        public int GeneRead { get; private set; }
         public int Divisions { get; private set; }
         public int Health { get; private set; }
         public bool Starving { get; private set; }
@@ -82,6 +90,8 @@ namespace Cytocoon.Core
         int virusTimer;
         int lysosomeTimer;
         readonly int[] counts = new int[Kinds.Count + 1];
+        /// <summary>Indexed by (int)Kind: true once the gene of a kind with a gene is read. Nothing ever sets it back.</summary>
+        readonly bool[] geneRead = new bool[Kinds.Count + 1];
 
         public Game(Tuning tuning, ulong seed)
         {
@@ -126,9 +136,43 @@ namespace Cytocoon.Core
         /// <summary>A whole number that grows with progress; the softlock check watches it.</summary>
         public long ProgressKey { get { return (long)Divisions * Tuning.DivideProteins + Proteins; } }
 
+        /// <summary>Nucleotides one DNA copy takes, in milli-molecules.</summary>
+        public int DnaNeeded { get { return Tuning.DivideNucleotides * Milli; } }
+
+        /// <summary>True while the DNA copy for the next division is complete.</summary>
+        public bool DnaFull { get { return DnaCopied >= DnaNeeded; } }
+
+        /// <summary>True exactly while proteins are ready and the division waits for the DNA copy.</summary>
+        public bool WaitingForDna { get { return Proteins >= Tuning.DivideProteins && !DnaFull; } }
+
+        /// <summary>True when the nucleus has nothing to do: no gene is read and the DNA copy is full.</summary>
+        public bool NucleusIdle { get { return Reading == Kind.None && DnaFull; } }
+
+        /// <summary>False only for a kind with a gene that the nucleus has not read yet: such a kind cannot be built.</summary>
+        public bool Unlocked(Kind k)
+        {
+            return k != Kind.None && (!Kinds.HasGene(k) || geneRead[(int)k]);
+        }
+
+        /// <summary>True when the gene pick of a kind would work now: the run not over, the kind locked, no gene being read.</summary>
+        public bool CanPickGene(Kind k)
+        {
+            return End == Outcome.None && Kinds.HasGene(k) && !geneRead[(int)k] && Reading == Kind.None;
+        }
+
+        /// <summary>What the nucleus would take from the store in a step now, in milli-molecules (0 when idle or the store is empty).</summary>
+        public int NucleusTake
+        {
+            get
+            {
+                int rest = Reading != Kind.None ? Tuning.GeneCost[(int)Reading] * Milli - GeneRead : DnaNeeded - DnaCopied;
+                return Math.Max(0, Math.Min(Tuning.NucleusRate, Math.Min(Nucleotides, rest)));
+            }
+        }
+
         public bool CanBuild(Kind k)
         {
-            if (k == Kind.None || End != Outcome.None) return false;
+            if (k == Kind.None || End != Outcome.None || !Unlocked(k)) return false;
             return Organelles.Count < Space && Atp >= Tuning.CostAtp[(int)k] * Milli && Amino >= Tuning.CostAmino[(int)k] * Milli;
         }
 
@@ -138,9 +182,10 @@ namespace Cytocoon.Core
         public void Step(InputFrame input)
         {
             if (End != Outcome.None) return;
+            if (input.Actions > 1) throw new ArgumentException("a step carries one build, one grow or one gene pick, not several");
+            bool waitedForDna = WaitingForDna;
             if (input.Grow)
             {
-                if (input.Build != Kind.None) throw new ArgumentException("a step carries a build or a grow, not both");
                 if (CanGrow)
                 {
                     Lipids -= Tuning.GrowLipids * Milli;
@@ -159,6 +204,17 @@ namespace Cytocoon.Core
                     Emit("build", Kinds.Id(input.Build));
                 }
             }
+            else if (input.Gene != Kind.None)
+            {
+                if (!Kinds.HasGene(input.Gene)) throw new ArgumentException("no gene for kind " + (int)input.Gene);
+                if (CanPickGene(input.Gene))
+                {
+                    // No cancel and no queue: one gene at a time, read to the end. The DNA copy waits meanwhile.
+                    Reading = input.Gene;
+                    GeneRead = 0;
+                    Emit("gene-start", Kinds.Id(input.Gene));
+                }
+            }
 
             if (--envTimer <= 0)
             {
@@ -166,7 +222,7 @@ namespace Cytocoon.Core
                 Emit("environment", "food " + Food + "%, oxygen " + OxygenOutside + "%");
             }
 
-            // Transport and machines, in a fixed order: import, mitochondria, upkeep, ERs, ribosomes. A machine
+            // Transport and machines, in a fixed order: import, mitochondria, upkeep, ERs, ribosomes, nucleus. A machine
             // does nothing in a step where an input is short or its product is full (ATP and lipids at storage,
             // proteins at divideProteins).
             int cap = Storage;
@@ -209,6 +265,7 @@ namespace Cytocoon.Core
                 Atp -= Tuning.RiboAtp;
                 Proteins = Math.Min(Tuning.DivideProteins, Proteins + Tuning.RiboProtein);
             }
+            StepNucleus();
             Glucose = Math.Min(Glucose, cap);
             Oxygen = Math.Min(Oxygen, cap);
             Atp = Math.Min(Atp, cap);
@@ -220,10 +277,11 @@ namespace Cytocoon.Core
             StepHealth();
             if (End == Outcome.None && Proteins >= Tuning.DivideProteins)
             {
-                if (Lipids >= Tuning.DivideLipids * Milli)
+                if (Lipids >= Tuning.DivideLipids * Milli && DnaFull)
                 {
                     Proteins = 0;
                     Lipids -= Tuning.DivideLipids * Milli;
+                    DnaCopied = 0;   // the nucleus starts the next copy on the next step
                     WaitingForLipids = false;
                     Divisions++;
                     Emit("divide", Divisions + " of " + Tuning.GoalDivisions);
@@ -233,14 +291,47 @@ namespace Cytocoon.Core
                         End = Outcome.Complete;
                     }
                 }
-                else if (!WaitingForLipids)
+                else
                 {
-                    // The wait begins: ribosomes are paused (proteins are full) until the ER has made the lipids.
-                    WaitingForLipids = true;
-                    Emit("lipids-short", "needs " + Tuning.DivideLipids + " lipids to divide");
+                    if (Lipids < Tuning.DivideLipids * Milli && !WaitingForLipids)
+                    {
+                        // The wait begins: ribosomes are paused (proteins are full) until the ER has made the lipids.
+                        WaitingForLipids = true;
+                        Emit("lipids-short", "needs " + Tuning.DivideLipids + " lipids to divide");
+                    }
+                    // The wait for the DNA copy is computed; it is announced on the step it begins. Proteins never
+                    // fall and a copy never shrinks before the division, so that is at most once per division.
+                    if (WaitingForDna && !waitedForDna) Emit("dna-short", "needs the DNA copy to divide");
                 }
             }
             Frame++;
+        }
+
+        /// <summary>
+        /// The nucleus works once per step and does the first job that applies: read the picked gene, else copy the
+        /// DNA, else nothing. Both are paid step by step from whatever is in the store, so neither can get stuck.
+        /// </summary>
+        void StepNucleus()
+        {
+            int take = NucleusTake;
+            if (Reading != Kind.None)
+            {
+                Nucleotides -= take;
+                GeneRead += take;
+                if (GeneRead >= Tuning.GeneCost[(int)Reading] * Milli)
+                {
+                    geneRead[(int)Reading] = true;
+                    Emit("gene", Kinds.Id(Reading) + " unlocked");
+                    Reading = Kind.None;
+                    GeneRead = 0;
+                }
+            }
+            else if (!DnaFull)
+            {
+                Nucleotides -= take;
+                DnaCopied += take;
+                if (DnaFull) Emit("dna-copied", "copy " + (Divisions + 1));
+            }
         }
 
         void StepViruses()
@@ -345,6 +436,12 @@ namespace Cytocoon.Core
             h.Add(Proteins);
             h.Add(Grown);
             h.Add(WaitingForLipids);
+            h.Add(DnaCopied);
+            h.Add(WaitingForDna);
+            foreach (Kind k in Kinds.All)
+                if (Kinds.HasGene(k)) h.Add(geneRead[(int)k]);
+            h.Add((int)Reading);
+            h.Add(GeneRead);
             h.Add(Divisions);
             h.Add(Health);
             h.Add(Starving);

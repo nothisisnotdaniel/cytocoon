@@ -31,6 +31,22 @@ namespace Cytocoon.Game
         public PlatformInput PlayerInput { get { return input; } }
         public bool Paused { get; set; }
         public int Speed { get; private set; } = 1;
+        /// <summary>Whether the nucleus panel of the HUD is open (job 066): view only, closed at the start of a game.</summary>
+        public bool NucleusPanelOpen { get; set; }
+
+        /// <summary>
+        /// Where the nucleus is in the window, in pixels with y down, through the game camera (the HUD draws the
+        /// nucleus's tag there); the window's centre when there is no camera.
+        /// </summary>
+        public Vector2 NucleusScreenPoint
+        {
+            get
+            {
+                if (viewCamera == null || view == null) return new Vector2(Screen.width / 2f, Screen.height / 2f);
+                Vector3 p = viewCamera.WorldToScreenPoint(view.NucleusCloseUpPoint);
+                return new Vector2(p.x, Screen.height - p.y);
+            }
+        }
 
         public static GameData LoadData()
         {
@@ -50,6 +66,7 @@ namespace Cytocoon.Game
             session.SoftlockFrames = int.MaxValue; // a human may leave the cell running; the watchdog is for bots
             accumulator = 0;
             saved = false;
+            NucleusPanelOpen = false;
             if (view != null)
             {
                 if (Application.isPlaying) Destroy(view.Root);
@@ -75,6 +92,7 @@ namespace Cytocoon.Game
             input.Poll();
             if (input.PausePressed) Paused = !Paused;
             if (input.SpeedPressed) CycleSpeed();
+            if (input.NucleusPressed) NucleusPanelOpen = !NucleusPanelOpen;
             if (!Paused) accumulator += Math.Min(Time.unscaledDeltaTime, 0.25) * Speed;
             int steps = 0, max = MaxStepsPerFrame * Speed;
             while (accumulator >= Step && steps < max && !session.Done)
