@@ -143,7 +143,7 @@ namespace Cytocoon.Game
                 if (loop.NucleusPanelOpen)
                 {
                     GUI.Box(R(n.Panel), GUIContent.none, panel);
-                    GUI.Label(R(n.Title), "Nucleus", label);
+                    GUI.Label(R(n.Title), HudText.PanelTitle, label);
                     GUI.Label(R(n.CopyLine), HudText.CopyLine(v), label);
                     GUI.DrawTexture(R(n.Bar), barBack);
                     GUI.DrawTexture(R(n.BarFill(v.DnaPercent)), barFill);

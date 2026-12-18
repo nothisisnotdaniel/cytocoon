@@ -19,6 +19,9 @@ namespace Cytocoon.Look
             return char.ToUpperInvariant(id[0]) + id.Substring(1) + " gene";
         }
 
+        /// <summary>The title of the nucleus panel.</summary>
+        public const string PanelTitle = "Nucleus";
+
         /// <summary>The tag at the nucleus: what the nucleus does now.</summary>
         public static string Tag(Observation v)
         {
