@@ -60,10 +60,14 @@ namespace Cytocoon.Game
 
         static Rect R(HudRect r) { return new Rect(r.X, r.Y, r.W, r.H); }
 
+        /// <summary>The layout of the current screen size: built again only when the size changes.</summary>
+        static HudLayout layout;
+
         public static void Draw(GameLoop loop)
         {
             Observation v = loop.Session.View;
-            var l = new HudLayout(Screen.width, Screen.height);
+            if (layout == null || layout.Width != Screen.width || layout.Height != Screen.height) layout = new HudLayout(Screen.width, Screen.height);
+            HudLayout l = layout;
             float s = l.Scale;
             Styles();
             box.fontSize = label.fontSize = button.fontSize = tip.fontSize = l.FontPx;
