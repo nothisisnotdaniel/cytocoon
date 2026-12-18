@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Cytocoon.Core
 {
     /// <summary>
-    /// What the player sees: the HUD (the six molecules, storage, proteins, room, health, the outside), the organelles and viruses
+    /// What the player sees: the HUD (the six molecules, storage, proteins, room, health, the outside, the nucleus's genes and DNA copy), the organelles and viruses
     /// in the cell, and the numbers of the info windows (build costs, what each machine makes and uses).
     /// Bots read only this, and the Unity view draws only this. It never changes the game.
     /// </summary>
@@ -71,6 +71,34 @@ namespace Cytocoon.Core
         public IEnumerable<Virus> VirusList() { return g.Viruses; }
 
         public bool CanBuild(Kind k) { return g.CanBuild(k); }
+
+        // The nucleus (job 066): genes and the DNA copy.
+        /// <summary>False only for a kind whose gene the nucleus has not read yet; such a kind cannot be built.</summary>
+        public bool Unlocked(Kind k) { return g.Unlocked(k); }
+        /// <summary>True for the kinds that need a gene read (the vacuole and the lysosome).</summary>
+        public bool HasGene(Kind k) { return Kinds.HasGene(k); }
+        /// <summary>Nucleotides the gene of a kind takes, in whole molecules; 0 for a kind without a gene.</summary>
+        public int GeneCost(Kind k) { return Kinds.HasGene(k) ? g.Tuning.GeneCost[(int)k] : 0; }
+        /// <summary>True when the gene pick of a kind would work now.</summary>
+        public bool CanPickGene(Kind k) { return g.CanPickGene(k); }
+        /// <summary>The kind whose gene the nucleus reads now, or None.</summary>
+        public Kind Reading { get { return g.Reading; } }
+        /// <summary>How much of the gene being read is read, in percent (0 while none is read).</summary>
+        public int ReadPercent
+        {
+            get { return g.Reading == Kind.None ? 0 : (int)((long)g.GeneRead * 100 / ((long)g.Tuning.GeneCost[(int)g.Reading] * Game.Milli)); }
+        }
+        /// <summary>The DNA copy for the next division, in percent and in whole nucleotides, and what a full copy takes.</summary>
+        public int DnaPercent { get { return (int)((long)g.DnaCopied * 100 / g.DnaNeeded); } }
+        public int DnaCopied { get { return g.DnaCopied / Game.Milli; } }
+        public int DivideNucleotides { get { return g.Tuning.DivideNucleotides; } }
+        public bool DnaFull { get { return g.DnaFull; } }
+        /// <summary>True exactly while proteins are ready and the division waits for the DNA copy.</summary>
+        public bool WaitingForDna { get { return g.WaitingForDna; } }
+        /// <summary>True when the nucleus reads no gene and its DNA copy is full.</summary>
+        public bool NucleusIdle { get { return g.NucleusIdle; } }
+        /// <summary>Nucleotides the nucleus takes per step now, in milli-molecules (0 when idle or the store is empty).</summary>
+        public int NucleusTake { get { return g.NucleusTake; } }
         public int CostAtp(Kind k) { return g.Tuning.CostAtp[(int)k]; }
         public int CostAmino(Kind k) { return g.Tuning.CostAmino[(int)k]; }
 

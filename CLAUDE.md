@@ -62,8 +62,11 @@ reference-profile: this Mac (Apple silicon), headless .NET 10 host: frameMs is t
 - `run` starts `build/macos/Cytocoon.app` (`build/windows/Cytocoon.exe` on Windows), building it first if missing.
 - In the game: keys 1-6 build (transporter, mitochondrion, ribosome, vacuole, lysosome, ER), G grows the
   membrane by one room, Space pauses, Tab changes speed (1x, 2x, 3x). The mouse over a molecule row, a build
-  button or the Grow button shows its one-line explanation. An input is one byte, 0 to 7: 0 nothing, 1 to 6 build
-  that organelle, 7 grow; a replay with any other byte is refused. Replays of human games go to the player's `persistentDataPath/replays`.
+  button or the Grow button shows its one-line explanation. N opens and closes the nucleus panel (so does a
+  click on the nucleus tag); V picks the vacuole gene and L the lysosome gene, also with the panel closed. A
+  vacuole or a lysosome can only be built after the nucleus has read its gene. An input is one byte, 0 to 9, one
+  action per step: 0 nothing, 1 to 6 build that organelle, 7 grow, 8 pick the vacuole gene, 9 pick the lysosome
+  gene; a replay with any other byte (10 or more) is refused. Replays of human games go to the player's `persistentDataPath/replays`.
 
 ## Determinism rules
 

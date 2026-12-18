@@ -16,6 +16,25 @@ namespace Cytocoon.Look
     }
 
     /// <summary>
+    /// Where the nucleus's HUD goes for one place of the nucleus on screen (job 066): the tag (a button just under
+    /// the nucleus's point) and the panel beside it with its title, the DNA copy line, the copy bar, a note line and
+    /// one button per gene. All of it lies inside the window wherever the nucleus's point is.
+    /// </summary>
+    public sealed class NucleusLayout
+    {
+        public HudRect Tag, Panel, Title, CopyLine, Bar, Note;
+        /// <summary>One button per gene, in the order of <see cref="HudLayout.GeneKinds"/>.</summary>
+        public HudRect[] Gene;
+
+        /// <summary>The filled part of the copy bar for a percentage (0..100): it fills from left to right.</summary>
+        public HudRect BarFill(int percent)
+        {
+            float share = Math.Max(0, Math.Min(100, percent)) / 100f;
+            return new HudRect(Bar.X, Bar.Y, Bar.W * share, Bar.H);
+        }
+    }
+
+    /// <summary>
     /// Where the placeholder HUD puts its parts in a window (job 065), in plain C# so the .NET host can test it:
     /// the status box top left (six molecule rows with an icon each, then the text lines), the Grow button under it,
     /// pause and speed top right and the six build buttons along the bottom. Everything scales with the window's
@@ -23,8 +42,11 @@ namespace Cytocoon.Look
     /// </summary>
     public sealed class HudLayout
     {
-        /// <summary>The text lines of the status box under the molecule rows: growth, health, viruses, outside, room.</summary>
-        public const int TextLines = 5;
+        /// <summary>The text lines of the status box under the molecule rows: growth, the DNA copy, health and viruses, outside, room, storage.</summary>
+        public const int TextLines = 6;
+
+        /// <summary>The kinds with a gene, in <see cref="Kinds.All"/> order: one gene button each in the nucleus panel.</summary>
+        public static readonly Kind[] GeneKinds = Array.FindAll(Kinds.All, Kinds.HasGene);
 
         /// <summary>The smallest text of the HUD and its tooltips in a 1280×720 window, px.</summary>
         public const int BaseFontPx = 18;
@@ -60,6 +82,52 @@ namespace Cytocoon.Look
             float w = Math.Min(200f * s, (width - 2f * margin - gap * (Kinds.Count - 1)) / Kinds.Count);
             float x0 = (width - (w * Kinds.Count + gap * (Kinds.Count - 1))) / 2f;
             for (int i = 0; i < Kinds.Count; i++) Build[i] = new HudRect(x0 + i * (w + gap), height - h - margin, w, h);
+        }
+
+        /// <summary>A rectangle of the given size at (x, y), moved to lie fully inside the window.</summary>
+        HudRect Kept(float x, float y, float w, float h)
+        {
+            return new HudRect(Math.Max(0f, Math.Min(x, Width - w)), Math.Max(0f, Math.Min(y, Height - h)), w, h);
+        }
+
+        /// <summary>
+        /// The nucleus's tag and panel for the nucleus's point (nx, ny) in window pixels (y down; the point may lie
+        /// outside the window). The tag sits just under the point, so the painted nucleus stays in view; the panel goes
+        /// to the tag's right, else its left, else under or over it, whichever lies inside the window first.
+        /// </summary>
+        public NucleusLayout Nucleus(float nx, float ny)
+        {
+            float s = Scale, margin = 10f * s, pad = 12f * s, row = 26f * s, gap = 8f * s;
+            float tagW = Math.Min(340f * s, Width), tagH = Math.Min(36f * s, Height);
+            var n = new NucleusLayout();
+            n.Tag = Kept(nx - tagW / 2f, ny + 50f * s, tagW, tagH);
+            float buttonH = 40f * s, buttonGap = 6f * s, barH = 10f * s;
+            float w = Math.Min(380f * s, Width);
+            float h = Math.Min(2f * pad + 3f * row + barH + 4f * s + GeneKinds.Length * (buttonH + buttonGap), Height);
+            float midY = n.Tag.Y + tagH / 2f - h / 2f, midX = n.Tag.X + tagW / 2f - w / 2f;
+            HudRect[] tries =
+            {
+                new HudRect(n.Tag.Right + gap, midY, w, h), new HudRect(n.Tag.X - gap - w, midY, w, h),
+                new HudRect(midX, n.Tag.Bottom + gap, w, h), new HudRect(midX, n.Tag.Y - gap - h, w, h)
+            };
+            n.Panel = Kept(tries[0].X, tries[0].Y, w, h);
+            foreach (HudRect t in tries)
+            {
+                // sideways the panel may slide up or down to stay inside; it is taken when it then misses the tag
+                HudRect kept = Kept(t.X, t.Y, w, h);
+                if (kept.Overlaps(n.Tag)) continue;
+                n.Panel = kept;
+                break;
+            }
+            float x = n.Panel.X + pad, y = n.Panel.Y + pad, inner = w - 2f * pad;
+            n.Title = new HudRect(x, y, inner, row);
+            n.CopyLine = new HudRect(x, y + row, inner, row);
+            n.Bar = new HudRect(x, y + 2f * row + 2f * s, inner, barH);
+            n.Note = new HudRect(x, n.Bar.Bottom + 2f * s, inner, row);
+            n.Gene = new HudRect[GeneKinds.Length];
+            for (int i = 0; i < GeneKinds.Length; i++)
+                n.Gene[i] = new HudRect(x, n.Note.Bottom + buttonGap + i * (buttonH + buttonGap), inner, buttonH);
+            return n;
         }
 
         /// <summary>Where the tooltip box of the given size goes for a pointer at (px, py): beside the pointer, moved to stay inside the window.</summary>

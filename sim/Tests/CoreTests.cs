@@ -25,9 +25,28 @@ namespace Cytocoon.Sim.Tests
             return false;
         }
 
-        /// <summary>A scripted input: build kind k every 97th frame, cycling through the kinds.</summary>
+        /// <summary>
+        /// Tuning lines that make both genes one-step reads (job 066), for tests of what a vacuole or lysosome does:
+        /// <see cref="Unlock"/> then reads both genes in two steps.
+        /// </summary>
+        public const string QuickGenes = "vacuoleGene = 1\nlysosomeGene = 1\nnucleusRate = 1000\nstartNucleotides = 2000\n";
+
+        /// <summary>Reads both genes of a game made with <see cref="QuickGenes"/>: two steps.</summary>
+        public static void Unlock(Game g)
+        {
+            g.Step(InputFrame.PickGene(Kind.Vacuole));
+            g.Step(InputFrame.PickGene(Kind.Lysosome));
+            Assert.True(g.Unlocked(Kind.Vacuole) && g.Unlocked(Kind.Lysosome), "both genes are read");
+        }
+
+        /// <summary>
+        /// A scripted input: build kind k every 97th frame, cycling through the kinds, and pick the vacuole gene at
+        /// frame 48 and the lysosome gene at frame 2000 (job 066), so the run also reads genes.
+        /// </summary>
         public static InputFrame Scripted(int frame)
         {
+            if (frame == 48) return InputFrame.PickGene(Kind.Vacuole);
+            if (frame == 2000) return InputFrame.PickGene(Kind.Lysosome);
             return frame % 97 == 0 ? new InputFrame(Kinds.All[(frame / 97) % Kinds.Count]) : InputFrame.None;
         }
     }
@@ -125,7 +144,7 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(GoldenValue, g.Checksum(), "checksum after 6000 scripted frames on hard, seed 9");
         }
 
-        public const string GoldenValue = "f13f002fe72caae6";
+        public const string GoldenValue = "7092b9a88739936f";
     }
 
     public static class ReplayTests
@@ -164,7 +183,7 @@ namespace Cytocoon.Sim.Tests
         {
             Assert.Throws<FormatException>(() => Replay.Parse("difficulty easy\nseed 1\nframes 0\n"), "no header");
             Assert.Throws<FormatException>(() => Replay.Parse("cytocoon-replay 1\nseed 1\nframes 3\ninput 2*00\n"), "frame count mismatch");
-            Assert.Throws<FormatException>(() => Replay.Parse("cytocoon-replay 1\nseed 1\nframes 1\ninput 1*09\n"), "bad input byte");
+            Assert.Throws<FormatException>(() => Replay.Parse("cytocoon-replay 1\nseed 1\nframes 1\ninput 1*0a\n"), "bad input byte");
             Assert.Throws<FormatException>(() => Replay.Parse("cytocoon-replay 2\n"), "unknown version");
             Assert.Throws<FormatException>(() => Replay.Parse("cytocoon-replay 1\nseed 1\nframes 0\nfoo 3\n"), "unknown line");
         }
@@ -198,17 +217,20 @@ namespace Cytocoon.Sim.Tests
         [Test]
         public static void BuildingCostsAndNeedsSpace()
         {
-            var g = Fixtures.Data.NewGame(Difficulty.Normal, 1);
+            var g = Fixtures.With(Fixtures.QuickGenes).NewGame(Difficulty.Normal, 1);
+            Fixtures.Unlock(g);   // a vacuole needs its gene read first (job 066)
             int before = g.Organelles.Count, atp = g.Atp;
             g.Step(new InputFrame(Kind.Vacuole));
             Assert.Equal(before + 1, g.Organelles.Count, "one more organelle");
             Assert.Equal(1, g.Count(Kind.Vacuole), "a vacuole");
             Assert.True(g.Atp < atp - g.Tuning.CostAtp[(int)Kind.Vacuole] * Game.Milli + 2000, "ATP paid");
             Assert.True(Fixtures.HasEvent(g, "build"), "build event");
-            var full = Fixtures.With("spaceBase = 4\nspaceMax = 4").NewGame(Difficulty.Normal, 1);
+            var full = Fixtures.With(Fixtures.QuickGenes + "spaceBase = 4\nspaceMax = 4").NewGame(Difficulty.Normal, 1);
+            Fixtures.Unlock(full);
             full.Step(new InputFrame(Kind.Vacuole));
             Assert.Equal(4, full.Organelles.Count, "no room: nothing built");
-            var poor = Fixtures.With("startAtp = 0").NewGame(Difficulty.Normal, 1);
+            var poor = Fixtures.With(Fixtures.QuickGenes + "startAtp = 0").NewGame(Difficulty.Normal, 1);
+            Fixtures.Unlock(poor);
             poor.Step(new InputFrame(Kind.Lysosome));
             Assert.Equal(0, poor.Count(Kind.Lysosome), "too poor: nothing built");
         }
@@ -235,8 +257,10 @@ namespace Cytocoon.Sim.Tests
         [Test]
         public static void StarvingOnNormalIsASetback()
         {
-            var g = Fixtures.With("startAtp = 200000\nimportGlucose = 0\nstartGlucose = 0\nvirusChance = 0").NewGame(Difficulty.Normal, 1);
+            var g = Fixtures.With(Fixtures.QuickGenes + "startAtp = 200000\nimportGlucose = 0\nstartGlucose = 0\nvirusChance = 0").NewGame(Difficulty.Normal, 1);
+            Fixtures.Unlock(g);
             g.Step(new InputFrame(Kind.Vacuole));
+            Assert.Equal(1, g.Count(Kind.Vacuole), "a vacuole was built");
             for (int i = 0; i < 5000; i++) g.Step(InputFrame.None);
             Assert.Equal(Outcome.None, g.End, "still alive");
             Assert.Equal(0, g.Deaths, "no deaths");
@@ -247,8 +271,10 @@ namespace Cytocoon.Sim.Tests
         [Test]
         public static void VirusesComeAndLysosomesClearThem()
         {
-            var g = Fixtures.With("virusChance = 100\nstartAtp = 100000\nstartAmino = 100000").NewGame(Difficulty.Normal, 4);
+            var g = Fixtures.With(Fixtures.QuickGenes + "virusChance = 100\nstartAtp = 100000\nstartAmino = 100000").NewGame(Difficulty.Normal, 4);
+            Fixtures.Unlock(g);
             g.Step(new InputFrame(Kind.Lysosome));
+            Assert.Equal(1, g.Count(Kind.Lysosome), "a lysosome was built");
             for (int i = 0; i < 1200; i++) g.Step(InputFrame.None);
             Assert.True(Fixtures.HasEvent(g, "virus"), "virus event");
             Assert.True(Fixtures.HasEvent(g, "virus-cleared"), "virus-cleared event");
@@ -260,11 +286,15 @@ namespace Cytocoon.Sim.Tests
         [Test]
         public static void NoChangeIsASoftlock()
         {
-            var data = Fixtures.With("importNucleotide = 0\nimportGlucose = 0\nimportAmino = 0\noxygenInflow = 0\nstartGlucose = 0\nstartAmino = 0\nupkeepAtp = 0\nvirusChance = 0\nfoodMin = 100\nfoodMax = 100\noxygenMin = 100\noxygenMax = 100");
+            // Nucleotides cannot be switched off any more (job 066: importNucleotide below 1 is refused), so the cell
+            // starts with a full store and a one-step DNA copy: after about 25 steps the store is full again and
+            // nothing changes any more.
+            var data = Fixtures.With("importNucleotide = 40\nstartNucleotides = 100000\ndivideNucleotides = 1\nnucleusRate = 1000\nimportGlucose = 0\nimportAmino = 0\noxygenInflow = 0\nstartGlucose = 0\nstartAmino = 0\nupkeepAtp = 0\nvirusChance = 0\nfoodMin = 100\nfoodMax = 100\noxygenMin = 100\noxygenMax = 100");
             var s = new Session(data.NewGame(Difficulty.Normal, 1), 0);
             for (int i = 0; i < 5000 && !s.Done; i++) s.Tick(InputFrame.None);
             Assert.Equal(Outcome.Softlock, s.Outcome, "outcome");
-            Assert.True(s.Game.Frame <= Session.DefaultSoftlockFrames + 2, "after about " + Session.DefaultSoftlockFrames + " frames, not " + s.Game.Frame);
+            Assert.True(s.Game.NucleusIdle && s.Game.Nucleotides == s.Game.Storage, "the nucleus is idle and the store is full");
+            Assert.True(s.Game.Frame <= Session.DefaultSoftlockFrames + 30, "after about " + Session.DefaultSoftlockFrames + " frames, not " + s.Game.Frame);
         }
 
         [Test]

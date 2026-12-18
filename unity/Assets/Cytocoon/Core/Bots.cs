@@ -36,7 +36,7 @@ namespace Cytocoon.Core
         }
     }
 
-    /// <summary>Random valid input: every half second, one of the eight input codes (nothing, a build, or grow).</summary>
+    /// <summary>Random valid input: every half second, one of the ten input codes (nothing, a build, grow, or a gene pick).</summary>
     public sealed class RandomPolicy : IPolicy
     {
         public const int DecideFrames = 30;
@@ -52,7 +52,10 @@ namespace Cytocoon.Core
     }
 
     /// <summary>
-    /// Grows by the simplest rule, every half second: a lysosome once viruses are in, else fix the first
+    /// Grows by the simplest rule, every half second. First the lysosome gene (job 066): while the lysosome is
+    /// locked and the nucleus reads no gene, it picks that gene as soon as viruses are in or the nucleus is idle
+    /// (the DNA copy is full); it never picks the vacuole gene, because it never builds vacuoles. Else it builds:
+    /// a lysosome once viruses are in (only while the lysosome is unlocked), else fix the first
     /// shortage the info windows show (glucose in below its use by mitochondria and ERs, or amino acids in below
     /// 1.25 times their use, so some are left to build with: a transporter; ATP made below 1.2 times its use: a
     /// mitochondrion), else an ER while the cell waits for lipids and has fewer ERs than ribosomes, else a ribosome
@@ -67,6 +70,8 @@ namespace Cytocoon.Core
         public InputFrame Decide(Observation v)
         {
             if (v.Frame % DecideFrames != 0) return InputFrame.None;
+            if (!v.Unlocked(Kind.Lysosome) && v.Reading == Kind.None && (v.Viruses > 0 || v.NucleusIdle))
+                return InputFrame.PickGene(Kind.Lysosome);
             Kind want = Want(v);
             if (v.Organelles >= v.Space)
                 return v.CanGrow && v.Lipids >= v.GrowCost + v.DivideLipids ? InputFrame.GrowMembrane : InputFrame.None;
@@ -75,7 +80,7 @@ namespace Cytocoon.Core
 
         public static Kind Want(Observation v)
         {
-            if (v.Viruses > 0 && v.Count(Kind.Lysosome) == 0) return Kind.Lysosome;
+            if (v.Viruses > 0 && v.Count(Kind.Lysosome) == 0 && v.Unlocked(Kind.Lysosome)) return Kind.Lysosome;
             if (v.GlucoseIn < v.GlucoseUse || v.AminoIn * 4 < v.AminoUse * 5) return Kind.Transporter;
             if (v.AtpMade * 10 < v.AtpUse * 12) return Kind.Mitochondrion;
             if (v.WaitingForLipids && v.Count(Kind.Er) < v.Count(Kind.Ribosome)) return Kind.Er;
