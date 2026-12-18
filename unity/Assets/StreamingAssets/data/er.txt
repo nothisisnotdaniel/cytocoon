@@ -4,12 +4,12 @@
 
 # --- Tunables
 erScale = 1.0              # size of the painted ER in the cell: the proxy is scaled by it (0.6..1.6)
-depthRatio = 0.36          # depth of a terrace into the screen as a part of its radius across it: the painted stack is a long ridge (0.2..1.0)
+depthRatio = 0.60          # depth of a terrace into the screen as a part of its radius across it: the painted stack is a long ridge (0.2..1.0)
 terraceSides = 32          # sides of each terrace around its axis, whole (12..96)
 chimneySides = 8           # sides of each chimney tube, whole (4..16)
 chimneyTaper = 0.7         # radius of a chimney's mouth as a part of its radius at the foot (0.3..1.0)
-growPx = 2                 # how far the proxy reaches beyond the painted stack and chimneys, painting px (0..8)
-bleedPx = 6                # how far paint bleeds into the keyed background, painting px (0..32); as nucleus.txt
+growPx = 5                 # how far the proxy reaches beyond the painted stack and chimneys, painting px (0..8)
+bleedPx = 15               # how far paint bleeds into the keyed background, painting px (0..32); as nucleus.txt
 keyTolerance = 0.08        # colour distance per channel (0..1) from #2A1A1D that counts as background (0.0..0.3); the scale of nucleus.txt
 footprintMax = 0.9         # largest allowed footprint (radius of terrace.1 x erScale), world units; the cell radius is 4 (0.6..0.9)
 shadeAmount = 0.3          # strength of the toon cel tones over the painting (0.0..1.0)
@@ -19,26 +19,26 @@ closeUpSize = 1.6          # orthographic size of the `er close` shot (0.8..3.0)
 # --- The proxy's terraces, from the lowest up (world units before erScale; not measured, shaped to the painting)
 # terrace.<n> = radius height   (radius across the screen, height of its top above the floor). At least 3; each
 # higher one narrower and higher than the one below.
-terrace.1 = 0.70 0.07
-terrace.2 = 0.56 0.14
-terrace.3 = 0.42 0.21
+terrace.1 = 0.70 0.16
+terrace.2 = 0.58 0.32
+terrace.3 = 0.44 0.48
 
 # --- Fit data, measured on the painting Er/Resources/er-iso-v1.jpg (painting px, y down; not tuned).
-# The painting is the crop of mock/gemini/cell-v1.jpg (2576 x 1449) from x 1080, y 150, 410 wide and 190 high:
-# the terraced stack with six chimneys right of the nucleus, everything outside its outline filled with #2A1A1D.
-# A painting saved at another scale needs no change here (the game works in parts of paintW and paintH); another
-# crop rectangle needs these numbers measured again.
-paintW = 410
-paintH = 190
-stackLeft = 12             # the terraces without the chimneys: the left end of the lowest terrace
-stackRight = 395           # the right end of the top terrace's shelf
-stackTop = 53              # the back rim of the top terrace
-stackBottom = 180          # the front foot of the lowest terrace
+# The painting is the owner's Gemini painting mock/gemini/er-iso-v1.jpg (prompt T6, 2576 x 1449), trimmed of plain
+# #2A1A1D background (x 540, y 200, 1520 x 1060) and scaled to 1024 x 714 by tools/assets/make_er_painting.py: one
+# terraced stack with four chimneys, centred on the plain background. A painting saved at another scale needs no
+# change here (the game works in parts of paintW and paintH); another trim or another painting needs these numbers
+# measured again. growPx and bleedPx are in painting px, so they were scaled with the painting (old 410 px wide
+# crop: 2 and 6).
+paintW = 1024
+paintH = 714
+stackLeft = 20             # the terraces without the chimneys: the left end of the lowest terrace
+stackRight = 998           # the right end of the right-hand sheet (the ribosome bead beyond it is left out)
+stackTop = 82              # the back rim of the top terrace
+stackBottom = 694          # the front foot of the lowest terrace
 
 # chimney.<n> = baseX baseY tipX tipY radius   (the middle of its foot, the middle of its mouth, its half width at the foot)
-chimney.1 = 87 107 87 62 11        # far left, short
-chimney.2 = 137 95 137 47 10       # left
-chimney.3 = 215 62 215 31 12       # back, half hidden by the top terrace
-chimney.4 = 274 80 274 10 17       # the tallest
-chimney.5 = 343 78 343 18 16       # right
-chimney.6 = 333 128 333 88 9       # small, front right
+chimney.1 = 321 218 321 116 26     # left
+chimney.2 = 456 194 456 42 37      # the tallest, back
+chimney.3 = 532 249 532 176 28     # small, front
+chimney.4 = 635 182 635 67 30      # right
