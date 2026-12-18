@@ -1,0 +1,64 @@
+namespace Cytocoon.Core
+{
+    /// <summary>The six molecules of the cell (GAME.md), in the order the HUD lists them.</summary>
+    public enum Molecule { Glucose = 0, Oxygen = 1, Amino = 2, Atp = 3, Lipids = 4, Nucleotides = 5 }
+
+    public static class Molecules
+    {
+        public const int Count = 6;
+        public static readonly Molecule[] All =
+        {
+            Molecule.Glucose, Molecule.Oxygen, Molecule.Amino, Molecule.Atp, Molecule.Lipids, Molecule.Nucleotides
+        };
+
+        /// <summary>The name the HUD shows.</summary>
+        public static string Name(Molecule m)
+        {
+            switch (m)
+            {
+                case Molecule.Glucose: return "Glucose";
+                case Molecule.Oxygen: return "Oxygen";
+                case Molecule.Amino: return "Amino acids";
+                case Molecule.Atp: return "ATP";
+                case Molecule.Lipids: return "Lipids";
+                default: return "Nucleotides";
+            }
+        }
+    }
+
+    /// <summary>
+    /// The one-line explanations of GAME.md's audience rule (job 065): one for every molecule, every organelle kind
+    /// and the Grow action. They live with the rules so every view shows the same text and a test can check them.
+    /// </summary>
+    public static class Explain
+    {
+        public const string Grow = "Spend lipids on more membrane: room for one more organelle.";
+
+        public static string Of(Molecule m)
+        {
+            switch (m)
+            {
+                case Molecule.Glucose: return "Sugar from outside. Mitochondria burn it; the ER builds lipids from it.";
+                case Molecule.Oxygen: return "Seeps in through the membrane. Mitochondria need it to burn glucose.";
+                case Molecule.Amino: return "Building blocks from outside. Ribosomes chain them into proteins.";
+                case Molecule.Atp: return "The cell's energy. Every machine and every organelle runs on it.";
+                case Molecule.Lipids: return "Membrane material from the ER. They buy room and are needed to divide.";
+                default: return "The letters of DNA, taken in from outside. The nucleus will need them.";
+            }
+        }
+
+        public static string Of(Kind k)
+        {
+            switch (k)
+            {
+                case Kind.Transporter: return "Membrane transporter. Brings glucose, amino acids and nucleotides in.";
+                case Kind.Mitochondrion: return "Mitochondrion. Burns glucose with oxygen into ATP.";
+                case Kind.Ribosome: return "Ribosome. Chains amino acids into proteins, paid in ATP.";
+                case Kind.Vacuole: return "Vacuole. Stores more of every molecule.";
+                case Kind.Lysosome: return "Lysosome. Digests viruses that got in.";
+                case Kind.Er: return "Endoplasmic reticulum. Turns glucose and ATP into lipids.";
+                default: return "";
+            }
+        }
+    }
+}

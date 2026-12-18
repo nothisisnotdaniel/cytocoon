@@ -36,7 +36,7 @@ namespace Cytocoon.Core
         }
     }
 
-    /// <summary>Random valid input: every half second, nothing or one random organelle to build.</summary>
+    /// <summary>Random valid input: every half second, one of the eight input codes (nothing, a build, or grow).</summary>
     public sealed class RandomPolicy : IPolicy
     {
         public const int DecideFrames = 30;
@@ -47,15 +47,18 @@ namespace Cytocoon.Core
         public InputFrame Decide(Observation view)
         {
             if (view.Frame % DecideFrames != 0) return InputFrame.None;
-            return new InputFrame((Kind)rng.Range(Kinds.Count + 1));
+            return InputFrame.Unpack((byte)rng.Range(InputFrame.MaxCode + 1));
         }
     }
 
     /// <summary>
     /// Grows by the simplest rule, every half second: a lysosome once viruses are in, else fix the first
-    /// shortage the info windows show (glucose in below its use, or amino acids in below 1.25 times their use, so
-    /// some are left to build with: a transporter; ATP: a mitochondrion), else a
-    /// ribosome (more growth). It waits until it can afford what it wants.
+    /// shortage the info windows show (glucose in below its use by mitochondria and ERs, or amino acids in below
+    /// 1.25 times their use, so some are left to build with: a transporter; ATP made below 1.2 times its use: a
+    /// mitochondrion), else an ER while the cell waits for lipids and has fewer ERs than ribosomes, else a ribosome
+    /// (more proteins). When the room is full it grows the membrane instead, but only while the lipids left would
+    /// still pay a division (lipids at least growLipids + divideLipids). It waits until it can afford what it wants.
+    /// It reads only the <see cref="Observation"/>.
     /// </summary>
     public sealed class GreedyPolicy : IPolicy
     {
@@ -65,6 +68,8 @@ namespace Cytocoon.Core
         {
             if (v.Frame % DecideFrames != 0) return InputFrame.None;
             Kind want = Want(v);
+            if (v.Organelles >= v.Space)
+                return v.CanGrow && v.Lipids >= v.GrowCost + v.DivideLipids ? InputFrame.GrowMembrane : InputFrame.None;
             return v.CanBuild(want) ? new InputFrame(want) : InputFrame.None;
         }
 
@@ -73,6 +78,7 @@ namespace Cytocoon.Core
             if (v.Viruses > 0 && v.Count(Kind.Lysosome) == 0) return Kind.Lysosome;
             if (v.GlucoseIn < v.GlucoseUse || v.AminoIn * 4 < v.AminoUse * 5) return Kind.Transporter;
             if (v.AtpMade * 10 < v.AtpUse * 12) return Kind.Mitochondrion;
+            if (v.WaitingForLipids && v.Count(Kind.Er) < v.Count(Kind.Ribosome)) return Kind.Er;
             return Kind.Ribosome;
         }
     }

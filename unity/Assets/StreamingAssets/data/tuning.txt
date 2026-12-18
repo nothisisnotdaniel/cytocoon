@@ -1,13 +1,15 @@
-# Cytocoon rules tuning (placeholder economy from the adapter job; feature jobs replace it).
+# Cytocoon rules tuning: six molecules and two chains (job 065).
 # "key = whole number"; "easy.key", "normal.key", "hard.key" override a key on one difficulty.
 # Amounts are milli-molecules (1000 = one molecule) and rates are per fixed step (60 steps per second),
 # except costs and storage sizes, which are whole molecules. Percentages are whole percent.
 
 # The goal: the cell divides goalDivisions times and becomes multicellular.
 goalDivisions = 4
-divideAt = 150000            # biomass per division
-spaceBase = 6                # organelles the first cell holds
-spacePerDivision = 3         # more room after each division
+divideProteins = 150000      # proteins per division (60000..600000)
+divideLipids = 60            # lipids per division, whole molecules; never above storageBase (10..80)
+spaceBase = 10               # organelles the cell holds before any growth (6..12)
+spaceMax = 20                # the most room the membrane can grow to (12..24)
+growLipids = 10              # lipids for one more room, whole molecules; never above storageBase (5..50)
 storageBase = 100            # molecules of each kind the cell can hold
 storagePerVacuole = 100
 
@@ -16,22 +18,29 @@ startGlucose = 40000
 startOxygen = 40000
 startAtp = 80000
 startAmino = 40000
+startLipids = 20000          # (0..100000)
+startNucleotides = 0         # (0..100000)
 startTransporters = 1
 startMitochondria = 1
 startRibosomes = 1
+startErs = 1                 # at least 1: the starter ER always makes lipids (1..2)
 
 # Machines (per organelle and step)
-importGlucose = 40           # a transporter, at 100 % food outside
+importGlucose = 30           # a transporter, at 100 % food outside (20..100): one transporter feeds the mitochondrion but leaves the ER short, a second one fixes that
 importAmino = 22
+importNucleotide = 6         # nothing spends nucleotides yet: they fill up to storage (0..40)
 oxygenInflow = 200           # through the membrane, at 100 % oxygen outside
 mitoGlucose = 30             # a mitochondrion burns this ...
 mitoOxygen = 20              # ... with this ...
 mitoAtp = 300                # ... into this much ATP
 riboAmino = 20               # a ribosome turns amino acids ...
 riboAtp = 100                # ... and ATP ...
-riboBiomass = 20             # ... into growth
+riboProtein = 20             # ... into proteins, until they reach divideProteins (5..60)
+erUseGlucose = 10            # an ER turns glucose (5..40) ...
+erUseAtp = 40                # ... and ATP (10..150) ...
+erMakeLipid = 10             # ... into lipids, until they reach storage (5..60)
 upkeepAtp = 10               # every organelle, every step
-virusDrainAtp = 30           # every virus inside, every step
+virusDrainAtp = 31           # every virus inside, every step; not a multiple of upkeepAtp, so ATP made never equals ATP used exactly while viruses are in (job 065)
 
 # Health (0..1000): lost while the cell cannot pay its upkeep, regained otherwise
 starveDamage = 2
@@ -70,3 +79,5 @@ vacuoleAtp = 30
 vacuoleAmino = 10
 lysosomeAtp = 50
 lysosomeAmino = 20
+erAtp = 50                   # (20..120)
+erAmino = 20                 # (5..60)

@@ -1,0 +1,74 @@
+using System;
+using Cytocoon.Core;
+
+namespace Cytocoon.Look
+{
+    /// <summary>A rectangle of the HUD in window pixels (x to the right, y down).</summary>
+    public readonly struct HudRect
+    {
+        public readonly float X, Y, W, H;
+        public HudRect(float x, float y, float w, float h) { X = x; Y = y; W = w; H = h; }
+        public float Right { get { return X + W; } }
+        public float Bottom { get { return Y + H; } }
+        public bool Contains(float px, float py) { return px >= X && px < Right && py >= Y && py < Bottom; }
+        public bool Overlaps(HudRect o) { return X < o.Right && o.X < Right && Y < o.Bottom && o.Y < Bottom; }
+        public bool Inside(float width, float height) { return X >= 0f && Y >= 0f && Right <= width && Bottom <= height; }
+    }
+
+    /// <summary>
+    /// Where the placeholder HUD puts its parts in a window (job 065), in plain C# so the .NET host can test it:
+    /// the status box top left (six molecule rows with an icon each, then the text lines), the Grow button under it,
+    /// pause and speed top right and the six build buttons along the bottom. Everything scales with the window's
+    /// height (720 = 1) and the build buttons shrink to fit a narrow window. <c>Hud.cs</c> only draws it.
+    /// </summary>
+    public sealed class HudLayout
+    {
+        /// <summary>The text lines of the status box under the molecule rows: growth, health, viruses, outside, room.</summary>
+        public const int TextLines = 5;
+
+        /// <summary>The smallest text of the HUD and its tooltips in a 1280×720 window, px.</summary>
+        public const int BaseFontPx = 18;
+
+        public readonly float Width, Height, Scale;
+        public readonly int FontPx;
+        public readonly HudRect Status, Grow, Pause, Speed;
+        public readonly HudRect[] Build = new HudRect[Kinds.Count];
+        public readonly HudRect[] MoleculeRow = new HudRect[Molecules.Count];
+        public readonly HudRect[] MoleculeIcon = new HudRect[Molecules.Count];
+        /// <summary>The text lines under the molecule rows, as one rectangle.</summary>
+        public readonly HudRect Text;
+
+        public HudLayout(float width, float height)
+        {
+            Width = width;
+            Height = height;
+            float s = Scale = Math.Max(1f, height / 720f);
+            FontPx = (int)MathF.Round(BaseFontPx * s);
+            float margin = 10f * s, pad = 8f * s, row = 26f * s;
+            float statusW = Math.Min(560f * s, width - 2f * margin);
+            Status = new HudRect(margin, margin, statusW, 2f * pad + (Molecules.Count + TextLines) * row);
+            for (int i = 0; i < Molecules.Count; i++)
+            {
+                MoleculeRow[i] = new HudRect(Status.X + pad, Status.Y + pad + i * row, statusW - 2f * pad, row);
+                MoleculeIcon[i] = new HudRect(Status.X + pad, Status.Y + pad + i * row + 2f * s, row - 4f * s, row - 4f * s);
+            }
+            Text = new HudRect(Status.X + pad, Status.Y + pad + Molecules.Count * row, statusW - 2f * pad, TextLines * row);
+            Grow = new HudRect(margin, Status.Bottom + 6f * s, Math.Min(360f * s, statusW), 40f * s);
+            Pause = new HudRect(width - 250f * s, margin, 110f * s, 40f * s);
+            Speed = new HudRect(width - 130f * s, margin, 120f * s, 40f * s);
+            float gap = 8f * s, h = 64f * s;
+            float w = Math.Min(200f * s, (width - 2f * margin - gap * (Kinds.Count - 1)) / Kinds.Count);
+            float x0 = (width - (w * Kinds.Count + gap * (Kinds.Count - 1))) / 2f;
+            for (int i = 0; i < Kinds.Count; i++) Build[i] = new HudRect(x0 + i * (w + gap), height - h - margin, w, h);
+        }
+
+        /// <summary>Where the tooltip box of the given size goes for a pointer at (px, py): beside the pointer, moved to stay inside the window.</summary>
+        public HudRect Tooltip(float px, float py, float w, float h)
+        {
+            float x = px + 16f * Scale, y = py + 20f * Scale;
+            if (x + w > Width) x = Width - w;
+            if (y + h > Height) y = py - h - 8f * Scale;
+            return new HudRect(Math.Max(0f, x), Math.Max(0f, y), w, h);
+        }
+    }
+}

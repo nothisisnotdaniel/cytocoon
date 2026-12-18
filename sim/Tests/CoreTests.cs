@@ -80,8 +80,8 @@ namespace Cytocoon.Sim.Tests
         [Test]
         public static void PackUnpackRoundTrip()
         {
-            for (int b = 0; b <= Kinds.Count; b++) Assert.Equal(b, (int)InputFrame.Unpack((byte)b).Pack(), "round trip " + b);
-            Assert.Throws<FormatException>(() => InputFrame.Unpack(Kinds.Count + 1), "unknown kind");
+            for (int b = 0; b <= InputFrame.MaxCode; b++) Assert.Equal(b, (int)InputFrame.Unpack((byte)b).Pack(), "round trip " + b);
+            Assert.Throws<FormatException>(() => InputFrame.Unpack(InputFrame.MaxCode + 1), "unknown code");
             Assert.Throws<FormatException>(() => InputFrame.Unpack(255), "byte 255");
         }
     }
@@ -125,7 +125,7 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(GoldenValue, g.Checksum(), "checksum after 6000 scripted frames on hard, seed 9");
         }
 
-        public const string GoldenValue = "33ffc1e4ceb9c52d";
+        public const string GoldenValue = "f13f002fe72caae6";
     }
 
     public static class ReplayTests
@@ -205,9 +205,9 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(1, g.Count(Kind.Vacuole), "a vacuole");
             Assert.True(g.Atp < atp - g.Tuning.CostAtp[(int)Kind.Vacuole] * Game.Milli + 2000, "ATP paid");
             Assert.True(Fixtures.HasEvent(g, "build"), "build event");
-            var full = Fixtures.With("spaceBase = 3").NewGame(Difficulty.Normal, 1);
+            var full = Fixtures.With("spaceBase = 4\nspaceMax = 4").NewGame(Difficulty.Normal, 1);
             full.Step(new InputFrame(Kind.Vacuole));
-            Assert.Equal(3, full.Organelles.Count, "no room: nothing built");
+            Assert.Equal(4, full.Organelles.Count, "no room: nothing built");
             var poor = Fixtures.With("startAtp = 0").NewGame(Difficulty.Normal, 1);
             poor.Step(new InputFrame(Kind.Lysosome));
             Assert.Equal(0, poor.Count(Kind.Lysosome), "too poor: nothing built");
@@ -260,7 +260,7 @@ namespace Cytocoon.Sim.Tests
         [Test]
         public static void NoChangeIsASoftlock()
         {
-            var data = Fixtures.With("importGlucose = 0\nimportAmino = 0\noxygenInflow = 0\nstartGlucose = 0\nstartAmino = 0\nupkeepAtp = 0\nvirusChance = 0\nfoodMin = 100\nfoodMax = 100\noxygenMin = 100\noxygenMax = 100");
+            var data = Fixtures.With("importNucleotide = 0\nimportGlucose = 0\nimportAmino = 0\noxygenInflow = 0\nstartGlucose = 0\nstartAmino = 0\nupkeepAtp = 0\nvirusChance = 0\nfoodMin = 100\nfoodMax = 100\noxygenMin = 100\noxygenMax = 100");
             var s = new Session(data.NewGame(Difficulty.Normal, 1), 0);
             for (int i = 0; i < 5000 && !s.Done; i++) s.Tick(InputFrame.None);
             Assert.Equal(Outcome.Softlock, s.Outcome, "outcome");

@@ -38,6 +38,8 @@ namespace Cytocoon.Game
         readonly MembraneModel membrane;
         readonly NucleusModel nucleus;
         readonly TransporterModel transporter;
+        readonly ErModel er;
+        GameObject firstEr;
         readonly TransporterRing ring;
         string organelleKey = "", virusKey = "";
         int daughterCount = -1;
@@ -68,6 +70,7 @@ namespace Cytocoon.Game
             if (nucleus != null) PaintedNucleus.Create(Root.transform);   // the painted nucleus (job 059), made once
             else Shape(PrimitiveType.Sphere, Rose, new Vector3(0, 0.6f, 0), new Vector3(1.8f, 1.2f, 1.8f)).name = "Nucleus";
             look = PaintedMito.Load();
+            er = PaintedEr.Load();   // the painted ER (job 065): mesh, painting and material, made once
             transporter = PaintedTransporter.Load();   // the painted transporter (job 060): mesh, painting and material, made once
             // The transporter ring (job 062), made once: the inner face and the floor's top of the membrane in use, the
             // widest radius of the shape drawn, and the placement values of transporter.txt (PaintedTransporter.Data is
@@ -171,6 +174,47 @@ namespace Cytocoon.Game
         public float TransporterCloseUpSize { get { return transporter != null ? transporter.Data.CloseUpSize : 0f; } }
 
         /// <summary>One painted mitochondrion for organelle id: the shared mesh on the floor of slot i, with its own projector.</summary>
+        /// <summary>True when the painted ER (job 065) is drawn, false when the cylinder stack stands in for it.</summary>
+        public bool PaintedErOn { get { return er != null; } }
+
+        /// <summary>True when the cell drawn last has an ER (it always has: the cell starts with one).</summary>
+        public bool HasEr { get { return firstEr != null; } }
+
+        /// <summary>What the `er close` shot looks at: the axis of the first ER, half way up its chimneys.</summary>
+        public Vector3 ErCloseUpPoint
+        {
+            get
+            {
+                float h = er != null ? er.Top * er.Data.ErScale / 2f : ErFallbackHeight / 2f;
+                return firstEr.transform.position + Vector3.up * h;
+            }
+        }
+
+        /// <summary>The orthographic size of the `er close` shot: closeUpSize of er.txt.</summary>
+        public float ErCloseUpSize { get { return er != null ? er.Data.CloseUpSize : 0f; } }
+
+        /// <summary>The fallback ER: three flat plum cylinders, each narrower than the one below; its floor radius and its height.</summary>
+        const float ErFallbackFootprint = 0.5f, ErFallbackHeight = 0.36f;
+
+        /// <summary>The plum stack of three flat cylinders drawn when the painted ER cannot load, its axis at (x, z) on the floor.</summary>
+        GameObject ErFallback(Vector3 slot)
+        {
+            var stack = new GameObject();
+            stack.transform.SetParent(Root.transform, false);
+            stack.transform.localPosition = new Vector3(slot.x, PaintedEr.Lift, slot.z);
+            float layer = ErFallbackHeight / 3f;
+            for (int i = 0; i < 3; i++)
+            {
+                // Unity's cylinder is 1 wide and 2 high at scale 1
+                float width = ErFallbackFootprint * 2f * (1f - 0.25f * i);
+                var disc = Shape(PrimitiveType.Cylinder, Plum, Vector3.zero, new Vector3(width, layer / 2f, width));
+                disc.transform.SetParent(stack.transform, false);
+                disc.transform.localPosition = new Vector3(0f, layer * (i + 0.5f), 0f);
+                disc.name = "terrace " + (i + 1);
+            }
+            return stack;
+        }
+
         GameObject PaintedMitochondrion(int id, Vector3 slot)
         {
             InstancePose pose = MitoLook.Pose(look.Data, id, 0.0, slot.x, 0.02f, slot.z);
@@ -246,6 +290,7 @@ namespace Cytocoon.Game
                 organelles.Clear();
                 mitos.Clear();
                 organelleKinds.Clear();
+                firstEr = null;
                 int slot = 0, place = 0;
                 foreach (Organelle o in list)
                 {
@@ -267,6 +312,14 @@ namespace Cytocoon.Game
                                 go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                             }
                             break;
+                        case Kind.Er:
+                        {
+                            // standing still on a floor slot, like the mitochondria
+                            Vector3 at = Slot(slot++, er != null ? er.Data.Footprint : ErFallbackFootprint);
+                            go = er != null ? PaintedEr.Create(Root.transform, at.x, at.z) : ErFallback(at);
+                            if (firstEr == null) firstEr = go;
+                            break;
+                        }
                         case Kind.Ribosome: go = Shape(PrimitiveType.Sphere, Rose, Slot(slot++, RibosomeFootprint), Vector3.one * 0.4f); break;
                         case Kind.Vacuole: go = Shape(PrimitiveType.Sphere, Water, Slot(slot++, VacuoleFootprint), Vector3.one * 0.95f); break;
                         default: go = Shape(PrimitiveType.Sphere, Plum, Slot(slot++, SphereFootprint), Vector3.one * 0.6f); break;
