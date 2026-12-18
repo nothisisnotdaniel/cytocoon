@@ -1,7 +1,9 @@
 {
     "name": "Cytocoon.Look",
     "rootNamespace": "Cytocoon.Look",
-    "references": [],
+    "references": [
+        "Cytocoon.Core"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

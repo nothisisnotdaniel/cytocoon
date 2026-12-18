@@ -15,12 +15,13 @@ namespace Cytocoon.Core
     public sealed class Tuning
     {
         public readonly Difficulty Difficulty;
-        public readonly int GoalDivisions, DivideAt, SpaceBase, SpacePerDivision, StorageBase, StoragePerVacuole;
-        public readonly int StartGlucose, StartOxygen, StartAtp, StartAmino;
-        public readonly int StartTransporters, StartMitochondria, StartRibosomes;
-        public readonly int ImportGlucose, ImportAmino, OxygenInflow;
+        public readonly int GoalDivisions, DivideProteins, DivideLipids, SpaceBase, SpaceMax, GrowLipids, StorageBase, StoragePerVacuole;
+        public readonly int StartGlucose, StartOxygen, StartAtp, StartAmino, StartLipids, StartNucleotides;
+        public readonly int StartTransporters, StartMitochondria, StartRibosomes, StartErs;
+        public readonly int ImportGlucose, ImportAmino, ImportNucleotide, OxygenInflow;
         public readonly int MitoGlucose, MitoOxygen, MitoAtp;
-        public readonly int RiboAmino, RiboAtp, RiboBiomass;
+        public readonly int RiboAmino, RiboAtp, RiboProtein;
+        public readonly int ErUseGlucose, ErUseAtp, ErMakeLipid;
         public readonly int UpkeepAtp, VirusDrainAtp;
         public readonly int StarveDamage, Heal, SetbackHealth;
         public readonly bool CanDie;
@@ -78,27 +79,36 @@ namespace Cytocoon.Core
                 throw new FormatException("tuning: missing '" + key + "'");
             };
             GoalDivisions = get("goalDivisions");
-            DivideAt = get("divideAt");
+            DivideProteins = get("divideProteins");
+            DivideLipids = get("divideLipids");
             SpaceBase = get("spaceBase");
-            SpacePerDivision = get("spacePerDivision");
+            SpaceMax = get("spaceMax");
+            GrowLipids = get("growLipids");
             StorageBase = get("storageBase");
             StoragePerVacuole = get("storagePerVacuole");
             StartGlucose = get("startGlucose");
             StartOxygen = get("startOxygen");
             StartAtp = get("startAtp");
             StartAmino = get("startAmino");
+            StartLipids = get("startLipids");
+            StartNucleotides = get("startNucleotides");
             StartTransporters = get("startTransporters");
             StartMitochondria = get("startMitochondria");
             StartRibosomes = get("startRibosomes");
+            StartErs = get("startErs");
             ImportGlucose = get("importGlucose");
             ImportAmino = get("importAmino");
+            ImportNucleotide = get("importNucleotide");
             OxygenInflow = get("oxygenInflow");
             MitoGlucose = get("mitoGlucose");
             MitoOxygen = get("mitoOxygen");
             MitoAtp = get("mitoAtp");
             RiboAmino = get("riboAmino");
             RiboAtp = get("riboAtp");
-            RiboBiomass = get("riboBiomass");
+            RiboProtein = get("riboProtein");
+            ErUseGlucose = get("erUseGlucose");
+            ErUseAtp = get("erUseAtp");
+            ErMakeLipid = get("erMakeLipid");
             UpkeepAtp = get("upkeepAtp");
             VirusDrainAtp = get("virusDrainAtp");
             StarveDamage = get("starveDamage");
@@ -120,8 +130,13 @@ namespace Cytocoon.Core
                 CostAtp[(int)k] = get(Kinds.Id(k) + "Atp");
                 CostAmino[(int)k] = get(Kinds.Id(k) + "Amino");
             }
-            if (GoalDivisions < 1 || DivideAt < 1 || EnvFrames < 1 || VirusCheckFrames < 1 || LysosomeFrames < 1 || VirusLifeFrames < 1)
-                throw new FormatException("tuning: goalDivisions, divideAt and the frame counts must be at least 1");
+            if (GoalDivisions < 1 || DivideProteins < 1 || EnvFrames < 1 || VirusCheckFrames < 1 || LysosomeFrames < 1 || VirusLifeFrames < 1)
+                throw new FormatException("tuning: goalDivisions, divideProteins and the frame counts must be at least 1");
+            // A division or a grow that needs more lipids than the cell can ever store would be a softlock (job 065).
+            if (DivideLipids > StorageBase) throw new FormatException("tuning: 'divideLipids' must not be above 'storageBase'");
+            if (GrowLipids > StorageBase) throw new FormatException("tuning: 'growLipids' must not be above 'storageBase'");
+            if (SpaceMax < SpaceBase) throw new FormatException("tuning: 'spaceMax' must not be below 'spaceBase'");
+            if (StartErs < 1) throw new FormatException("tuning: 'startErs' must be at least 1 (the starter ER is the way out of a cell without lipids)");
             if (FoodMax < FoodMin || OxygenMax < OxygenMin)
                 throw new FormatException("tuning: foodMax/oxygenMax must not be below foodMin/oxygenMin");
             if (SetbackHealth < 1 || SetbackHealth > Game.FullHealth)

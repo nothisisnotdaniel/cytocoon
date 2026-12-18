@@ -1,54 +1,134 @@
 using Cytocoon.Core;
+using Cytocoon.Look;
 using UnityEngine;
 
 namespace Cytocoon.Game
 {
     /// <summary>
-    /// Placeholder HUD (immediate-mode GUI) from the adapter job: molecules and growth top left, pause and speed
-    /// top right, the build menu along the bottom. It reads the <see cref="Observation"/> and sends builds through
-    /// <see cref="PlatformInput.Queue"/>, never into the rules directly. The UI jobs replace it (ART.md, living frames).
+    /// Placeholder HUD (immediate-mode GUI): the six molecules with their icons, growth and room top left, the Grow
+    /// button under them, pause and speed top right, the build menu along the bottom, and a one-line explanation at
+    /// the pointer over a molecule row, a build button or the Grow button (job 065). Where things go comes from
+    /// <see cref="HudLayout"/>, the icon shapes from <see cref="MoleculeIcons"/> and the explanations from
+    /// <see cref="Explain"/>. It reads the <see cref="Observation"/> and sends builds and grows through
+    /// <see cref="PlatformInput"/>, never into the rules directly. The UI jobs replace it (ART.md, living frames).
     /// </summary>
     public static class Hud
     {
-        static GUIStyle text, button;
-        static readonly string[] Keys = { "1", "2", "3", "4", "5" };
+        static GUIStyle box, label, button, tip;
+        static Texture2D[] icons;
+        static Texture2D tipBack;
+        static readonly string[] Keys = { "1", "2", "3", "4", "5", "6" };
+
+        static Color32 Hex(int rgb) { return new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255); }
+
+        /// <summary>The icon of a molecule: its mask in its palette colour with a cream rim, clear outside.</summary>
+        static Texture2D Icon(Molecule m)
+        {
+            int n = MoleculeIcons.Size;
+            bool[] mask = MoleculeIcons.Mask(m), rim = MoleculeIcons.Rim(mask);
+            Color32 fill = Hex(MoleculeIcons.Colour(m)), cream = Hex(MoleculeIcons.Cream), clear = new Color32(0, 0, 0, 0);
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    int i = y * n + x;
+                    px[(n - 1 - y) * n + x] = !mask[i] ? clear : rim[i] ? cream : fill;   // a texture's first row is its bottom
+                }
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "icon " + Molecules.Name(m), filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            t.SetPixels32(px);
+            t.Apply(false, true);
+            return t;
+        }
+
+        static void Styles()
+        {
+            if (box != null && icons != null && icons[0] != null && tipBack != null) return;
+            Color cream = Hex(MoleculeIcons.Cream);
+            box = new GUIStyle(GUI.skin.box);
+            label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Overflow };
+            label.normal.textColor = cream;
+            button = new GUIStyle(GUI.skin.button);
+            tipBack = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+            tipBack.SetPixel(0, 0, new Color32(0x1A, 0x10, 0x12, 245));
+            tipBack.Apply();
+            tip = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, wordWrap = false };
+            tip.normal.background = tipBack;
+            tip.normal.textColor = cream;
+            icons = new Texture2D[Molecules.Count];
+            for (int i = 0; i < Molecules.Count; i++) icons[i] = Icon(Molecules.All[i]);
+        }
+
+        static Rect R(HudRect r) { return new Rect(r.X, r.Y, r.W, r.H); }
+
+        /// <summary>The layout of the current screen size: built again only when the size changes.</summary>
+        static HudLayout layout;
 
         public static void Draw(GameLoop loop)
         {
             Observation v = loop.Session.View;
-            float s = Mathf.Max(1f, Screen.height / 720f);
-            if (text == null)
+            if (layout == null || layout.Width != Screen.width || layout.Height != Screen.height) layout = new HudLayout(Screen.width, Screen.height);
+            HudLayout l = layout;
+            float s = l.Scale;
+            Styles();
+            box.fontSize = label.fontSize = button.fontSize = tip.fontSize = l.FontPx;
+            int pad = Mathf.RoundToInt(8 * s);
+            tip.padding = new RectOffset(pad, pad, pad / 2, pad / 2);
+
+            PlatformInput input = loop.PlayerInput;
+            string explain = null;
+            GUI.Box(R(l.Status), GUIContent.none, box);
+            for (int i = 0; i < Molecules.Count; i++)
             {
-                text = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, wordWrap = false };
-                text.normal.textColor = new Color32(0xF1, 0xE4, 0xD6, 255);
-                button = new GUIStyle(GUI.skin.button);
+                Molecule m = Molecules.All[i];
+                GUI.DrawTexture(R(l.MoleculeIcon[i]), icons[i], ScaleMode.ScaleToFit, true);
+                HudRect row = l.MoleculeRow[i];
+                float indent = l.MoleculeIcon[i].W + 8 * s;
+                GUI.Label(new Rect(row.X + indent, row.Y, row.W - indent, row.H), Molecules.Name(m) + " " + v.Amount(m), label);
+                if (input.HasPointer && row.Contains(input.PointerX, input.PointerY)) explain = Explain.Of(m);
             }
-            text.fontSize = button.fontSize = Mathf.RoundToInt(18 * s);
+            string growth = v.WaitingForLipids
+                ? "Proteins ready, needs lipids: " + v.Lipids + " / " + v.DivideLipids
+                : "Proteins " + v.ProteinPercent + " %  ·  Lipids " + v.Lipids + " / " + v.DivideLipids + " to divide";
+            string[] lines =
+            {
+                growth + "  (divisions " + v.Divisions + " of " + v.GoalDivisions + ")",
+                "Health " + v.Health / 10 + " %" + (v.Starving ? "  starving" : "") + "  ·  Viruses " + v.Viruses,
+                "Outside: food " + v.FoodPercent + " %, oxygen " + v.OxygenPercent + " %",
+                "Room " + v.Organelles + " / " + v.Space + " (most " + v.SpaceMax + ")",
+                "Storage " + v.Storage + " of each molecule",
+            };
+            float lineH = l.Text.H / HudLayout.TextLines;
+            for (int i = 0; i < lines.Length; i++) GUI.Label(new Rect(l.Text.X, l.Text.Y + i * lineH, l.Text.W, lineH), lines[i], label);
 
-            string status = "Glucose " + v.Glucose + " / " + v.Storage + "\nOxygen " + v.Oxygen + "\nATP " + v.Atp
-                            + "\nAmino acids " + v.Amino + "\nGrowth " + v.GrowthPercent + " %  (divisions " + v.Divisions + " of " + v.GoalDivisions + ")"
-                            + "\nHealth " + v.Health / 10 + " %" + (v.Starving ? "  starving" : "") + "\nViruses " + v.Viruses
-                            + "\nOutside: food " + v.FoodPercent + " %, oxygen " + v.OxygenPercent + " %"
-                            + "\nSpace " + v.Organelles + " / " + v.Space;
-            GUI.Box(new Rect(10 * s, 10 * s, 380 * s, 230 * s), status, text);
+            GUI.enabled = v.CanGrow;
+            if (GUI.Button(R(l.Grow), "G  Grow +1 room / " + v.GrowCost + " lipids", button)) input.QueueGrow();
+            GUI.enabled = true;
+            if (input.HasPointer && l.Grow.Contains(input.PointerX, input.PointerY)) explain = Explain.Grow;
 
-            if (GUI.Button(new Rect(Screen.width - 250 * s, 10 * s, 110 * s, 40 * s), loop.Paused ? "Play" : "Pause", button)) loop.Paused = !loop.Paused;
-            if (GUI.Button(new Rect(Screen.width - 130 * s, 10 * s, 120 * s, 40 * s), "Speed " + loop.Speed + "x", button)) loop.CycleSpeed();
+            if (GUI.Button(R(l.Pause), loop.Paused ? "Play" : "Pause", button)) loop.Paused = !loop.Paused;
+            if (GUI.Button(R(l.Speed), "Speed " + loop.Speed + "x", button)) loop.CycleSpeed();
 
-            float w = 230 * s, h = 64 * s, x0 = (Screen.width - (w + 8 * s) * Kinds.Count) / 2f;
             for (int i = 0; i < Kinds.Count; i++)
             {
                 Kind k = Kinds.All[i];
-                string label = Keys[i] + "  " + Kinds.Id(k) + "\n" + v.CostAtp(k) + " ATP, " + v.CostAmino(k) + " amino";
+                // "6  ER / 50 ATP, 20 amino", the cost on its own line so the long names fit the button
+                string text = Keys[i] + "  " + Kinds.Label(k) + "\n" + v.CostAtp(k) + " ATP, " + v.CostAmino(k) + " amino";
                 GUI.enabled = v.CanBuild(k);
-                if (GUI.Button(new Rect(x0 + i * (w + 8 * s), Screen.height - h - 10 * s, w, h), label, button)) loop.PlayerInput.Queue(k);
+                if (GUI.Button(R(l.Build[i]), text, button)) input.Queue(k);
                 GUI.enabled = true;
+                if (input.HasPointer && l.Build[i].Contains(input.PointerX, input.PointerY)) explain = Explain.Of(k);
             }
             if (v.Over)
             {
                 string end = v.End == Outcome.Complete ? "The cell became multicellular." : "The cell died.";
-                GUI.Box(new Rect(Screen.width / 2f - 220 * s, Screen.height / 2f - 50 * s, 440 * s, 100 * s), end, text);
+                GUI.Box(new Rect(Screen.width / 2f - 220 * s, Screen.height / 2f - 50 * s, 440 * s, 100 * s), end, box);
                 if (GUI.Button(new Rect(Screen.width / 2f - 80 * s, Screen.height / 2f + 60 * s, 160 * s, 44 * s), "Again", button)) loop.Restart();
+            }
+            if (explain != null)
+            {
+                // the one-line explanation at the pointer: cream on dark, the HUD's text size (18 px at 1280×720)
+                Vector2 size = tip.CalcSize(new GUIContent(explain));
+                GUI.Label(R(l.Tooltip(input.PointerX, input.PointerY, size.x, size.y)), explain, tip);
             }
         }
     }

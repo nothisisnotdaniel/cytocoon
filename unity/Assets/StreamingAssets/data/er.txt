@@ -1,0 +1,42 @@
+# Cytocoon ER look (view only: the rules never read this file).
+# "key = value" lines; '#' starts a comment; decimals use a dot. The tunables have the ranges below and are
+# checked on load; on any error the game logs one warning and draws a plum stack of three flat cylinders.
+
+# --- Tunables
+erScale = 1.0              # size of the painted ER in the cell: the proxy is scaled by it (0.6..1.6)
+depthRatio = 0.60          # depth of a terrace into the screen as a part of its radius across it: the painted stack is a long ridge (0.2..1.0)
+terraceSides = 32          # sides of each terrace around its axis, whole (12..96)
+chimneySides = 8           # sides of each chimney tube, whole (4..16)
+chimneyTaper = 0.7         # radius of a chimney's mouth as a part of its radius at the foot (0.3..1.0)
+growPx = 7                 # how far the proxy reaches beyond the painted stack and chimneys, painting px (0..8)
+bleedPx = 22               # how far paint bleeds into the keyed background, painting px (0..32); as nucleus.txt
+keyTolerance = 0.08        # colour distance per channel (0..1) from #2A1A1D that counts as background (0.0..0.3); the scale of nucleus.txt
+footprintMax = 0.9         # largest allowed footprint (radius of terrace.1 x erScale), world units; the cell radius is 4 (0.6..0.9)
+shadeAmount = 0.3          # strength of the toon cel tones over the painting (0.0..1.0)
+outlinePx = 1.5            # ink outline width in screen pixels (0.0..4.0)
+closeUpSize = 1.6          # orthographic size of the `er close` shot (0.8..3.0)
+
+# --- The proxy's terraces, from the lowest up (world units before erScale; not measured, shaped to the painting)
+# terrace.<n> = radius height   (radius across the screen, height of its top above the floor). At least 3; each
+# higher one narrower and higher than the one below.
+terrace.1 = 0.70 0.16
+terrace.2 = 0.58 0.32
+terrace.3 = 0.44 0.48
+
+# --- Fit data, measured on the painting Er/Resources/er-iso-v1.jpg (painting px, y down; not tuned).
+# The painting is the owner's Gemini painting mock/gemini/er-iso-v1.jpg (prompt T6, 2576 x 1449), shipped as an
+# unchanged copy like the nucleus and transporter paintings (ASSETS.md): one terraced stack with four chimneys,
+# centred on the plain #2A1A1D background. The game works in parts of paintW and paintH, so the size Unity imports
+# it at does not matter; another painting needs these numbers measured again. growPx and bleedPx are in painting px.
+paintW = 2576
+paintH = 1449
+stackLeft = 570            # the terraces without the chimneys: the left end of the lowest terrace
+stackRight = 2021          # the right end of the right-hand sheet (the ribosome bead beyond it is left out)
+stackTop = 322             # the back rim of the top terrace
+stackBottom = 1230         # the front foot of the lowest terrace
+
+# chimney.<n> = baseX baseY tipX tipY radius   (the middle of its foot, the middle of its mouth, its half width at the foot)
+chimney.1 = 1016 524 1016 372 39   # left
+chimney.2 = 1217 488 1217 262 55   # the tallest, back
+chimney.3 = 1330 570 1330 461 42   # small, front
+chimney.4 = 1483 470 1483 300 45   # right
