@@ -51,43 +51,116 @@ namespace Cytocoon.Core
     }
 
     /// <summary>
-    /// Everything a player can do in one fixed-update step: nothing, build one organelle, grow the membrane by one
-    /// room (job 065), or pick a gene for the nucleus to read (job 066). Every source of play (mouse, keyboard,
-    /// touch, a replay, a bot) produces these and nothing else reaches the rules. Pause and game speed are not
-    /// input: they only decide how many steps the host runs per rendered frame. Packs into one byte for replays:
-    /// 0 nothing, 1 to 6 the <see cref="Kind"/> to build, 7 grow, 8 the vacuole gene, 9 the lysosome gene.
+    /// Everything a player can do in one fixed-update step: nothing, build one organelle at its auto spot, grow the
+    /// membrane by one room (job 065), pick a gene for the nucleus to read (job 066), place an organelle at a spot,
+    /// lay a track between two organelles or remove one (job 067). Every source of play (mouse, keyboard, touch, a
+    /// replay, a bot) produces these and nothing else reaches the rules. Pause and game speed are not input: they
+    /// only decide how many steps the host runs per rendered frame.
+    /// Packs into 64 bits for replays. Bits 0 to 7 hold the code: 0 nothing, 1 to 6 the <see cref="Kind"/> to build
+    /// at its auto spot, 7 grow, 8 the vacuole gene, 9 the lysosome gene, 10 place, 11 track, 12 remove-track. A place
+    /// holds its kind in bits 8 to 15 and x + 32768, y + 32768 (rule units) in bits 16 to 31 and 32 to 47; a track or
+    /// a remove-track holds its two organelle ids (1 to 65535) there. All other bits are 0.
     /// </summary>
     public struct InputFrame
     {
-        /// <summary>The input code of "grow the membrane", and the highest code there is (the lysosome gene).</summary>
-        public const byte GrowCode = 7, MaxCode = 9;
+        /// <summary>The input code of "grow the membrane", the lysosome gene (the last of the one-byte codes), and the job 067 codes.</summary>
+        public const byte GrowCode = 7, MaxCode = 9, PlaceCode = 10, TrackCode = 11, RemoveTrackCode = 12;
+        /// <summary>The offset of a packed spot: x and y in -32768..32767 pack as x + 32768.</summary>
+        public const int SpotOffset = 32768;
 
+        /// <summary>The kind to build at its auto spot (codes 1 to 6), or None.</summary>
         public Kind Build;
         /// <summary>Grow the membrane by one room.</summary>
         public bool Grow;
         /// <summary>The kind whose gene the nucleus shall read, or None. A frame carries at most one action.</summary>
         public Kind Gene;
+        /// <summary>The kind to place at (X, Y), or None.</summary>
+        public Kind Place;
+        /// <summary>The spot of a place, rule units from the cell's centre.</summary>
+        public int X, Y;
+        /// <summary>The two organelle ids of a track or a remove-track; both 0 for neither.</summary>
+        public int TrackA, TrackB;
+        /// <summary>With TrackA and TrackB set: remove that track instead of laying it.</summary>
+        public bool Remove;
 
         public static readonly InputFrame None = new InputFrame();
         public static readonly InputFrame GrowMembrane = new InputFrame { Grow = true };
 
-        public InputFrame(Kind build) { Build = build; Grow = false; Gene = Kind.None; }
+        public InputFrame(Kind build) { this = default(InputFrame); Build = build; }
 
         /// <summary>The input that picks the gene of a kind (<see cref="Kinds.HasGene"/>).</summary>
         public static InputFrame PickGene(Kind k) { return new InputFrame { Gene = k }; }
 
+        /// <summary>The input that places a kind at a spot (rule units).</summary>
+        public static InputFrame PlaceAt(Kind k, int x, int y) { return new InputFrame { Place = k, X = x, Y = y }; }
+
+        /// <summary>The input that lays a track between two organelles.</summary>
+        public static InputFrame LayTrack(int a, int b) { return new InputFrame { TrackA = a, TrackB = b }; }
+
+        /// <summary>The input that removes the track between two organelles.</summary>
+        public static InputFrame RemoveTrack(int a, int b) { return new InputFrame { TrackA = a, TrackB = b, Remove = true }; }
+
+        /// <summary>True when the frame lays or removes a track.</summary>
+        public bool IsTrack { get { return TrackA != 0 || TrackB != 0; } }
+
         /// <summary>How many actions the frame carries; the rules refuse more than one.</summary>
-        public int Actions { get { return (Build != Kind.None ? 1 : 0) + (Grow ? 1 : 0) + (Gene != Kind.None ? 1 : 0); } }
-
-        public byte Pack() { return Grow ? GrowCode : Gene != Kind.None ? Kinds.GeneCode(Gene) : (byte)Build; }
-
-        public static InputFrame Unpack(byte b)
+        public int Actions
         {
-            if (b > MaxCode) throw new System.FormatException("bad input byte " + b);
-            if (b == GrowCode) return GrowMembrane;
-            foreach (Kind k in Kinds.All)
-                if (Kinds.HasGene(k) && Kinds.GeneCode(k) == b) return PickGene(k);
-            return new InputFrame((Kind)b);
+            get { return (Build != Kind.None ? 1 : 0) + (Grow ? 1 : 0) + (Gene != Kind.None ? 1 : 0) + (Place != Kind.None ? 1 : 0) + (IsTrack ? 1 : 0); }
+        }
+
+        /// <summary>The 64-bit packing of the class summary; throws FormatException for a frame that has none.</summary>
+        public ulong Pack()
+        {
+            if (Actions > 1) throw new System.FormatException("an input frame carries one action, not " + Actions);
+            if (Place != Kind.None)
+            {
+                if ((int)Place < 1 || (int)Place > Kinds.Count) throw new System.FormatException("bad place kind " + (int)Place);
+                return PlaceCode | (ulong)(int)Place << 8 | (ulong)Coordinate(X) << 16 | (ulong)Coordinate(Y) << 32;
+            }
+            if (IsTrack)
+            {
+                if (TrackA < 1 || TrackA > 65535 || TrackB < 1 || TrackB > 65535) throw new System.FormatException("bad track ids " + TrackA + ", " + TrackB);
+                return (Remove ? RemoveTrackCode : TrackCode) | (ulong)TrackA << 16 | (ulong)TrackB << 32;
+            }
+            if (Grow) return GrowCode;
+            if (Gene != Kind.None) return Kinds.GeneCode(Gene);
+            if ((int)Build < 0 || (int)Build > Kinds.Count) throw new System.FormatException("bad build kind " + (int)Build);
+            return (ulong)(int)Build;
+        }
+
+        static int Coordinate(int v)
+        {
+            if (v < -SpotOffset || v > SpotOffset - 1) throw new System.FormatException("a spot coordinate must be -32768..32767, not " + v);
+            return v + SpotOffset;
+        }
+
+        public static InputFrame Unpack(ulong p)
+        {
+            int code = (int)(p & 0xFF);
+            int kind = (int)(p >> 8 & 0xFF);
+            int lo = (int)(p >> 16 & 0xFFFF), hi = (int)(p >> 32 & 0xFFFF);
+            if (p >> 48 != 0) throw new System.FormatException("bad input " + p.ToString("x", System.Globalization.CultureInfo.InvariantCulture) + ": bits 48 to 63 must be 0");
+            if (code <= MaxCode)
+            {
+                if (p >> 8 != 0) throw new System.FormatException("bad input " + p.ToString("x", System.Globalization.CultureInfo.InvariantCulture) + ": codes 0 to 9 have no other bits");
+                if (code == GrowCode) return GrowMembrane;
+                foreach (Kind k in Kinds.All)
+                    if (Kinds.HasGene(k) && Kinds.GeneCode(k) == code) return PickGene(k);
+                return new InputFrame((Kind)code);
+            }
+            if (code == PlaceCode)
+            {
+                if (kind < 1 || kind > Kinds.Count) throw new System.FormatException("bad place kind " + kind);
+                return PlaceAt((Kind)kind, lo - SpotOffset, hi - SpotOffset);
+            }
+            if (code == TrackCode || code == RemoveTrackCode)
+            {
+                if (kind != 0) throw new System.FormatException("a track input has no kind bits");
+                if (lo == 0 || hi == 0) throw new System.FormatException("a track input names two ids from 1 to 65535");
+                return code == TrackCode ? LayTrack(lo, hi) : RemoveTrack(lo, hi);
+            }
+            throw new System.FormatException("bad input code " + code);
         }
     }
 }

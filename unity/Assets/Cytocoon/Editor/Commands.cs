@@ -103,7 +103,7 @@ namespace Cytocoon.EditorTools
             File.WriteAllText(outFile, sb.Append("}\n").ToString());
         }
 
-        /// <summary>-cytocoonScene start (moment first-frame|grown|virus), mito (moment whole|close), membrane (moment close), nucleus (moment close), transporter (moment close) or er (moment close) -cytocoonOut FILE.png</summary>
+        /// <summary>-cytocoonScene start (moment first-frame|grown|virus), mito (moment whole|close), membrane (moment close), nucleus (moment close), transporter (moment close), er (moment close) or tracks (moment laid|ghost) -cytocoonOut FILE.png</summary>
         public static void Shot()
         {
             try
@@ -119,16 +119,34 @@ namespace Cytocoon.EditorTools
                     case "nucleus": moments = new[] { "close" }; break;
                     case "transporter": moments = new[] { "close" }; break;
                     case "er": moments = new[] { "close" }; break;
-                    default: Done(2, "unknown scene '" + scene + "' (start, mito, membrane, nucleus, transporter, er)"); return;
+                    case "tracks": moments = new[] { "laid", "ghost" }; break;
+                    default: Done(2, "unknown scene '" + scene + "' (start, mito, membrane, nucleus, transporter, er, tracks)"); return;
                 }
                 if (Array.IndexOf(moments, moment) < 0) { Done(2, "unknown moment '" + moment + "' for scene " + scene + " (" + string.Join(", ", moments) + ")"); return; }
                 EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
                 var loop = UnityEngine.Object.FindFirstObjectByType<GameLoop>();
                 if (loop == null) { Done(1, MainScene + " has no GameLoop"); return; }
                 var cam = loop.viewCamera != null ? loop.viewCamera : Camera.main;
+                if (scene == "tracks") loop.difficulty = Difficulty.Normal;   // the greedy normal run
                 loop.Begin(1);
                 // first-frame, membrane close, nucleus close, transporter close and er close: the first-frame state.
                 if (moment == "first-frame" || scene == "membrane" || scene == "nucleus" || scene == "transporter" || scene == "er") loop.Tick(InputFrame.None);
+                else if (scene == "tracks")
+                {
+                    // laid: the greedy normal seed-1 run on the step its third track is laid; ghost: that run on the
+                    // first step a non-starter is under construction (job 067)
+                    Difficulty d;
+                    IPolicy bot = Policies.Create("greedy-normal", 1, out d);
+                    bool found = false;
+                    for (int i = 0; i < 60000 && !loop.Session.Done && !found; i++)
+                    {
+                        loop.Tick(bot.Decide(loop.Session.View));
+                        Observation v = loop.Session.View;
+                        if (moment == "laid") found = v.Tracks >= 3;
+                        else foreach (Organelle o in v.OrganelleList()) if (!o.Starter && !o.Built) found = true;
+                    }
+                    if (!found) { Done(1, "tracks " + moment + ": the greedy normal seed-1 run never got there"); return; }
+                }
                 else
                 {
                     // grown and both mito moments: the greedy seed-1 run until two divisions; virus: until two viruses.

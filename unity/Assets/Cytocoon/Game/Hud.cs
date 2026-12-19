@@ -11,8 +11,11 @@ namespace Cytocoon.Game
     /// that tells what the nucleus does, and a panel beside it (opened with the tag or N) with the DNA copy and one
     /// button per gene (job 066). Where things go comes from <see cref="HudLayout"/>, the icon shapes from
     /// <see cref="MoleculeIcons"/>, the nucleus's words from <see cref="HudText"/> and the explanations from
-    /// <see cref="Explain"/>. It reads the <see cref="Observation"/> and sends builds, grows and gene picks through
-    /// <see cref="PlatformInput"/>, never into the rules directly. The UI jobs replace it (ART.md, living frames).
+    /// <see cref="Explain"/>. Since job 067 the build row has a seventh button, Track; a build button chooses the kind
+    /// to place, and the HUD draws the place preview's sac, the track sac, the track and organelle tooltips (supply),
+    /// the construction percentages, the "waiting" placements and the message box. It reads the
+    /// <see cref="Observation"/> and sends grows and gene picks through <see cref="PlatformInput"/>, never into the
+    /// rules directly. The UI jobs replace it (ART.md, living frames).
     /// </summary>
     public static class Hud
     {
@@ -74,6 +77,32 @@ namespace Cytocoon.Game
 
         static Rect R(HudRect r) { return new Rect(r.X, r.Y, r.W, r.H); }
 
+        /// <summary>How long a message stays in the message box, seconds of real time (view only).</summary>
+        const float MessageSeconds = 3f;
+
+        /// <summary>The HUD rectangles of this draw: a press on one never reaches the floor.</summary>
+        static readonly System.Collections.Generic.List<HudRect> drawn = new System.Collections.Generic.List<HudRect>();
+
+        /// <summary>The cream rim of a chosen button.</summary>
+        static void Rim(HudRect r, float s)
+        {
+            float w = Mathf.Max(2f, 3f * s);
+            GUI.DrawTexture(new Rect(r.X, r.Y, r.W, w), barFill);
+            GUI.DrawTexture(new Rect(r.X, r.Bottom - w, r.W, w), barFill);
+            GUI.DrawTexture(new Rect(r.X, r.Y, w, r.H), barFill);
+            GUI.DrawTexture(new Rect(r.Right - w, r.Y, w, r.H), barFill);
+        }
+
+        /// <summary>A small sac with a text at a world point, kept inside the window; nothing when the point is behind the camera.</summary>
+        static void Sac(HudLayout l, Camera cam, Vector3 world, string text)
+        {
+            Vector3 p = cam.WorldToScreenPoint(world);
+            if (p.z < 0f) return;
+            Vector2 size = tip.CalcSize(new GUIContent(text));
+            float x = p.x - size.x / 2f, y = Screen.height - p.y - size.y;
+            GUI.Label(new Rect(Mathf.Clamp(x, 0f, Mathf.Max(0f, l.Width - size.x)), Mathf.Clamp(y, 0f, Mathf.Max(0f, l.Height - size.y)), size.x, size.y), text, tip);
+        }
+
         /// <summary>The layout of the current screen size: built again only when the size changes.</summary>
         static HudLayout layout;
 
@@ -90,6 +119,9 @@ namespace Cytocoon.Game
 
             PlatformInput input = loop.PlayerInput;
             string explain = null;
+            drawn.Clear();
+            drawn.Add(l.Status); drawn.Add(l.Grow); drawn.Add(l.Pause); drawn.Add(l.Speed); drawn.Add(l.Track);
+            drawn.AddRange(l.Build);
             GUI.Box(R(l.Status), GUIContent.none, box);
             for (int i = 0; i < Molecules.Count; i++)
             {
@@ -126,18 +158,30 @@ namespace Cytocoon.Game
             {
                 Kind k = Kinds.All[i];
                 // "6  ER / 50 ATP, 20 amino", the cost on its own line so the long names fit the button; a kind whose
-                // gene is not read yet says so instead of its cost and stays greyed
-                GUI.enabled = v.CanBuild(k);
-                if (GUI.Button(R(l.Build[i]), HudText.BuildButton(v, k, Keys[i]), button)) input.Queue(k);
+                // gene is not read yet says so instead of its cost and stays greyed. A click chooses the kind to place
+                // (job 067); the chosen one gets a cream rim and the word "chosen".
+                GUI.enabled = v.Unlocked(k);
+                string text = HudText.BuildButton(v, k, Keys[i]);
+                if (input.Chosen == k) text = text.Replace("\n", " \u00b7 chosen\n");
+                if (GUI.Button(R(l.Build[i]), text, button)) input.Choose(k);
                 GUI.enabled = true;
+                if (input.Chosen == k) Rim(l.Build[i], s);
                 if (input.HasPointer && l.Build[i].Contains(input.PointerX, input.PointerY)) explain = Explain.Of(k);
             }
+            // the Track button (job 067), the seventh of the build row
+            string trackText = HudText.TrackButton(v);
+            if (input.TrackTool) trackText = trackText.Replace("\n", " \u00b7 chosen\n");
+            if (GUI.Button(R(l.Track), trackText, button)) input.ChooseTrack();
+            if (input.TrackTool) Rim(l.Track, s);
+            if (input.HasPointer && l.Track.Contains(input.PointerX, input.PointerY)) explain = Explain.Track;
             // The nucleus: its tag at the nucleus's place on screen and, when open, the panel beside it. Not over the
             // end-of-game box, which lies at the same place.
             if (!v.Over)
             {
                 Vector2 at = loop.NucleusScreenPoint;
                 NucleusLayout n = l.Nucleus(at.x, at.y);
+                drawn.Add(n.Tag);
+                if (loop.NucleusPanelOpen) drawn.Add(n.Panel);
                 if (GUI.Button(R(n.Tag), HudText.Tag(v), button)) loop.NucleusPanelOpen = !loop.NucleusPanelOpen;
                 if (input.HasPointer && n.Tag.Contains(input.PointerX, input.PointerY)) explain = Explain.Nucleus;
                 if (loop.NucleusPanelOpen)
@@ -163,9 +207,49 @@ namespace Cytocoon.Game
             if (v.Over)
             {
                 string end = v.End == Outcome.Complete ? "The cell became multicellular." : "The cell died.";
+                drawn.Add(new HudRect(Screen.width / 2f - 220 * s, Screen.height / 2f - 50 * s, 440 * s, 154 * s));
                 GUI.Box(new Rect(Screen.width / 2f - 220 * s, Screen.height / 2f - 50 * s, 440 * s, 100 * s), end, box);
                 if (GUI.Button(new Rect(Screen.width / 2f - 80 * s, Screen.height / 2f + 60 * s, 160 * s, 44 * s), "Again", button)) loop.Restart();
             }
+            // the world-side sacs and tooltips (job 067): construction percentages, waiting placements, the place
+            // preview, the track being drawn, the hovered track or organelle
+            Camera cam = loop.viewCamera;
+            if (cam != null && loop.View != null && !v.Over)
+            {
+                foreach (Organelle o in loop.View.UnderConstruction)
+                    Sac(l, cam, loop.View.RuleWorld(o.X, o.Y, 0.9f), HudText.Construction(v.BuildPercent(o)));
+                foreach (InputFrame f in loop.View.WaitingPlaces)
+                    Sac(l, cam, loop.View.RuleWorld(f.X, f.Y, 0.9f), "waiting");
+            }
+            string sac = null;
+            if (!v.Over && input.OnFloor && input.Chosen != Kind.None)
+                sac = HudText.PlaceSac(v, input.Chosen, Pick.Preview(v, input.Chosen, input.Floor.X, input.Floor.Y, input.Queue.Waiting));
+            else if (!v.Over && input.DragFrom != 0 && input.Dragging)
+            {
+                if (input.HoverOrganelle != 0)
+                {
+                    int length, cost;
+                    string reason = v.TrackCheck(input.DragFrom, input.HoverOrganelle, out length, out cost);
+                    sac = HudText.TrackSac(reason, cost, v.TrackMax);
+                }
+                else sac = HudText.TrackSac("missing", 0, v.TrackMax);
+            }
+            else if (explain == null && input.OnFloor && input.HoverOrganelle != 0)
+            {
+                Organelle o;
+                if (v.Find(input.HoverOrganelle, out o)) explain = HudText.OrganelleTip(v, o);
+            }
+            else if (explain == null && input.OnFloor && input.HoverTrack) explain = HudText.TrackTip(v, input.HoverTrackValue);
+            if (sac != null)
+            {
+                Vector2 size = tip.CalcSize(new GUIContent(sac));
+                GUI.Label(R(l.Sac(input.PointerX, input.PointerY, size.x, size.y)), sac, tip);
+            }
+            // a queued action the rules refused after all, or a full queue: 3 seconds of real time above the build row
+            if (input.Message != null && Time.unscaledTime - input.MessageTime < MessageSeconds)
+                GUI.Label(R(l.Message), input.Message, tip);
+            input.HudRects.Clear();
+            input.HudRects.AddRange(drawn);
             if (explain != null)
             {
                 // the one-line explanation at the pointer: cream on dark, the HUD's text size (18 px at 1280×720)

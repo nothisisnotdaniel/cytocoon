@@ -578,39 +578,40 @@ namespace Cytocoon.Sim.Tests
             return b < 0 ? view.Substring(a) : view.Substring(a, b - a);
         }
 
-        /// <summary>AC-9 (job 062): CellView places both looks through Place, and the other organelles and the viruses through SlotRadius.</summary>
+        /// <summary>
+        /// AC-9 (job 062), changed on purpose by job 067: every organelle, both transporter looks included, stands at
+        /// its rule spot (RuleSpace.World), no longer on a ring place or a floor slot; the viruses still keep inside
+        /// the ring through SlotRadius; the close-up point is the first transporter's rule spot.
+        /// </summary>
         [Test]
         public static void CellViewPlacesBothLooksThroughPlace()
         {
             string view = TransporterFixtures.Game("CellView.cs").Replace("\r\n", "\n");
-            string c = TransporterFixtures.TransporterCase(view);
-            Match place = Regex.Match(c, "Vec3 (\\w+) = TransporterLook\\.Place\\(\\w+\\+\\+, ring\\);");
-            Assert.True(place.Success, "the transporter case takes its base point from TransporterLook.Place(<index>++, ring)");
-            string at = place.Groups[1].Value;
-            Assert.True(Regex.IsMatch(c, "PaintedTransporter\\.Create\\(Root\\.transform, " + at + "\\)"), "the painted transporter stands at that point");
-            Assert.True(Regex.IsMatch(c, "PrimitiveType\\.Cylinder, Plum, new Vector3\\(" + at + "\\.X, " + at + "\\.Y \\+ TransporterHeight / 2f, " + at + "\\.Z\\)"),
-                        "the cylinder fallback stands on that point, its centre half its height up");
+            string make = Member(view, "GameObject MakeShape(Kind k, int id, float x, float y, bool asGhost)");
+            Assert.True(make.Contains("Vec3 p = RuleSpace.World(x, y, FloorTop);"), "a shape's point is its rule spot on the floor");
+            string c = TransporterFixtures.TransporterCase(make);
+            Assert.True(c.Contains("PaintedTransporter.Create(Root.transform, p)"), "the painted transporter stands at the rule spot");
+            Assert.True(c.Contains("PrimitiveType.Cylinder, Plum, new Vector3(p.X, p.Y + TransporterHeight / 2f, p.Z)"), "the cylinder fallback stands on the rule spot, its centre half its height up");
             Assert.True(view.Contains("const float TransporterHeight = 1f;"), "the cylinder is 1 high, so its centre is 0.5 above the point");
-            Assert.True(!c.Contains("Mathf.Cos") && !c.Contains("Mathf.Sin"), "the transporter case computes no angle of its own");
-            Assert.True(Member(view, "Vector3 Slot(int i, float footprint)").Contains("TransporterLook.SlotRadius("), "Slot caps its radius with TransporterLook.SlotRadius");
+            Assert.True(!c.Contains("Mathf.Cos") && !c.Contains("Mathf.Sin") && !c.Contains("TransporterLook.Place"), "the transporter case computes no angle and uses no ring place");
+            Assert.True(!view.Contains("Vector3 Slot(int i, float footprint)"), "the floor slots are gone");
             int virus = view.IndexOf("foreach (Virus x in vs)", StringComparison.Ordinal);
             Assert.True(virus > 0, "CellView.Draw places the viruses");
             string virusBody = view.Substring(virus, view.IndexOf("viruses.Add(", virus, StringComparison.Ordinal) - virus);
             Assert.True(virusBody.Contains("TransporterLook.SlotRadius(") && !virusBody.Contains("* 3.1f"), "the virus placement caps its radius with TransporterLook.SlotRadius");
-            Assert.True(Member(view, "public Vector3 TransporterCloseUpPoint").Contains("TransporterLook.Place(0, ring)"), "the close-up point is place 0 of the ring");
-            Assert.True(!view.Contains("membrane.Data.WallHeight : 0.7f"), "the transporters no longer stand on the wall's top");
-            // the ring is built once, in the constructor, from the membrane in use, the shape drawn and the file's data
+            Assert.True(Member(view, "public Vector3 TransporterCloseUpPoint").Contains("Vec3 b = firstTransporter;"), "the close-up point is the first transporter's rule spot");
+            Assert.True(view.Contains("firstTransporter = RuleSpace.World(o.X, o.Y, FloorTop);"), "the first transporter's rule spot is kept when drawn");
             int ctor = view.IndexOf("public CellView(", StringComparison.Ordinal);
             string body = view.Substring(ctor, view.IndexOf("\n        }\n", ctor, StringComparison.Ordinal) - ctor);
             Assert.True(body.Contains("ring = TransporterLook.Ring(") && body.Contains("membrane.InnerRadius") && body.Contains("PaintedTransporter.Data"),
                         "the constructor builds the ring from MembraneModel.InnerRadius and the look data");
             Assert.Equal(1, Regex.Matches(view, "TransporterLook\\.Ring\\(").Count, "the ring is built once");
-            foreach (string slot in new[] { "Slot(slot++, RibosomeFootprint)", "Slot(slot++, VacuoleFootprint)", "Slot(slot++, SphereFootprint)", "Slot(slot++, CapsuleFootprint)",
-                                            "Slot(slot++, look.Data.Length / 2f * look.Data.MitoScale)" })
-                Assert.True(view.Contains(slot), "CellView places a shape with " + slot);
-            foreach (string value in new[] { "RibosomeFootprint = 0.22f", "VacuoleFootprint = 0.475f", "SphereFootprint = 0.3f", "CapsuleFootprint = 0.7f", "VirusFootprint = 0.35f",
-                                             "CylinderRadius = 0.225f", "BeadSize = 0.55f", "FallbackFloorTop = 0.05f" })
+            foreach (string value in new[] { "RibosomeFootprint = Footprints.Ribosome", "VacuoleFootprint = Footprints.Vacuole", "SphereFootprint = Footprints.Sphere",
+                                             "CapsuleFootprint = Footprints.Capsule", "VirusFootprint = Footprints.Virus", "CylinderRadius = Footprints.Cylinder",
+                                             "BeadSize = 0.55f", "FallbackFloorTop = 0.05f" })
                 Assert.True(view.Contains(value), "CellView has " + value);
+            Assert.True(Footprints.Ribosome == 0.22f && Footprints.Vacuole == 0.475f && Footprints.Sphere == 0.3f && Footprints.Capsule == 0.7f
+                        && Footprints.Virus == 0.35f && Footprints.Cylinder == 0.225f, "the footprints keep their job 062 values");
             Assert.True(TransporterFixtures.Game("PaintedTransporter.cs").Contains("parsed = data;"), "the parsed data is kept when the painting or the shader fails");
         }
 

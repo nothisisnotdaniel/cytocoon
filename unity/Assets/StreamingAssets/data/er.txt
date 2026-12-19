@@ -3,7 +3,7 @@
 # checked on load; on any error the game logs one warning and draws a plum stack of three flat cylinders.
 
 # --- Tunables
-erScale = 1.0              # size of the painted ER in the cell: the proxy is scaled by it (0.6..1.6)
+erScale = 0.85             # size of the painted ER in the cell: the proxy is scaled by it (0.6..1.6)
 depthRatio = 0.60          # depth of a terrace into the screen as a part of its radius across it: the painted stack is a long ridge (0.2..1.0)
 terraceSides = 32          # sides of each terrace around its axis, whole (12..96)
 chimneySides = 8           # sides of each chimney tube, whole (4..16)

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Cytocoon.Core
@@ -99,6 +100,65 @@ namespace Cytocoon.Core
         public bool NucleusIdle { get { return g.NucleusIdle; } }
         /// <summary>Nucleotides the nucleus takes per step now, in milli-molecules (0 when idle or the store is empty).</summary>
         public int NucleusTake { get { return g.NucleusTake; } }
+        // Placement, tracks and logistics (job 067). Spots and sizes are rule units, hundredths of a world unit.
+        /// <summary>Built organelles of a kind (Count includes the ones under construction).</summary>
+        public int Built(Kind k) { return g.Built(k); }
+        /// <summary>Rule 2's check of a place, with the spot it would use; changes nothing.</summary>
+        public PlaceResult PlaceCheck(Kind k, int x, int y) { return g.CheckPlace(k, x, y); }
+        /// <summary>Rule 2's spot check alone (nucleus, wall, crowded, not-wall), without the costs.</summary>
+        public PlaceResult SpotCheck(Kind k, int x, int y) { return g.CheckSpot(k, x, y); }
+        /// <summary>Rule 5's candidate spots of a kind, in order.</summary>
+        public List<Spot> Candidates(Kind k) { return g.Candidates(k); }
+        /// <summary>Rule 5's auto spot of a kind with the costs (what input codes 1 to 6 would do).</summary>
+        public PlaceResult AutoCheck(Kind k) { return g.CheckAuto(k); }
+        /// <summary>Footprint radius of a kind.</summary>
+        public int Size(Kind k) { return g.Tuning.Size[(int)k]; }
+        public int WallRadius { get { return g.Tuning.WallRadius; } }
+        public int WallBand { get { return g.Tuning.WallBand; } }
+        public int NucleusRadius { get { return g.Tuning.NucleusRadius; } }
+        public int PlaceGap { get { return g.Tuning.PlaceGap; } }
+        public int BuildFrames { get { return g.Tuning.BuildFrames; } }
+        public int ParcelSteps { get { return g.Tuning.ParcelSteps; } }
+        /// <summary>Construction done of an organelle, in percent (100 once built).</summary>
+        public int BuildPercent(Organelle o)
+        {
+            return o.Built || g.Tuning.BuildFrames == 0 ? 100 : Math.Max(0, Math.Min(99, (g.Tuning.BuildFrames - o.BuildLeft) * 100 / g.Tuning.BuildFrames));
+        }
+        /// <summary>The organelle with an id; false when there is none.</summary>
+        public bool Find(int id, out Organelle o)
+        {
+            int i = g.IndexOf(id);
+            o = i >= 0 ? g.Organelles[i] : default(Organelle);
+            return i >= 0;
+        }
+        /// <summary>The tracks in the order they were laid.</summary>
+        public IEnumerable<Track> TrackList() { return g.Tracks; }
+        public int Tracks { get { return g.Tracks.Count; } }
+        public int TrackMax { get { return g.Tuning.TrackMax; } }
+        /// <summary>Rule 7's check of a track: null when allowed, else the reason; with its length and cost.</summary>
+        public string TrackCheck(int a, int b, out int length, out int cost) { return g.CheckTrack(a, b, out length, out cost); }
+        /// <summary>The amino acids a track of this length costs, and what its removal gives back.</summary>
+        public int TrackCost(int length) { return g.TrackCost(length); }
+        public int TrackRefund(int cost) { return g.TrackRefund(cost); }
+        /// <summary>Amino acids a track costs per world unit of length.</summary>
+        public int TrackAminoPerUnit { get { return g.Tuning.TrackAminoPerUnit; } }
+        /// <summary>The shipments on their way, in the order they were sent.</summary>
+        public IEnumerable<Shipment> ShipmentList() { return g.Shipments; }
+        /// <summary>Rule 12's supply of an organelle in percent (100 for a kind that keeps no stock, and for an unknown id).</summary>
+        public int Supply(int id)
+        {
+            int i = g.IndexOf(id);
+            return i < 0 ? 100 : g.Supply(i);
+        }
+        /// <summary>Rule 11's route to an organelle for an input, or null (no such organelle, or no stock of it).</summary>
+        public Route RouteTo(int id, Molecule m)
+        {
+            int i = g.IndexOf(id);
+            return i < 0 ? null : g.RouteTo(i, m);
+        }
+        /// <summary>The inputs a kind keeps a stock of, in molecule order.</summary>
+        public Molecule[] Inputs(Kind k) { return Game.Inputs(k); }
+
         public int CostAtp(Kind k) { return g.Tuning.CostAtp[(int)k]; }
         public int CostAmino(Kind k) { return g.Tuning.CostAmino[(int)k]; }
 

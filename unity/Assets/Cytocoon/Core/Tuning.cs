@@ -34,6 +34,30 @@ namespace Cytocoon.Core
         /// <summary>Nucleotides to read the gene of a kind, in whole molecules, indexed by (int)Kind; 0 for a kind without a gene.</summary>
         public readonly int[] GeneCost = new int[Kinds.Count + 1];
 
+        // Placement and logistics (job 067). Positions and sizes are rule units, hundredths of a world unit.
+        /// <summary>The circle the transporters stand on, and how far out a transporter click must be to snap to it.</summary>
+        public readonly int WallRadius, WallBand;
+        /// <summary>The nucleus disc: no organelle and no track inside it.</summary>
+        public readonly int NucleusRadius;
+        /// <summary>The least free floor between two footprints, and between a footprint and the nucleus or the transporter ring.</summary>
+        public readonly int PlaceGap;
+        /// <summary>Footprint radius of each kind, indexed by (int)Kind ("&lt;kind id&gt;Size").</summary>
+        public readonly int[] Size = new int[Kinds.Count + 1];
+        /// <summary>Steps an organelle is under construction.</summary>
+        public readonly int BuildFrames;
+        /// <summary>One shipment carries this many runs' worth of an input.</summary>
+        public readonly int ParcelSteps;
+        /// <summary>Steps per world unit of drift and of a track, and the longest any trip takes.</summary>
+        public readonly int DiffuseFrames, TrackFrames, TripMaxFrames;
+        /// <summary>Amino acids a track costs per world unit, the share of it given back on removal, and the most tracks.</summary>
+        public readonly int TrackAminoPerUnit, TrackRefundPercent, TrackMax;
+
+        /// <summary>The nearest distance from the centre a kind other than the transporter may stand at: nucleusRadius + size + placeGap.</summary>
+        public int NearestRadius(Kind k) { return NucleusRadius + Size[(int)k] + PlaceGap; }
+
+        /// <summary>The farthest distance from the centre a kind other than the transporter may stand at: wallRadius − transporterSize − size − placeGap.</summary>
+        public int FarthestRadius(Kind k) { return WallRadius - Size[(int)Kind.Transporter] - Size[(int)k] - PlaceGap; }
+
         public static Difficulty ParseDifficulty(string s)
         {
             switch (s)
@@ -81,6 +105,12 @@ namespace Cytocoon.Core
                     return x;
                 }
                 throw new FormatException("tuning: missing '" + key + "'");
+            };
+            Func<string, int, int, int> ranged = (key, min, max) =>
+            {
+                int x = get(key);
+                if (x < min || x > max) throw new FormatException("tuning: '" + key + "' must be " + min + ".." + max + ", not " + x);
+                return x;
             };
             GoalDivisions = get("goalDivisions");
             DivideProteins = get("divideProteins");
@@ -138,6 +168,28 @@ namespace Cytocoon.Core
             DivideNucleotides = get("divideNucleotides");
             foreach (Kind k in Kinds.All)
                 if (Kinds.HasGene(k)) GeneCost[(int)k] = get(Kinds.Id(k) + "Gene");
+            WallRadius = ranged("wallRadius", 300, 380);
+            WallBand = ranged("wallBand", 200, WallRadius);
+            NucleusRadius = ranged("nucleusRadius", 80, 140);
+            PlaceGap = ranged("placeGap", 0, 30);
+            Size[(int)Kind.Transporter] = ranged("transporterSize", 25, 50);
+            Size[(int)Kind.Mitochondrion] = ranged("mitochondrionSize", 40, 100);
+            Size[(int)Kind.Ribosome] = ranged("ribosomeSize", 15, 50);
+            Size[(int)Kind.Vacuole] = ranged("vacuoleSize", 30, 80);
+            Size[(int)Kind.Lysosome] = ranged("lysosomeSize", 20, 60);
+            Size[(int)Kind.Er] = ranged("erSize", 40, 95);
+            BuildFrames = ranged("buildFrames", 0, 1800);
+            ParcelSteps = ranged("parcelSteps", 30, 600);
+            DiffuseFrames = ranged("diffuseFrames", 40, 400);
+            TrackFrames = ranged("trackFrames", 2, 60);
+            TripMaxFrames = ranged("tripMaxFrames", 120, 4 * ParcelSteps);
+            TrackAminoPerUnit = ranged("trackAminoPerUnit", 1, 20);
+            TrackRefundPercent = ranged("trackRefundPercent", 0, 100);
+            TrackMax = ranged("trackMax", 8, 80);
+            if (TrackFrames >= DiffuseFrames) throw new FormatException("tuning: 'trackFrames' must be below 'diffuseFrames' (a track is faster than drift)");
+            foreach (Kind k in Kinds.All)
+                if (k != Kind.Transporter && NearestRadius(k) > FarthestRadius(k))
+                    throw new FormatException("tuning: '" + Kinds.Id(k) + "Size' leaves no band between the nucleus and the transporter ring");
             if (GoalDivisions < 1 || DivideProteins < 1 || EnvFrames < 1 || VirusCheckFrames < 1 || LysosomeFrames < 1 || VirusLifeFrames < 1)
                 throw new FormatException("tuning: goalDivisions, divideProteins and the frame counts must be at least 1");
             // A division or a grow that needs more lipids than the cell can ever store would be a softlock (job 065).

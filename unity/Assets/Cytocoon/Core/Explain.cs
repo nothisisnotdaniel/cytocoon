@@ -28,13 +28,17 @@ namespace Cytocoon.Core
 
     /// <summary>
     /// The one-line explanations of GAME.md's audience rule (job 065): one for every molecule, every organelle kind,
-    /// the Grow action, the nucleus, its DNA copy and its genes (job 066). They live with the rules so every view shows the same text and a test can check them.
+    /// the Grow action, the nucleus, its DNA copy and its genes (job 066), the Track button and drift (job 067). They live with the rules so every view shows the same text and a test can check them.
     /// </summary>
     public static class Explain
     {
         public const string Grow = "Spend lipids on more membrane: room for one more organelle.";
         public const string Nucleus = "Nucleus. Reads genes to unlock organelles and copies its DNA before a division.";
         public const string DnaCopy = "DNA copy. The cell divides only with a full copy; reading a gene pauses it.";
+        /// <summary>The Track button (job 067).</summary>
+        public const string Track = "Cytoskeleton track. Motor proteins carry molecules along it, fast, between two organelles.";
+        /// <summary>Drift (job 067): how molecules move without a track.</summary>
+        public const string Drift = "Drift. Without a track molecules wander slowly; far machines get less and work slower.";
 
         /// <summary>The explanation of the gene of a kind; empty for a kind without a gene.</summary>
         public static string OfGene(Kind k)

@@ -13,6 +13,30 @@ namespace Cytocoon.Sim.Tests
         /// <summary>The real tuning with some keys overridden (appended lines win).</summary>
         public static GameData With(string extraLines) { return new GameData(TuningText + "\n" + extraLines + "\n"); }
 
+        /// <summary>Builds finish on the step they are placed (job 067), for tests of what a new organelle does at once.</summary>
+        public const string Instant = "buildFrames = 0\n";
+
+        /// <summary>
+        /// A stock no test step empties: 100 000 molecules, far above any parcel, so no shipment is ever sent to a
+        /// stocked organelle (job 067, rule 12).
+        /// </summary>
+        public const int Plenty = 100000 * Game.Milli;
+
+        /// <summary>
+        /// Fills every input stock of every organelle now in the cell (job 067), so its machine runs from its stock
+        /// each step as it ran from the store before: tests of the machines need no shipments. Returns the game.
+        /// </summary>
+        public static Game Stocked(Game g, int amount = Plenty)
+        {
+            for (int i = 0; i < g.Organelles.Count; i++)
+            {
+                Organelle o = g.Organelles[i];
+                foreach (Molecule m in Game.Inputs(o.Kind)) o.SetStock(m, amount);
+                g.Organelles[i] = o;
+            }
+            return g;
+        }
+
         public static bool HasEvent(Game g, string type)
         {
             foreach (GameEvent e in g.Events) if (e.Type == type) return true;
@@ -144,7 +168,7 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(GoldenValue, g.Checksum(), "checksum after 6000 scripted frames on hard, seed 9");
         }
 
-        public const string GoldenValue = "7092b9a88739936f";
+        public const string GoldenValue = "21479b04845562f3";
     }
 
     public static class ReplayTests
@@ -288,8 +312,9 @@ namespace Cytocoon.Sim.Tests
         {
             // Nucleotides cannot be switched off any more (job 066: importNucleotide below 1 is refused), so the cell
             // starts with a full store and a one-step DNA copy: after about 25 steps the store is full again and
-            // nothing changes any more.
-            var data = Fixtures.With("importNucleotide = 40\nstartNucleotides = 100000\ndivideNucleotides = 1\nnucleusRate = 1000\nimportGlucose = 0\nimportAmino = 0\noxygenInflow = 0\nstartGlucose = 0\nstartAmino = 0\nupkeepAtp = 0\nvirusChance = 0\nfoodMin = 100\nfoodMax = 100\noxygenMin = 100\noxygenMax = 100");
+            // nothing changes any more. Job 067: no ATP either, so the store sends no shipment that would still be
+            // moving.
+            var data = Fixtures.With("importNucleotide = 40\nstartNucleotides = 100000\ndivideNucleotides = 1\nnucleusRate = 1000\nimportGlucose = 0\nimportAmino = 0\noxygenInflow = 0\nstartGlucose = 0\nstartAmino = 0\nstartAtp = 0\nupkeepAtp = 0\nvirusChance = 0\nfoodMin = 100\nfoodMax = 100\noxygenMin = 100\noxygenMax = 100");
             var s = new Session(data.NewGame(Difficulty.Normal, 1), 0);
             for (int i = 0; i < 5000 && !s.Done; i++) s.Tick(InputFrame.None);
             Assert.Equal(Outcome.Softlock, s.Outcome, "outcome");

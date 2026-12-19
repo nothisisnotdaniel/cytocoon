@@ -42,10 +42,12 @@ reference-profile: this Mac (Apple silicon), headless .NET 10 host: frameMs is t
   `playtest/replays/*.replay` inside Unity and fails if a checksum differs from the .NET host. Logs go to
   `build/logs/`. `CYTOCOON_UNITY` and `CYTOCOON_DOTNET` override where the runner finds Unity and `dotnet`.
 - `test`, `replay` and `bots` run the rules in the .NET host (`sim/`), without Unity. Bot policies: `random`
-  and `greedy` (both on normal), `random-<difficulty>`, `greedy-easy`, `greedy-normal`, `greedy-hard`. Bot runs
+  and `greedy` (both on normal), `random-<difficulty>`, `greedy-easy`, `greedy-normal`, `greedy-hard`, and `drift`,
+  `drift-easy`, `drift-normal`, `drift-hard` (greedy that builds only at auto spots and never lays a track). Bot runs
   stop at 30 minutes of game time (`timeout`). Each run also reports its `checksum`.
-- `record --seed <s> --policy <p> --out <file>` (a runner command, not a factory one) records a bot run as a
-  replay; `001-smoke.replay` is `record --seed 1 --policy greedy --out playtest/replays/001-smoke.replay`.
+- `record --seed <s> --policy <p> [--script F:HEX,...] --out <file>` (a runner command, not a factory one) records a
+  bot run as a replay; `--script` replaces the bot's input on the listed frames with packed inputs (hex, see
+  below). `001-smoke.replay` is `record --seed 5 --policy greedy --out playtest/replays/001-smoke.replay`.
 - `look-time [--runs N]` (a runner command, N 1..50, default 5) builds the mitochondrion model N times from
   `data/mitochondrion.txt` in the .NET host and prints one JSON line (`passes`, `runs`, `buildMsMedian`,
   `buildMsMax`, `shapeMsMedian`, `msPerPassMedian`, `placeMsMedian`, `builds`); it writes no files. The players log
@@ -58,15 +60,23 @@ reference-profile: this Mac (Apple silicon), headless .NET 10 host: frameMs is t
   (the first frame, close on the painted wall nearest the camera). Scene `nucleus`; moment `close` (the first
   frame, close on the middle of the painted nucleus). Scene `transporter`; moment `close` (the first frame, close
   on the first painted transporter beside the wall). Scene `er`; moment `close` (the first frame, close on the
-  starter ER). The OnGUI HUD is not in shots.
+  starter ER). Scene `tracks`; moments `laid` (the greedy normal seed-1 run on the step its third track is laid)
+  and `ghost` (that run on the first step a non-starter is under construction). The OnGUI HUD is not in shots.
 - `run` starts `build/macos/Cytocoon.app` (`build/windows/Cytocoon.exe` on Windows), building it first if missing.
-- In the game: keys 1-6 build (transporter, mitochondrion, ribosome, vacuole, lysosome, ER), G grows the
-  membrane by one room, Space pauses, Tab changes speed (1x, 2x, 3x). The mouse over a molecule row, a build
-  button or the Grow button shows its one-line explanation. N opens and closes the nucleus panel (so does a
-  click on the nucleus tag); V picks the vacuole gene and L the lysosome gene, also with the panel closed. A
-  vacuole or a lysosome can only be built after the nucleus has read its gene. An input is one byte, 0 to 9, one
-  action per step: 0 nothing, 1 to 6 build that organelle, 7 grow, 8 pick the vacuole gene, 9 pick the lysosome
-  gene; a replay with any other byte (10 or more) is refused. Replays of human games go to the player's `persistentDataPath/replays`.
+- In the game: keys 1-6 (or the build buttons) choose a kind to place (transporter, mitochondrion, ribosome,
+  vacuole, lysosome, ER; the same key again drops it), and a left click on the floor places it there; T chooses
+  the track tool, and a press on an organelle dragged to another lays a track; a right click (Ctrl + click on
+  macOS), X or Delete on a track removes it; Esc drops the choice. G grows the membrane by one room, Space pauses,
+  Tab changes speed (1x, 2x, 3x). The mouse over a molecule row, a button, an organelle or a track shows its
+  one-line explanation. N opens and closes the nucleus panel (so does a click on the nucleus tag); V picks the
+  vacuole gene and L the lysosome gene, also with the panel closed. A vacuole or a lysosome can only be built after
+  the nucleus has read its gene. Player actions wait in a queue (up to 32) and reach the rules one per step.
+- An input is 64 bits, one action per step. Bits 0 to 7 hold the code: 0 nothing, 1 to 6 build that organelle at
+  its auto spot, 7 grow, 8 pick the vacuole gene, 9 pick the lysosome gene, 10 place (kind in bits 8 to 15, x +
+  32768 and y + 32768 in rule units in bits 16 to 31 and 32 to 47), 11 lay a track and 12 remove one (the two
+  organelle ids in bits 16 to 31 and 32 to 47). Replays are `cytocoon-replay 2` (each token `count*hex`);
+  version 1 files (one-byte codes 0 to 9) still play. Rule units are world units × 100 on the floor. Replays of
+  human games go to the player's `persistentDataPath/replays`.
 
 ## Determinism rules
 

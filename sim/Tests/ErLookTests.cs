@@ -220,6 +220,8 @@ namespace Cytocoon.Sim.Tests
             parts.Add(new KeyValuePair<string, HudRect>("pause button", l.Pause));
             parts.Add(new KeyValuePair<string, HudRect>("speed button", l.Speed));
             for (int i = 0; i < l.Build.Length; i++) parts.Add(new KeyValuePair<string, HudRect>("build button " + (i + 1), l.Build[i]));
+            parts.Add(new KeyValuePair<string, HudRect>("track button", l.Track));   // job 067: the 7th button of the build row
+            parts.Add(new KeyValuePair<string, HudRect>("message box", l.Message));
             return parts;
         }
 
@@ -235,14 +237,20 @@ namespace Cytocoon.Sim.Tests
             }
         }
 
-        /// <summary>AC-19: at 1280×720 the six build buttons, the Grow button and the status box are inside the window, none overlaps another, and each build button is at least 170 px wide.</summary>
+        /// <summary>
+        /// AC-19: at 1280×720 the build buttons, the Grow button and the status box are inside the window and none
+        /// overlaps another. Job 067 changed this on purpose: the build row has seven buttons (the six kinds and Track),
+        /// each at least 150 px wide (job 067 AC-24), not 170.
+        /// </summary>
         [Test]
         public static void LayoutFitsAt1280x720()
         {
             var l = new HudLayout(1280f, 720f);
             Assert.Equal(6, l.Build.Length, "build buttons");
+            Assert.Equal(7, HudLayout.BuildRow, "the build row holds the six kinds and Track");
             InsideAndApart(l);
-            foreach (HudRect b in l.Build) Assert.True(b.W >= 170f, "a build button is " + b.W + " px wide");
+            foreach (HudRect b in l.Build) Assert.True(b.W >= 150f, "a build button is " + b.W + " px wide");
+            Assert.True(l.Track.W >= 150f, "the Track button is " + l.Track.W + " px wide");
             Assert.True(l.FontPx >= 18, "the HUD and tooltip text is at least 18 px, got " + l.FontPx);
             // six molecule rows with their icons, inside the status box, one under the other
             Assert.Equal(6, l.MoleculeRow.Length, "molecule rows");
