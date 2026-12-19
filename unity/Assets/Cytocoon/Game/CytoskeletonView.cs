@@ -43,7 +43,9 @@ namespace Cytocoon.Game
         readonly List<Track> drawnTracks = new List<Track>();
         readonly List<Group> pool = new List<Group>();
         readonly GameObject[] dashes = new GameObject[Dashes];
-        string trackKey = "";
+        long trackKey = -1;
+        /// <summary>Per drawn track: whether its rim shows the hover colour now.</summary>
+        readonly List<bool> trackHovered = new List<bool>();
 
         /// <summary>One pooled shipment: its molecules and the motor that carries them on a track.</summary>
         sealed class Group
@@ -282,9 +284,9 @@ namespace Cytocoon.Game
         /// <summary>Remakes the track meshes when the track set changed; gives the hovered track the hover rim.</summary>
         public void DrawTracks(Observation v, bool hovered, Track hoverTrack)
         {
-            var key = new System.Text.StringBuilder();
-            foreach (Track t in v.TrackList()) key.Append(t.A).Append('-').Append(t.B).Append(',');
-            string k = key.ToString();
+            // A cheap order-sensitive key of the track set: no garbage per frame (ids are below 65536).
+            long k = 17;
+            foreach (Track t in v.TrackList()) k = unchecked(k * 1000003L + ((long)t.A << 16 | (long)t.B));
             if (k != trackKey)
             {
                 trackKey = k;
@@ -292,6 +294,7 @@ namespace Cytocoon.Game
                 trackObjects.Clear();
                 trackTubes.Clear();
                 drawnTracks.Clear();
+                trackHovered.Clear();
                 Material[] tube = { mat(Ochre), mat(Cream), mat(Ink) };
                 foreach (Track t in v.TrackList())
                 {
@@ -306,6 +309,7 @@ namespace Cytocoon.Game
                     trackObjects.Add(go);
                     trackTubes.Add(r);
                     drawnTracks.Add(t);
+                    trackHovered.Add(false);
                     if (plain) continue;
                     // knotted feet at even spacing between the two ends
                     float len = Vector3.Distance(a, b);
@@ -327,9 +331,9 @@ namespace Cytocoon.Game
             for (int i = 0; i < trackTubes.Count; i++)
             {
                 bool on = hovered && drawnTracks[i].Joins(hoverTrack.A, hoverTrack.B);
-                Material[] m = trackTubes[i].sharedMaterials;
-                Material ink = on ? hover : mat(Ink);
-                if (m[2] != ink) trackTubes[i].sharedMaterials = new[] { m[0], m[1], ink };
+                if (on == trackHovered[i]) continue;   // materials change only when the hover does
+                trackHovered[i] = on;
+                trackTubes[i].sharedMaterials = new[] { mat(Ochre), mat(Cream), on ? hover : mat(Ink) };
             }
         }
 
