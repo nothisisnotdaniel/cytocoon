@@ -1,9 +1,11 @@
+using System.Globalization;
 using Cytocoon.Core;
 
 namespace Cytocoon.Look
 {
     /// <summary>
-    /// The words of the placeholder HUD that tell what the nucleus does (job 066), built in plain C# from the
+    /// The words of the placeholder HUD that tell what the nucleus does (job 066) and, since job 067, the place
+    /// preview, the track sac and tooltips, the construction percentage and the supply tooltip, built in plain C# from the
     /// <see cref="Observation"/> so the .NET host can test them; <c>Hud.cs</c> only draws them. State is always told
     /// in words and numbers, never by colour alone.
     /// </summary>
@@ -76,6 +78,123 @@ namespace Cytocoon.Look
         {
             if (v.DnaFull) return "DNA copied";
             return "DNA copy " + v.DnaPercent + " %" + (v.Reading != Kind.None ? ", waits for the " + Kinds.Label(v.Reading) + " gene" : "");
+        }
+
+        /// <summary>"Mitochondrion", "ER": a kind's name as the first word of a line.</summary>
+        public static string Name(Kind k)
+        {
+            string id = Kinds.Label(k);
+            return char.ToUpperInvariant(id[0]) + id.Substring(1);
+        }
+
+        /// <summary>A molecule's name inside a line: "amino acids", "ATP".</summary>
+        public static string Lower(Molecule m)
+        {
+            string n = Molecules.Name(m);
+            return m == Molecule.Atp ? n : n.ToLowerInvariant();
+        }
+
+        /// <summary>The two lines of the Track button (job 067): "T  Track" over its price per length.</summary>
+        public static string TrackButton(Observation v)
+        {
+            return "T  Track\n" + v.TrackAminoPerUnit + " amino acids per length";
+        }
+
+        /// <summary>
+        /// The sac of the place preview (job 067): the cost for an allowed spot ("Mitochondrion – 60 ATP, 15 amino
+        /// acids"), else the reason the rules give.
+        /// </summary>
+        public static string PlaceSac(Observation v, Kind k, PlaceResult r)
+        {
+            string name = Name(k);
+            switch (r.Reason)
+            {
+                case null: return name + " \u2013 " + v.CostAtp(k) + " ATP, " + v.CostAmino(k) + " amino acids";
+                case "locked": return name + ": locked, read gene " + GeneKey(k) + " in the nucleus";
+                case "no-room": return "No room: grow the membrane (G)";
+                case "short-atp": return "Needs " + v.CostAtp(k) + " ATP";
+                case "short-amino": return "Needs " + v.CostAmino(k) + " amino acids";
+                case "not-wall": return name + ": only at the wall";
+                case "nucleus": return name + ": too close to the nucleus";
+                case "wall": return name + ": too close to the wall";
+                case "crowded": return name + ": too close to the " + Kinds.Label(r.Other);
+                default: return name + ": no free spot";
+            }
+        }
+
+        /// <summary>
+        /// The sac of a track being drawn (job 067): its cost when allowed ("Track – 12 amino acids"), else the
+        /// reason the rules give for the track check.
+        /// </summary>
+        public static string TrackSac(string reason, int cost, int trackMax)
+        {
+            switch (reason)
+            {
+                case null: return "Track \u2013 " + cost + " amino acids";
+                case "nucleus": return "Track: the nucleus is in the way";
+                case "joined": return "Track: already joined";
+                case "short-amino": return "Track: needs " + cost + " amino acids";
+                case "too-many": return "Track: the cell has its most tracks (" + trackMax + ")";
+                case "same": return "Track: drag to another organelle";
+                default: return "Track: drag to an organelle";
+            }
+        }
+
+        /// <summary>A rule length in world units with one decimal: 310 gives "3.1".</summary>
+        public static string Length(int ruleLength)
+        {
+            return (ruleLength / 100.0).ToString("0.0", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>The tooltip of a laid track (job 067): "Track – 3.1 long · right click to remove (refund 6 amino acids)".</summary>
+        public static string TrackTip(Observation v, Track t)
+        {
+            return "Track \u2013 " + Length(t.Length) + " long \u00b7 right click to remove (refund " + v.TrackRefund(t.Cost) + " amino acids)";
+        }
+
+        /// <summary>The sac beside an organelle under construction: "62%".</summary>
+        public static string Construction(int percent) { return percent + "%"; }
+
+        /// <summary>
+        /// The tooltip of an organelle (job 067). A machine with stocks tells its supply and how each input comes:
+        /// "Ribosome – supply 64 %: amino acids drift, ATP on a track"; one under construction tells its percentage;
+        /// any other gives its name and the explanation of its kind.
+        /// </summary>
+        public static string OrganelleTip(Observation v, Organelle o)
+        {
+            string name = Name(o.Kind);
+            if (!o.Built) return name + " \u2013 being built, " + Construction(v.BuildPercent(o));
+            Molecule[] inputs = v.Inputs(o.Kind);
+            if (inputs.Length == 0) return Explain.Of(o.Kind);
+            var parts = new System.Text.StringBuilder();
+            foreach (Molecule m in inputs)
+            {
+                Route r = v.RouteTo(o.Id, m);
+                if (parts.Length > 0) parts.Append(", ");
+                parts.Append(Lower(m)).Append(r != null && r.HasTrack ? " on a track" : " drift");
+            }
+            return name + " \u2013 supply " + v.Supply(o.Id) + " %: " + parts;
+        }
+
+        /// <summary>The kind with this id ("mitochondrion", "er"), or None.</summary>
+        static Kind KindOf(string id)
+        {
+            foreach (Kind k in Kinds.All) if (Kinds.Id(k) == id) return k;
+            return Kind.None;
+        }
+
+        /// <summary>
+        /// The message of a queued placement the rules refused (job 067), from its place-blocked detail
+        /// ("mitochondrion crowded ribosome"): the same words as the preview sac; empty when the detail is not one.
+        /// </summary>
+        public static string PlaceBlocked(Observation v, string detail)
+        {
+            if (string.IsNullOrEmpty(detail)) return "";
+            string[] p = detail.Split(' ');
+            Kind k = KindOf(p[0]);
+            if (k == Kind.None || p.Length < 2) return "";
+            var r = new PlaceResult { Reason = p[1], Other = p.Length > 2 ? KindOf(p[2]) : Kind.None };
+            return PlaceSac(v, k, r);
         }
     }
 }

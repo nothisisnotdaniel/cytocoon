@@ -22,7 +22,8 @@ namespace Cytocoon.Sim.Tests
 
         static readonly InputFrame PickVacuole = InputFrame.Unpack(8), PickLysosome = InputFrame.Unpack(9);
 
-        static Game New(string lines, Difficulty d = Difficulty.Normal, ulong seed = 1) { return Fixtures.With(lines).NewGame(d, seed); }
+        /// <summary>A game whose starters are stocked (job 067), so their machines run each step as they ran from the store.</summary>
+        static Game New(string lines, Difficulty d = Difficulty.Normal, ulong seed = 1) { return Fixtures.Stocked(Fixtures.With(lines).NewGame(d, seed)); }
 
         static int Events(Game g, string type)
         {
@@ -653,7 +654,7 @@ namespace Cytocoon.Sim.Tests
             Assert.True(!view.NucleusIdle && view.Reading == Kind.None, "the copy is running");
             InputFrame plays = greedy.Decide(view);
             Assert.Equal(Kind.None, plays.Gene, "no viruses and the copy running: no gene pick");
-            Assert.Equal(GreedyPolicy.Want(view), plays.Build, "it builds what it wants instead");
+            Assert.Equal(GreedyPolicy.Want(view), plays.Place, "it places what it wants instead (job 067: at a spot)");
 
             // a gene is being read: no pick, with viruses or with the copy full
             foreach (byte code in new byte[] { 8, 9 })
@@ -692,13 +693,13 @@ namespace Cytocoon.Sim.Tests
                 }
         }
 
-        /// <summary>AC-16 for the other bot: random uses all ten input codes.</summary>
+        /// <summary>AC-16 for the other bot: random uses all input codes (job 067: thirteen, with place, track and remove-track).</summary>
         [Test]
         public static void RandomUsesTenCodes()
         {
             RunResult r = Runs.Bot("random", 1, Fixtures.Data, 30000, null, null);
-            var seen = new bool[InputFrame.MaxCode + 1];
-            foreach (byte b in r.Replay.Inputs) seen[b] = true;
+            var seen = new bool[InputFrame.RemoveTrackCode + 1];
+            foreach (ulong input in r.Replay.Inputs) seen[(int)(input & 0xFF)] = true;
             for (int b = 0; b < seen.Length; b++) Assert.True(seen[b], "the random bot sends code " + b);
         }
 
@@ -742,6 +743,7 @@ namespace Cytocoon.Sim.Tests
                 new KeyValuePair<string, HudRect>("pause", l.Pause), new KeyValuePair<string, HudRect>("speed", l.Speed)
             };
             for (int i = 0; i < l.Build.Length; i++) rest.Add(new KeyValuePair<string, HudRect>("build button " + (i + 1), l.Build[i]));
+            rest.Add(new KeyValuePair<string, HudRect>("the Track button", l.Track));   // job 067
             Assert.True(n.Tag.Inside(1280f, 720f), "the tag lies inside the window");
             Assert.True(n.Panel.Inside(1280f, 720f), "the panel lies inside the window");
             Assert.True(!n.Tag.Overlaps(n.Panel), "the panel is beside the tag");

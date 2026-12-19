@@ -34,3 +34,9 @@ makes these paintings; the factory never generates or downloads one.
 | unity/Assets/Art/Er.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
 | unity/Assets/Art/Er/Resources.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
 | unity/Assets/Art/Er/Resources/er-iso-v1.jpg.meta | code-drawn (Unity import settings) | own | asset-maker | 3005 |
+| unity/Assets/Art/Cytoskeleton.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Cytoskeleton/Resources.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Cytoskeleton/Resources/Ghost.shader | code-drawn (shader text) | own | asset-maker | 2277 |
+| unity/Assets/Art/Cytoskeleton/Resources/Ghost.shader.meta | code-drawn (Unity import settings) | own | asset-maker | 204 |
+| unity/Assets/Art/Cytoskeleton/Resources/Glow.shader | code-drawn (shader text) | own | asset-maker | 1512 |
+| unity/Assets/Art/Cytoskeleton/Resources/Glow.shader.meta | code-drawn (Unity import settings) | own | asset-maker | 204 |

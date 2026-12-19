@@ -89,3 +89,24 @@ lysosomeAtp = 50
 lysosomeAmino = 20
 erAtp = 50                   # (20..120)
 erAmino = 20                 # (5..60)
+
+# Placement, tracks and logistics (job 067). Spots and sizes are rule units: hundredths of a world unit from the
+# cell's centre (the cell's radius is 400). Every key is checked on load against the range in brackets.
+wallRadius = 344             # the circle the transporters stand on (300..380); the view's ring is 3.448 world units
+wallBand = 280               # a transporter click this far from the centre or farther snaps to the wall (200..wallRadius)
+nucleusRadius = 110          # the nucleus disc: no organelle and no track inside it (80..140)
+placeGap = 5                 # least free floor between two footprints, and to the nucleus or the transporter ring (0..30)
+transporterSize = 35         # footprint radii, at least the view's footprint of each kind (25..50)
+mitochondrionSize = 60       # (40..100); the view's mitochondrion is 0.6 (mitoScale 0.8)
+ribosomeSize = 22            # (15..50)
+vacuoleSize = 48             # (30..80)
+lysosomeSize = 30            # (20..60)
+erSize = 60                  # (40..95); the view's ER is 0.595 (erScale 0.85)
+buildFrames = 240            # steps an organelle is under construction (0..1800)
+parcelSteps = 120            # one shipment carries this many runs' worth of an input (30..600)
+diffuseFrames = 100          # steps per world unit of drift; above trackFrames (40..400)
+trackFrames = 15             # steps per world unit on a track (2..60)
+tripMaxFrames = 480          # the longest any trip takes; at most 4 x parcelSteps, so supply never falls below 25 % (120..4 x parcelSteps)
+trackAminoPerUnit = 4        # amino acids a track costs per world unit of length (1..20)
+trackRefundPercent = 50      # share of a track's cost given back on removal (0..100)
+trackMax = 40                # the most tracks a cell can have (8..80)

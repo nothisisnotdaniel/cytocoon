@@ -10,7 +10,7 @@ using Cytocoon.Look;
 namespace Cytocoon.Sim
 {
     /// <summary>
-    /// Headless host: `test`, `replay FILE`, `bots --seed S --runs N --policy P`, `record --seed S --policy P --out FILE`,
+    /// Headless host: `test`, `replay FILE`, `bots --seed S --runs N --policy P`, `record --seed S --policy P [--script F:HEX,...] --out FILE`,
     /// `look-time [--runs N]` (times the mitochondrion model build, job 054).
     /// Paths are relative to the game folder (the working directory, or --root). The last stdout line is JSON.
     /// </summary>
@@ -52,7 +52,7 @@ namespace Cytocoon.Sim
 
         public static GameData LoadData(string root) { return new GameData(File.ReadAllText(Path.Combine(DataDir(root), "tuning.txt"))); }
 
-        const string Usage = "usage: test | replay FILE | bots --seed S --runs N --policy P | record --seed S --policy P --out FILE | look-time [--runs N]";
+        const string Usage = "usage: test | replay FILE | bots --seed S --runs N --policy P | record --seed S --policy P [--script F:HEX,...] --out FILE | look-time [--runs N]";
 
         /// <summary>The fewest and most builds `look-time` makes.</summary>
         public const int LookTimeMinRuns = 1, LookTimeMaxRuns = 50;
@@ -206,10 +206,17 @@ namespace Cytocoon.Sim
                     int seed = Int(Opt(a, "--seed", "1"), "--seed");
                     string policy = Opt(a, "--policy", "greedy");
                     string output = Opt(a, "--out", null);
+                    string scriptText = Opt(a, "--script", null);
                     int max = Int(Opt(a, "--max-frames", Runs.BotMaxFrames.ToString(CultureInfo.InvariantCulture)), "--max-frames");
                     if (output == null) throw new UsageException("record needs --out FILE");
                     if (a.Count != 0) throw new UsageException("unknown arguments: " + string.Join(" ", a));
-                    RunResult r = BotRun(policy, seed, LoadData(root), max);
+                    SortedDictionary<int, InputFrame> script = null;
+                    if (scriptText != null)
+                    {
+                        try { script = ScriptedPolicy.Parse(scriptText); }
+                        catch (Exception e) when (e is FormatException || e is OverflowException) { throw new UsageException("--script: " + e.Message); }
+                    }
+                    RunResult r = BotRun(policy, seed, LoadData(root), max, script);
                     File.WriteAllText(Path.Combine(root, output), r.Replay.Write());
                     Console.WriteLine(r.ReplayJson());
                     return 0;
@@ -235,12 +242,12 @@ namespace Cytocoon.Sim
             }
         }
 
-        static RunResult BotRun(string policy, long seed, GameData data, int max)
+        static RunResult BotRun(string policy, long seed, GameData data, int max, SortedDictionary<int, InputFrame> script = null)
         {
             GC.Collect();
             Func<double> clock = () => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
             Func<double> memory = () => Environment.WorkingSet / (1024.0 * 1024.0);
-            return Runs.Bot(policy, unchecked((ulong)seed), data, max, clock, memory);
+            return Runs.Bot(policy, unchecked((ulong)seed), data, max, clock, memory, script);
         }
     }
 }

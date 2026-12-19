@@ -37,7 +37,8 @@ namespace Cytocoon.Look
     /// <summary>
     /// Where the placeholder HUD puts its parts in a window (job 065), in plain C# so the .NET host can test it:
     /// the status box top left (six molecule rows with an icon each, then the text lines), the Grow button under it,
-    /// pause and speed top right and the six build buttons along the bottom. Everything scales with the window's
+    /// pause and speed top right and the build row along the bottom: six build buttons and, since job 067, the
+    /// Track button, with a message box above it. Everything scales with the window's
     /// height (720 = 1) and the build buttons shrink to fit a narrow window. <c>Hud.cs</c> only draws it.
     /// </summary>
     public sealed class HudLayout
@@ -79,9 +80,34 @@ namespace Cytocoon.Look
             Pause = new HudRect(width - 250f * s, margin, 110f * s, 40f * s);
             Speed = new HudRect(width - 130f * s, margin, 120f * s, 40f * s);
             float gap = 8f * s, h = 64f * s;
-            float w = Math.Min(200f * s, (width - 2f * margin - gap * (Kinds.Count - 1)) / Kinds.Count);
-            float x0 = (width - (w * Kinds.Count + gap * (Kinds.Count - 1))) / 2f;
+            int n = BuildRow;
+            float w = Math.Min(200f * s, (width - 2f * margin - gap * (n - 1)) / n);
+            float x0 = (width - (w * n + gap * (n - 1))) / 2f;
             for (int i = 0; i < Kinds.Count; i++) Build[i] = new HudRect(x0 + i * (w + gap), height - h - margin, w, h);
+            Track = new HudRect(x0 + Kinds.Count * (w + gap), height - h - margin, w, h);
+            float messageW = Math.Min(720f * s, width - 2f * margin), messageH = 36f * s;
+            Message = new HudRect((width - messageW) / 2f, Track.Y - gap - messageH, messageW, messageH);
+        }
+
+        /// <summary>The buttons of the build row: the six kinds and the Track button (job 067).</summary>
+        public const int BuildRow = Kinds.Count + 1;
+
+        /// <summary>The Track button, the seventh of the build row (job 067).</summary>
+        public readonly HudRect Track;
+
+        /// <summary>The message box above the build row: a queued placement refused, a full queue (job 067).</summary>
+        public readonly HudRect Message;
+
+        /// <summary>
+        /// Where a sac of the given size goes for a pointer at (px, py) (job 067: the place preview and the track
+        /// sac): above and right of the pointer, moved to stay inside the window.
+        /// </summary>
+        public HudRect Sac(float px, float py, float w, float h)
+        {
+            float x = px + 14f * Scale, y = py - h - 14f * Scale;
+            if (x + w > Width) x = px - w - 14f * Scale;
+            if (y < 0f) y = py + 24f * Scale;
+            return Kept(x, y, Math.Min(w, Width), Math.Min(h, Height));
         }
 
         /// <summary>A rectangle of the given size at (x, y), moved to lie fully inside the window.</summary>
@@ -136,7 +162,7 @@ namespace Cytocoon.Look
             float x = px + 16f * Scale, y = py + 20f * Scale;
             if (x + w > Width) x = Width - w;
             if (y + h > Height) y = py - h - 8f * Scale;
-            return new HudRect(Math.Max(0f, x), Math.Max(0f, y), w, h);
+            return Kept(x, y, Math.Min(w, Width), Math.Min(h, Height));
         }
     }
 }

@@ -25,7 +25,27 @@ namespace Cytocoon.Sim.Tests
         static int GrowCost { get { return T.GrowLipids * Game.Milli; } }
         static int DivideCost { get { return T.DivideLipids * Game.Milli; } }
 
-        static Game New(string lines, Difficulty d = Difficulty.Normal) { return Fixtures.With(lines).NewGame(d, 1); }
+        /// <summary>A game whose starters are stocked (job 067), so their machines run each step as they ran from the store.</summary>
+        static Game New(string lines, Difficulty d = Difficulty.Normal) { return Fixtures.Stocked(Fixtures.With(lines).NewGame(d, 1)); }
+
+        /// <summary>The first organelle of a kind (job 067: machines run from its own stock).</summary>
+        static Organelle First(Game g, Kind k)
+        {
+            foreach (Organelle o in g.Organelles) if (o.Kind == k) return o;
+            throw new InvalidOperationException("no " + Kinds.Id(k));
+        }
+
+        /// <summary>Sets one input stock of every organelle of a kind.</summary>
+        static void SetStock(Game g, Kind k, Molecule m, int value)
+        {
+            for (int i = 0; i < g.Organelles.Count; i++)
+            {
+                Organelle o = g.Organelles[i];
+                if (o.Kind != k) continue;
+                o.SetStock(m, value);
+                g.Organelles[i] = o;
+            }
+        }
 
         static int Events(Game g, string type)
         {
@@ -62,25 +82,29 @@ namespace Cytocoon.Sim.Tests
                 Assert.True(Regex.IsMatch(Fixtures.TuningText, "(?m)^" + key + "\\s*="), "tuning.txt has the key " + key);
         }
 
-        /// <summary>AC-2: an ER turns glucose and ATP into lipids, or does nothing at all.</summary>
+        /// <summary>AC-2: an ER turns glucose and ATP into lipids, or does nothing at all (job 067: from its own stock).</summary>
         [Test]
         public static void ErStep()
         {
             Game g = New(OnlyEr);
             Tuning t = g.Tuning;
-            int glu = g.Glucose, atp = g.Atp, lip = g.Lipids;
+            Organelle er = First(g, Kind.Er);
+            int lip = g.Lipids;
             g.Step(InputFrame.None);
-            Assert.Equal(glu - t.ErUseGlucose, g.Glucose, "glucose used");
-            Assert.Equal(atp - t.ErUseAtp, g.Atp, "ATP used");
+            Assert.Equal(er.StockGlucose - t.ErUseGlucose, First(g, Kind.Er).StockGlucose, "glucose used");
+            Assert.Equal(er.StockAtp - t.ErUseAtp, First(g, Kind.Er).StockAtp, "ATP used");
             Assert.Equal(lip + t.ErMakeLipid, g.Lipids, "lipids made");
 
-            foreach (string shortOf in new[] { "startGlucose = 5", "startAtp = 30", "startLipids = 100000" })
+            foreach (string shortOf in new[] { "glucose", "atp", "startLipids = 100000" })
             {
-                Game h = New(OnlyEr + shortOf);
-                glu = h.Glucose; atp = h.Atp; lip = h.Lipids;
+                Game h = New(OnlyEr + (shortOf.StartsWith("start", StringComparison.Ordinal) ? shortOf : ""));
+                if (shortOf == "glucose") SetStock(h, Kind.Er, Molecule.Glucose, t.ErUseGlucose - 1);
+                if (shortOf == "atp") SetStock(h, Kind.Er, Molecule.Atp, t.ErUseAtp - 1);
+                er = First(h, Kind.Er);
+                lip = h.Lipids;
                 h.Step(InputFrame.None);
-                Assert.Equal(glu, h.Glucose, shortOf + ": glucose unchanged");
-                Assert.Equal(atp, h.Atp, shortOf + ": ATP unchanged");
+                Assert.Equal(er.StockGlucose, First(h, Kind.Er).StockGlucose, shortOf + ": glucose unchanged");
+                Assert.Equal(er.StockAtp, First(h, Kind.Er).StockAtp, shortOf + ": ATP unchanged");
                 Assert.Equal(lip, h.Lipids, shortOf + ": lipids unchanged");
             }
             Game two = New(OnlyEr + "startErs = 2");
@@ -128,31 +152,31 @@ namespace Cytocoon.Sim.Tests
         {
             Game g = New(OnlyRibosome + "divideProteins = 50");
             Tuning t = g.Tuning;
-            int amino = g.Amino, atp = g.Atp;
+            Organelle ribo = First(g, Kind.Ribosome);
             g.Step(InputFrame.None);
             Assert.Equal(t.RiboProtein, g.Proteins, "proteins after one step");
-            Assert.Equal(amino - t.RiboAmino, g.Amino, "amino used");
-            Assert.Equal(atp - t.RiboAtp, g.Atp, "ATP used");
+            Assert.Equal(ribo.StockAmino - t.RiboAmino, First(g, Kind.Ribosome).StockAmino, "amino used");
+            Assert.Equal(ribo.StockAtp - t.RiboAtp, First(g, Kind.Ribosome).StockAtp, "ATP used");
             g.Step(InputFrame.None);
             g.Step(InputFrame.None);
             Assert.Equal(50, g.Proteins, "proteins stop at divideProteins (clamped)");
-            amino = g.Amino; atp = g.Atp;
+            ribo = First(g, Kind.Ribosome);
             for (int i = 0; i < 100; i++) g.Step(InputFrame.None);
             Assert.Equal(50, g.Proteins, "proteins stay at divideProteins");
-            Assert.Equal(amino, g.Amino, "a stopped ribosome uses no amino acids");
-            Assert.Equal(atp, g.Atp, "a stopped ribosome uses no ATP");
+            Assert.Equal(ribo.StockAmino, First(g, Kind.Ribosome).StockAmino, "a stopped ribosome uses no amino acids");
+            Assert.Equal(ribo.StockAtp, First(g, Kind.Ribosome).StockAtp, "a stopped ribosome uses no ATP");
             Assert.Equal(0, g.Divisions, "no lipids, no division");
 
             const string onlyMito = Quiet + NoImport + "startRibosomes = 0\nupkeepAtp = 0\noxygenInflow = 0\nstartLipids = 100000\n";
             Game full = New(onlyMito + "startAtp = 100000");
-            int glu = full.Glucose, oxy = full.Oxygen;
+            int glu = First(full, Kind.Mitochondrion).StockGlucose, oxy = full.Oxygen;
             full.Step(InputFrame.None);
-            Assert.Equal(glu, full.Glucose, "ATP at storage: no glucose used");
+            Assert.Equal(glu, First(full, Kind.Mitochondrion).StockGlucose, "ATP at storage: no glucose used");
             Assert.Equal(oxy, full.Oxygen, "ATP at storage: no oxygen used");
             Assert.Equal(full.Storage, full.Atp, "ATP stays at storage");
             Game room = New(onlyMito + "startAtp = 50000");
             room.Step(InputFrame.None);
-            Assert.Equal(glu - room.Tuning.MitoGlucose, room.Glucose, "below storage: glucose burnt");
+            Assert.Equal(glu - room.Tuning.MitoGlucose, First(room, Kind.Mitochondrion).StockGlucose, "below storage: glucose burnt");
             Assert.Equal(oxy - room.Tuning.MitoOxygen, room.Oxygen, "below storage: oxygen used");
             Assert.Equal(50000 + room.Tuning.MitoAtp, room.Atp, "below storage: ATP made");
         }
@@ -238,15 +262,27 @@ namespace Cytocoon.Sim.Tests
         [Test]
         public static void BuildingAnEr()
         {
-            Game g = New(Quiet), twin = New(Quiet);
+            // Job 067: with buildFrames 0 the new ER is built on its step. Its stock is empty, so the store sends it a
+            // parcel of glucose and one of ATP and it makes nothing yet, but it pays upkeep.
+            Game g = New(Quiet + Fixtures.Instant), twin = New(Quiet + Fixtures.Instant);
             Tuning t = g.Tuning;
             g.Step(InputFrame.Unpack(6));
             twin.Step(InputFrame.None);
             Assert.Equal(2, g.Count(Kind.Er), "a second ER");
+            Assert.Equal(2, g.Built(Kind.Er), "built at once");
             Assert.Equal("er", Detail(g, "build"), "build event with detail er");
-            Assert.Equal(twin.Atp - t.CostAtp[(int)Kind.Er] * Game.Milli - t.ErUseAtp - t.UpkeepAtp, g.Atp, "erAtp paid (and the new ER works and pays upkeep)");
+            Assert.Equal(twin.Atp - t.CostAtp[(int)Kind.Er] * Game.Milli - g.Parcel(Kind.Er, Molecule.Atp) - t.UpkeepAtp, g.Atp, "erAtp paid, a parcel of ATP sent, and the new ER pays upkeep");
             Assert.Equal(twin.Amino - t.CostAmino[(int)Kind.Er] * Game.Milli, g.Amino, "erAmino paid");
-            Assert.Equal(twin.Lipids + t.ErMakeLipid, g.Lipids, "the new ER makes lipids");
+            Assert.Equal(twin.Glucose - g.Parcel(Kind.Er, Molecule.Glucose), g.Glucose, "a parcel of glucose sent");
+            Assert.Equal(twin.Lipids, g.Lipids, "the new ER has no stock yet");
+            Assert.Equal(2, g.Shipments.Count, "two shipments on their way");
+
+            // with the shipped construction time the ER pays its cost but no upkeep until it is built
+            Game slow = New(Quiet), slowTwin = New(Quiet);
+            slow.Step(InputFrame.Unpack(6));
+            slowTwin.Step(InputFrame.None);
+            Assert.Equal(1, slow.Built(Kind.Er), "under construction");
+            Assert.Equal(slowTwin.Atp - t.CostAtp[(int)Kind.Er] * Game.Milli, slow.Atp, "cost paid, no upkeep yet");
 
             Game full = New(Quiet + "spaceBase = 4\nspaceMax = 4");
             full.Step(new InputFrame(Kind.Er));
@@ -264,7 +300,7 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(1, div.Divisions, "divided");
             Assert.Equal(room, div.Space, "a division adds no room");
 
-            Game hurt = New("startAtp = 100000\nimportGlucose = 0\nstartGlucose = 0\nvirusChance = 0");
+            Game hurt = Fixtures.With("startAtp = 100000\nimportGlucose = 0\nstartGlucose = 0\nvirusChance = 0").NewGame(Difficulty.Normal, 1);   // not stocked: it starves
             hurt.Step(new InputFrame(Kind.Er));
             hurt.Step(InputFrame.GrowMembrane);
             Assert.Equal(2, hurt.Count(Kind.Er), "built an ER");
@@ -402,11 +438,13 @@ namespace Cytocoon.Sim.Tests
             Assert.True(greedy.Decide(new Observation(rich)).Grow, "room full and lipids = growLipids + divideLipids: grow");
             Game thin = New(fullRoom + "startLipids = " + (GrowCost + DivideCost - 1000));
             Assert.True(new Observation(thin).CanGrow, "it could grow");
-            Assert.Equal((byte)0, greedy.Decide(new Observation(thin)).Pack(), "but lipids below growLipids + divideLipids: wait");
+            InputFrame waits = greedy.Decide(new Observation(thin));
+            Assert.True(!waits.Grow && waits.Place == Kind.None && waits.Build == Kind.None, "but lipids below growLipids + divideLipids: no grow, no build (job 067: a track at most)");
             Game open = New(Quiet + "startLipids = 90000");
             Assert.True(!greedy.Decide(new Observation(open)).Grow, "room left: it does not grow");
             Game atMost = New(Quiet + "spaceBase = 4\nspaceMax = 4\nstartLipids = 90000");
-            Assert.Equal((byte)0, greedy.Decide(new Observation(atMost)).Pack(), "room at the most: wait");
+            InputFrame most = greedy.Decide(new Observation(atMost));
+            Assert.True(!most.Grow && most.Place == Kind.None && most.Build == Kind.None, "room at the most: no grow, no build (job 067: a track at most)");
 
             const string balanced = Quiet + "startTransporters = 3\nstartMitochondria = 2\nstartRibosomes = 2\nspaceBase = 12\nspaceMax = 20\nstartLipids = 0\n";
             Game waiting = New(balanced + "divideProteins = 40");
@@ -415,7 +453,8 @@ namespace Cytocoon.Sim.Tests
             Assert.True(view.WaitingForLipids, "waiting for lipids");
             Assert.Equal(Kind.Er, GreedyPolicy.Want(view), "waiting with fewer ERs than ribosomes: an ER");
             while (waiting.Frame % GreedyPolicy.DecideFrames != 0) waiting.Step(InputFrame.None);
-            Assert.Equal(Kind.Er, greedy.Decide(view).Build, "and it builds one");
+            InputFrame builds = greedy.Decide(view);
+            Assert.True(builds.Place == Kind.Er || builds.IsTrack, "and it places one, or first lays a track to a machine short of supply (job 067)");
             Game even = New(balanced + "divideProteins = 40\nstartErs = 2");
             even.Step(InputFrame.None);
             Assert.True(even.WaitingForLipids, "waiting for lipids");

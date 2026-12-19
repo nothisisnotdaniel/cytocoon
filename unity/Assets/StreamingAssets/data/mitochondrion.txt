@@ -3,7 +3,7 @@
 # job 049 (050 for hullSmoothRings and endCapRings, 054 for shapePasses) and are checked on load; on any error the game logs one warning and draws the old ochre capsule.
 
 # --- Tunables
-mitoScale = 1.0            # size of each mitochondrion relative to its slot (0.5..2.0)
+mitoScale = 0.8            # size of each mitochondrion relative to its slot (0.5..2.0)
 length = 1.5               # hull length, world units; the cell radius is 4 (0.8..2.5)
 halfWidth = 0.4            # hull half width (0.2..0.7)
 heightRatio = 0.72         # hull height over width (0.4..1.0)

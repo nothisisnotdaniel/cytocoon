@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Cytocoon.Core;
 using Cytocoon.Look;
@@ -9,15 +10,14 @@ namespace Cytocoon.Game
     /// Draws what the player sees (an <see cref="Observation"/>) as simple 3D shapes under the fixed isometric
     /// camera: the painted membrane wall and floor of job 058 (<see cref="PaintedMembrane"/>, or a ring of membrane
     /// beads on a floor cylinder when that look cannot load), the painted nucleus of job 059
-    /// (<see cref="PaintedNucleus"/>, or the old rose sphere when that look cannot load), one shape per organelle (transporters
-    /// are the painted machines of job 060, <see cref="PaintedTransporter"/>, or the old plum cylinders when that look
-    /// cannot load; both stand on the floor beside the wall at <see cref="TransporterLook.Place"/>, and every other
-    /// organelle and virus stays inside that ring through <see cref="TransporterLook.SlotRadius"/>, job 062), viruses
-    /// as dark cubes and finished
-    /// divisions as small daughter cells. Placeholder look from the adapter job in the ART.md palette; the art
-    /// jobs replace it. Mitochondria are the painted proxy of job 049 (<see cref="PaintedMito"/>, one
-    /// <see cref="MitoProjector"/> each), or the old capsule when that look cannot load. Floats live only here;
-    /// it never changes the game state.
+    /// (<see cref="PaintedNucleus"/>, or the old rose sphere when that look cannot load), and one shape per organelle
+    /// standing at its rule spot (job 067: rule (x, y) is world (x / 100, floor, y / 100)): the painted transporter
+    /// of job 060, mitochondrion of job 049 and ER of job 065, or their fallbacks, and placeholder spheres for the
+    /// rest. An organelle under construction is its translucent ghost (the ghost material, no painting). The hover
+    /// preview of the chosen kind, the placements waiting in the input queue, the ghost track of a drag, the tracks
+    /// and the molecules on the move (<see cref="CytoskeletonView"/>) come from job 067. Viruses are dark cubes inside
+    /// the transporter ring and finished divisions small daughter cells. Floats live only here; it never changes the
+    /// game state.
     /// </summary>
     public sealed class CellView
     {
@@ -43,6 +43,14 @@ namespace Cytocoon.Game
         readonly TransporterRing ring;
         string organelleKey = "", virusKey = "";
         int daughterCount = -1;
+        readonly CytoskeletonView cyto;
+        readonly Material ghost, hatched;
+        Vec3 firstTransporter;
+        readonly GameObject[] previews = new GameObject[Kinds.Count + 1];
+        readonly Vector3[] previewBase = new Vector3[Kinds.Count + 1];
+        readonly bool[] previewHatched = new bool[Kinds.Count + 1];
+        readonly List<GameObject> waiting = new List<GameObject>();
+        string waitingKey = "";
 
         static Color Hex(int rgb) { return new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255); }
 
@@ -79,14 +87,84 @@ namespace Cytocoon.Game
                                         membrane != null ? 0f : FallbackFloorTop,
                                         transporter != null ? transporter.Data.MachineRadius : CylinderRadius,
                                         PaintedTransporter.Data);
+            // job 067: tracks and molecules on the move, the ghost materials, and one hover-preview ghost per kind
+            cyto = new CytoskeletonView(Root.transform, Mat, FloorTop);
+            ghost = cyto.Ghost(false);
+            hatched = cyto.Ghost(true);
+            foreach (Kind k in Kinds.All)
+            {
+                GameObject g = MakeShape(k, 0, 0f, 0f, true);
+                g.name = "preview " + Kinds.Id(k);
+                previewBase[(int)k] = g.transform.localPosition;
+                g.SetActive(false);
+                previews[(int)k] = g;
+            }
+        }
+
+        /// <summary>The spots of the placements still waiting in the queue, with their kind (the HUD writes "waiting" there).</summary>
+        public readonly List<InputFrame> WaitingPlaces = new List<InputFrame>();
+
+        /// <summary>The hover preview, the waiting placements and the ghost track of the player's input.</summary>
+        void DrawPlayer(Observation v, PlatformInput input)
+        {
+            Kind chosen = input != null && input.OnFloor && !v.Over ? input.Chosen : Kind.None;
+            foreach (Kind k in Kinds.All)
+            {
+                GameObject g = previews[(int)k];
+                if (k != chosen)
+                {
+                    if (g.activeSelf) g.SetActive(false);
+                    continue;
+                }
+                PlaceResult r = Pick.Preview(v, k, input.Floor.X, input.Floor.Y, input.Queue.Waiting);
+                Vec3 at = RuleSpace.World(r.X, r.Y, 0f);
+                g.transform.localPosition = previewBase[(int)k] + new Vector3(at.X, 0f, at.Z);
+                if (previewHatched[(int)k] != !r.Allowed)
+                {
+                    previewHatched[(int)k] = !r.Allowed;
+                    Ghosted(g, r.Allowed ? ghost : hatched);
+                }
+                if (!g.activeSelf) g.SetActive(true);
+            }
+            WaitingPlaces.Clear();
+            var key = new System.Text.StringBuilder();
+            if (input != null)
+                foreach (InputFrame f in input.Queue.Waiting)
+                    if (f.Place != Kind.None)
+                    {
+                        PlaceResult at = v.SpotCheck(f.Place, f.X, f.Y);
+                        WaitingPlaces.Add(InputFrame.PlaceAt(f.Place, at.X, at.Y));
+                        key.Append((int)f.Place).Append(':').Append(at.X).Append(',').Append(at.Y).Append(';');
+                    }
+            if (key.ToString() != waitingKey)
+            {
+                waitingKey = key.ToString();
+                foreach (GameObject g in waiting) Kill(g);
+                waiting.Clear();
+                foreach (InputFrame f in WaitingPlaces)
+                {
+                    GameObject g = MakeShape(f.Place, 0, f.X, f.Y, true);
+                    g.name = "waiting " + Kinds.Id(f.Place);
+                    waiting.Add(g);
+                }
+            }
+            bool drag = input != null && input.DragFrom != 0 && input.Dragging;
+            Organelle from, to;
+            if (drag && v.Find(input.DragFrom, out from))
+            {
+                float bx = input.Floor.X, by = input.Floor.Y;
+                if (input.HoverOrganelle != 0 && v.Find(input.HoverOrganelle, out to)) { bx = to.X; by = to.Y; }
+                cyto.DrawGhostTrack(input.OnFloor, from.X, from.Y, bx, by);
+            }
+            else cyto.DrawGhostTrack(false, 0f, 0f, 0f, 0f);
         }
 
         /// <summary>Destroys an object, also in edit mode (the editor's shot command draws without playing).</summary>
-        static void Kill(Object o)
+        static void Kill(UnityEngine.Object o)
         {
             if (o == null) return;
-            if (Application.isPlaying) Object.Destroy(o);
-            else Object.DestroyImmediate(o);
+            if (Application.isPlaying) UnityEngine.Object.Destroy(o);
+            else UnityEngine.Object.DestroyImmediate(o);
         }
 
         /// <summary>The first mitochondrion drawn (null when there is none or the painted look is off).</summary>
@@ -138,14 +216,14 @@ namespace Cytocoon.Game
         const float BeadSize = 0.55f, FallbackFloorTop = 0.05f;
 
         /// <summary>The fallback transporter's radius: a cylinder primitive (radius 0.5) scaled by 0.45.</summary>
-        const float CylinderRadius = 0.225f;
+        const float CylinderRadius = Footprints.Cylinder;
 
         /// <summary>
         /// Half the widest horizontal size of the shapes on the floor slots (job 062): the ribosome at the top of its
         /// pulse, the vacuole, the lysosome (and any other sphere placeholder), the capsule fallback of the
         /// mitochondrion, and the virus cube.
         /// </summary>
-        const float RibosomeFootprint = 0.22f, VacuoleFootprint = 0.475f, SphereFootprint = 0.3f, CapsuleFootprint = 0.7f, VirusFootprint = 0.35f;
+        const float RibosomeFootprint = Footprints.Ribosome, VacuoleFootprint = Footprints.Vacuole, SphereFootprint = Footprints.Sphere, CapsuleFootprint = Footprints.Capsule, VirusFootprint = Footprints.Virus;
 
         /// <summary>The radius the viruses sat on before job 062; capped like a floor slot.</summary>
         const float VirusRadius = 3.1f;
@@ -157,15 +235,15 @@ namespace Cytocoon.Game
         public bool PaintedTransporterOn { get { return transporter != null; } }
 
         /// <summary>
-        /// The world point of the `transporter close` shot: on the first transporter's axis (ring place 0, on the far
-        /// side of the cell, so the wall's inner face and rim are behind it), half its height above its base on the
+        /// The world point of the `transporter close` shot: on the first transporter's axis (its rule spot, job 067),
+        /// half its height above its base on the
         /// floor; and that shot's orthographic size (closeUpSize). Only when the painted transporter is on.
         /// </summary>
         public Vector3 TransporterCloseUpPoint
         {
             get
             {
-                Vec3 b = TransporterLook.Place(0, ring);
+                Vec3 b = firstTransporter;
                 float h = transporter != null ? transporter.Top / 2f : TransporterHeight / 2f;
                 return Root.transform.TransformPoint(new Vector3(b.X, b.Y + h, b.Z));
             }
@@ -194,7 +272,7 @@ namespace Cytocoon.Game
         public float ErCloseUpSize { get { return er != null ? er.Data.CloseUpSize : 0f; } }
 
         /// <summary>The fallback ER: three flat plum cylinders, each narrower than the one below; its floor radius and its height.</summary>
-        const float ErFallbackFootprint = 0.5f, ErFallbackHeight = 0.36f;
+        const float ErFallbackFootprint = Footprints.ErFallback, ErFallbackHeight = 0.36f;
 
         /// <summary>The plum stack of three flat cylinders drawn when the painted ER cannot load, its axis at (x, z) on the floor.</summary>
         GameObject ErFallback(Vector3 slot)
@@ -267,22 +345,90 @@ namespace Cytocoon.Game
             cam.farClipPlane = 100f;
         }
 
-        /// <summary>
-        /// The floor slot i of a shape that reaches footprint from its centre: its angle and height as ever, its radius
-        /// capped so the shape stays inside the transporter ring (job 062).
-        /// </summary>
-        Vector3 Slot(int i, float footprint)
+        /// <summary>The height of the floor's top: the painted floor's 0, or the fallback cylinder's top.</summary>
+        public float FloorTop { get { return membrane != null ? 0f : FallbackFloorTop; } }
+
+        /// <summary>The world point of a rule spot on the floor, up above it (rule (x, y) is world (x / 100, floor, y / 100)).</summary>
+        public Vector3 RuleWorld(float x, float y, float up)
         {
-            float a = i * 2.39996f;
-            float r = TransporterLook.SlotRadius(1.6f + 1.9f * Mathf.Sqrt((i % 24 + 0.5f) / 24f), footprint, ring);
-            return new Vector3(Mathf.Cos(a) * r, 0.35f, Mathf.Sin(a) * r);
+            Vec3 p = RuleSpace.World(x, y, FloorTop + up);
+            return Root.transform.TransformPoint(new Vector3(p.X, p.Y, p.Z));
         }
 
-        /// <summary>Draws the view; alpha (0..1) is how far the clock is into the next fixed step, for smooth motion.</summary>
-        public void Draw(Observation v, double alpha)
+        /// <summary>
+        /// One shape of a kind standing on rule spot (x, y): the painted machine where its look loaded, else the
+        /// placeholder. A ghost (under construction, the hover preview, a waiting placement) gets the ghost material on
+        /// every part and no painting.
+        /// </summary>
+        GameObject MakeShape(Kind k, int id, float x, float y, bool asGhost)
+        {
+            Vec3 p = RuleSpace.World(x, y, FloorTop);
+            GameObject go;
+            switch (k)
+            {
+                case Kind.Transporter:
+                    if (transporter != null) go = PaintedTransporter.Create(Root.transform, p);
+                    else go = Shape(PrimitiveType.Cylinder, Plum, new Vector3(p.X, p.Y + TransporterHeight / 2f, p.Z), new Vector3(CylinderRadius * 2f, TransporterHeight / 2f, CylinderRadius * 2f));
+                    break;
+                case Kind.Mitochondrion:
+                    if (look != null && !asGhost) go = PaintedMitochondrion(id, new Vector3(p.X, 0f, p.Z));
+                    else if (look != null)
+                    {
+                        // the painted mitochondrion's mesh without its projector: a ghost has no painting
+                        InstancePose pose = MitoLook.Pose(look.Data, id, 0.0, p.X, 0.02f, p.Z);
+                        go = new GameObject();
+                        go.transform.SetParent(Root.transform, false);
+                        go.transform.localPosition = new Vector3(pose.Origin.X, pose.Origin.Y, pose.Origin.Z);
+                        go.transform.localRotation = Quaternion.Euler(0f, pose.YawDeg, 0f);
+                        go.transform.localScale = Vector3.one * pose.Scale;
+                        go.AddComponent<MeshFilter>().sharedMesh = PaintedMito.Mesh;
+                        go.AddComponent<MeshRenderer>();
+                    }
+                    else
+                    {
+                        go = Shape(PrimitiveType.Capsule, Ochre, new Vector3(p.X, 0.35f, p.Z), new Vector3(0.6f, 0.7f, 0.6f));
+                        go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    }
+                    break;
+                case Kind.Er:
+                    go = er != null ? PaintedEr.Create(Root.transform, p.X, p.Z) : ErFallback(new Vector3(p.X, 0f, p.Z));
+                    break;
+                case Kind.Ribosome: go = Shape(PrimitiveType.Sphere, Rose, new Vector3(p.X, 0.35f, p.Z), Vector3.one * 0.4f); break;
+                case Kind.Vacuole: go = Shape(PrimitiveType.Sphere, Water, new Vector3(p.X, 0.35f, p.Z), Vector3.one * 0.95f); break;
+                default: go = Shape(PrimitiveType.Sphere, Plum, new Vector3(p.X, 0.35f, p.Z), Vector3.one * 0.6f); break;
+            }
+            if (asGhost) Ghosted(go, ghost);
+            return go;
+        }
+
+        /// <summary>Puts a material on every renderer of a shape and drops its painting.</summary>
+        static void Ghosted(GameObject go, Material m)
+        {
+            foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = new Material[Math.Max(1, r.sharedMaterials.Length)];
+                for (int i = 0; i < mats.Length; i++) mats[i] = m;
+                r.sharedMaterials = mats;
+                r.SetPropertyBlock(null);
+            }
+        }
+
+        /// <summary>The organelles drawn under construction, with their rule spot and percentage (the HUD draws their sacs).</summary>
+        public readonly List<Organelle> UnderConstruction = new List<Organelle>();
+
+        /// <summary>
+        /// Draws the view; alpha (0..1) is how far the clock is into the next fixed step, for smooth motion. The
+        /// player's input (may be null) gives the hover preview, the waiting placements, the ghost track and the hovered
+        /// track.
+        /// </summary>
+        public void Draw(Observation v, double alpha, PlatformInput input = null)
         {
             var list = new List<Organelle>(v.OrganelleList());
-            string key = list.Count + ":" + (list.Count > 0 ? list[list.Count - 1].Id : 0) + ":" + (list.Count > 0 ? list[0].Id : 0);
+            var keyText = new System.Text.StringBuilder();
+            foreach (Organelle o in list) keyText.Append(o.Id).Append(o.Built ? '+' : '-').Append(',');
+            string key = keyText.ToString();
+            UnderConstruction.Clear();
+            foreach (Organelle o in list) if (!o.Built) UnderConstruction.Add(o);
             if (key != organelleKey)
             {
                 organelleKey = key;
@@ -291,44 +437,25 @@ namespace Cytocoon.Game
                 mitos.Clear();
                 organelleKinds.Clear();
                 firstEr = null;
-                int slot = 0, place = 0;
+                bool anyTransporter = false;
                 foreach (Organelle o in list)
                 {
-                    GameObject go;
-                    switch (o.Kind)
+                    // every organelle stands at its rule spot (job 067); one under construction is its ghost
+                    GameObject go = MakeShape(o.Kind, o.Id, o.X, o.Y, !o.Built);
+                    if (o.Kind == Kind.Er && o.Built && firstEr == null) firstEr = go;
+                    if (o.Kind == Kind.Transporter && !anyTransporter)
                     {
-                        case Kind.Transporter:
-                        {
-                            Vec3 at = TransporterLook.Place(place++, ring);
-                            if (transporter != null) go = PaintedTransporter.Create(Root.transform, at);
-                            else go = Shape(PrimitiveType.Cylinder, Plum, new Vector3(at.X, at.Y + TransporterHeight / 2f, at.Z), new Vector3(CylinderRadius * 2f, TransporterHeight / 2f, CylinderRadius * 2f));
-                            break;
-                        }
-                        case Kind.Mitochondrion:
-                            if (look != null) go = PaintedMitochondrion(o.Id, Slot(slot++, look.Data.Length / 2f * look.Data.MitoScale));
-                            else
-                            {
-                                go = Shape(PrimitiveType.Capsule, Ochre, Slot(slot++, CapsuleFootprint), new Vector3(0.6f, 0.7f, 0.6f));
-                                go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                            }
-                            break;
-                        case Kind.Er:
-                        {
-                            // standing still on a floor slot, like the mitochondria
-                            Vector3 at = Slot(slot++, er != null ? er.Data.Footprint : ErFallbackFootprint);
-                            go = er != null ? PaintedEr.Create(Root.transform, at.x, at.z) : ErFallback(at);
-                            if (firstEr == null) firstEr = go;
-                            break;
-                        }
-                        case Kind.Ribosome: go = Shape(PrimitiveType.Sphere, Rose, Slot(slot++, RibosomeFootprint), Vector3.one * 0.4f); break;
-                        case Kind.Vacuole: go = Shape(PrimitiveType.Sphere, Water, Slot(slot++, VacuoleFootprint), Vector3.one * 0.95f); break;
-                        default: go = Shape(PrimitiveType.Sphere, Plum, Slot(slot++, SphereFootprint), Vector3.one * 0.6f); break;
+                        anyTransporter = true;
+                        firstTransporter = RuleSpace.World(o.X, o.Y, FloorTop);
                     }
-                    go.name = Kinds.Id(o.Kind) + " " + o.Id;
+                    go.name = Kinds.Id(o.Kind) + " " + o.Id + (o.Built ? "" : " (building)");
                     organelles.Add(go);
-                    organelleKinds.Add(o.Kind);
+                    organelleKinds.Add(o.Built ? o.Kind : Kind.None);
                 }
             }
+            DrawPlayer(v, input);
+            cyto.DrawTracks(v, input != null && input.HoverTrack, input != null ? input.HoverTrackValue : default(Track));
+            cyto.DrawShipments(v, alpha, (v.Frame + alpha) / Core.Game.StepsPerSecond);
             var vs = new List<Virus>(v.VirusList());
             string vkey = vs.Count + ":" + (vs.Count > 0 ? vs[0].Id : 0);
             if (vkey != virusKey)

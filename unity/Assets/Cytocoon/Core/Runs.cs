@@ -80,10 +80,11 @@ namespace Cytocoon.Core
 
         /// <summary>
         /// One bot session. clock (optional) is a host timer in milliseconds used only to measure frame times,
-        /// never fed to the rules; memoryMb (optional) samples the host's memory.
+        /// never fed to the rules; memoryMb (optional) samples the host's memory; script (optional, job 067) replaces
+        /// the bot's input at its frames (<see cref="ScriptedPolicy"/>).
         /// </summary>
         public static RunResult Bot(string policyName, ulong seed, GameData data, int maxFrames,
-                                    Func<double> clock, Func<double> memoryMb)
+                                    Func<double> clock, Func<double> memoryMb, SortedDictionary<int, InputFrame> script = null)
         {
             Session s = null;
             var times = new List<double>();
@@ -92,6 +93,7 @@ namespace Cytocoon.Core
             {
                 Difficulty d;
                 IPolicy policy = Policies.Create(policyName, seed, out d);
+                if (script != null) policy = new ScriptedPolicy(policy, script);
                 s = new Session(data.NewGame(d, seed), maxFrames);
                 while (!s.Done)
                 {

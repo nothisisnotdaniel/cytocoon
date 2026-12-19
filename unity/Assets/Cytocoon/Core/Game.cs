@@ -3,14 +3,46 @@ using System.Collections.Generic;
 
 namespace Cytocoon.Core
 {
-    /// <summary>One organelle in the cell. Id is unique per run and only grows.</summary>
+    /// <summary>
+    /// One organelle in the cell. Id is unique per run and only grows. Since job 067 it stands at a spot (rule units,
+    /// hundredths of a world unit from the cell's centre), may be under construction, and a consumer (a mitochondrion,
+    /// an ER, a ribosome) keeps its own stock of each input, in milli-molecules.
+    /// </summary>
     public struct Organelle
     {
         public int Id;
         public Kind Kind;
         public bool Starter;
+        public int X, Y;
+        /// <summary>Steps of construction left; 0 once built.</summary>
+        public int BuildLeft;
+        /// <summary>The consumer's stocks, in milli-molecules.</summary>
+        public int StockGlucose, StockAmino, StockAtp;
 
-        public Organelle(int id, Kind kind, bool starter) { Id = id; Kind = kind; Starter = starter; }
+        public Organelle(int id, Kind kind, bool starter) : this(id, kind, starter, 0, 0, 0) { }
+
+        public Organelle(int id, Kind kind, bool starter, int x, int y, int buildLeft)
+        {
+            Id = id; Kind = kind; Starter = starter; X = x; Y = y; BuildLeft = buildLeft;
+            StockGlucose = 0; StockAmino = 0; StockAtp = 0;
+        }
+
+        public bool Built { get { return BuildLeft == 0; } }
+
+        /// <summary>The stock of one input, in milli-molecules (0 for a molecule it has no stock of).</summary>
+        public int Stock(Molecule m)
+        {
+            return m == Molecule.Glucose ? StockGlucose : m == Molecule.Amino ? StockAmino : m == Molecule.Atp ? StockAtp : 0;
+        }
+
+        /// <summary>Sets the stock of one input (glucose, amino acids or ATP).</summary>
+        public void SetStock(Molecule m, int value)
+        {
+            if (m == Molecule.Glucose) StockGlucose = value;
+            else if (m == Molecule.Amino) StockAmino = value;
+            else if (m == Molecule.Atp) StockAtp = value;
+            else throw new ArgumentException("no stock of " + m);
+        }
     }
 
     /// <summary>A virus inside the cell.</summary>
@@ -84,6 +116,10 @@ namespace Cytocoon.Core
         public readonly List<Organelle> Organelles = new List<Organelle>();
         /// <summary>Oldest first.</summary>
         public readonly List<Virus> Viruses = new List<Virus>();
+        /// <summary>The cytoskeleton tracks, in the order they were laid (job 067).</summary>
+        public readonly List<Track> Tracks = new List<Track>();
+        /// <summary>Molecules on their way to a consumer, in the order they were sent (job 067).</summary>
+        public readonly List<Shipment> Shipments = new List<Shipment>();
 
         int nextId = 1;
         int envTimer;
@@ -92,6 +128,12 @@ namespace Cytocoon.Core
         readonly int[] counts = new int[Kinds.Count + 1];
         /// <summary>Indexed by (int)Kind: true once the gene of a kind with a gene is read. Nothing ever sets it back.</summary>
         readonly bool[] geneRead = new bool[Kinds.Count + 1];
+        /// <summary>Indexed by (int)Kind: the built organelles of a kind (Count includes the ones under construction).</summary>
+        readonly int[] builtCounts = new int[Kinds.Count + 1];
+        int nextShipment = 1;
+        /// <summary>Rule 11's routes, per organelle index and input slot (glucose, amino acids, ATP); remade when the layout changed.</summary>
+        Route[] routes;
+        bool layoutChanged = true;
 
         public Game(Tuning tuning, ulong seed)
         {
@@ -105,15 +147,19 @@ namespace Cytocoon.Core
             Lipids = tuning.StartLipids;
             Nucleotides = tuning.StartNucleotides;
             Health = FullHealth;
-            for (int i = 0; i < tuning.StartTransporters; i++) Add(Kind.Transporter, true);
-            for (int i = 0; i < tuning.StartMitochondria; i++) Add(Kind.Mitochondrion, true);
-            for (int i = 0; i < tuning.StartRibosomes; i++) Add(Kind.Ribosome, true);
-            for (int i = 0; i < tuning.StartErs; i++) Add(Kind.Er, true);
+            for (int i = 0; i < tuning.StartTransporters; i++) AddStarter(Kind.Transporter);
+            for (int i = 0; i < tuning.StartMitochondria; i++) AddStarter(Kind.Mitochondrion);
+            for (int i = 0; i < tuning.StartRibosomes; i++) AddStarter(Kind.Ribosome);
+            for (int i = 0; i < tuning.StartErs; i++) AddStarter(Kind.Er);
             NewEnvironment();
             Emit("start");
         }
 
+        /// <summary>Organelles of a kind, built or under construction.</summary>
         public int Count(Kind k) { return counts[(int)k]; }
+
+        /// <summary>Built organelles of a kind (job 067): the ones under construction do not count.</summary>
+        public int Built(Kind k) { return builtCounts[(int)k]; }
 
         /// <summary>How many organelles fit in the cell now: the base room plus one for every grow.</summary>
         public int Space { get { return Tuning.SpaceBase + Grown; } }
@@ -125,7 +171,7 @@ namespace Cytocoon.Core
         }
 
         /// <summary>The most of each molecule the cell can hold, in milli-molecules.</summary>
-        public int Storage { get { return (Tuning.StorageBase + Tuning.StoragePerVacuole * Count(Kind.Vacuole)) * Milli; } }
+        public int Storage { get { return (Tuning.StorageBase + Tuning.StoragePerVacuole * Built(Kind.Vacuole)) * Milli; } }
 
         /// <summary>Share of the goal reached, 0..1 (divisions plus proteins towards the next one).</summary>
         public double Progress
@@ -182,8 +228,9 @@ namespace Cytocoon.Core
         public void Step(InputFrame input)
         {
             if (End != Outcome.None) return;
-            if (input.Actions > 1) throw new ArgumentException("a step carries one build, one grow or one gene pick, not several");
+            if (input.Actions > 1) throw new ArgumentException("a step carries one action (build, grow, gene, place or track), not several");
             bool waitedForDna = WaitingForDna;
+            int placed = -1;
             if (input.Grow)
             {
                 if (CanGrow)
@@ -196,13 +243,17 @@ namespace Cytocoon.Core
             else if (input.Build != Kind.None)
             {
                 if ((int)input.Build < 0 || (int)input.Build > Kinds.Count) throw new ArgumentException("bad build kind " + (int)input.Build);
-                if (CanBuild(input.Build))
-                {
-                    Atp -= Tuning.CostAtp[(int)input.Build] * Milli;
-                    Amino -= Tuning.CostAmino[(int)input.Build] * Milli;
-                    Add(input.Build, false);
-                    Emit("build", Kinds.Id(input.Build));
-                }
+                placed = TryPlace(input.Build, CheckAuto(input.Build));
+            }
+            else if (input.Place != Kind.None)
+            {
+                if ((int)input.Place < 0 || (int)input.Place > Kinds.Count) throw new ArgumentException("bad place kind " + (int)input.Place);
+                placed = TryPlace(input.Place, CheckPlace(input.Place, input.X, input.Y));
+            }
+            else if (input.IsTrack)
+            {
+                if (input.Remove) TryRemoveTrack(input.TrackA, input.TrackB);
+                else TryTrack(input.TrackA, input.TrackB);
             }
             else if (input.Gene != Kind.None)
             {
@@ -222,22 +273,34 @@ namespace Cytocoon.Core
                 Emit("environment", "food " + Food + "%, oxygen " + OxygenOutside + "%");
             }
 
-            // Transport and machines, in a fixed order: import, mitochondria, upkeep, ERs, ribosomes, nucleus. A machine
-            // does nothing in a step where an input is short or its product is full (ATP and lipids at storage,
-            // proteins at divideProteins).
+            // Transport and machines, in a fixed order: imports, shipments, construction, new shipments, mitochondria,
+            // upkeep, ERs, ribosomes, nucleus (job 067, rule 14). A machine does nothing in a step where an input in its
+            // stock is short; the run stops while its product is full (ATP and lipids at storage, proteins at
+            // divideProteins). Only built organelles work.
             int cap = Storage;
-            Glucose += Count(Kind.Transporter) * Tuning.ImportGlucose * Food / 100;
-            Amino += Count(Kind.Transporter) * Tuning.ImportAmino * Food / 100;
-            Nucleotides += Count(Kind.Transporter) * Tuning.ImportNucleotide * Food / 100;
+            int transporters = Built(Kind.Transporter);
+            Glucose += transporters * Tuning.ImportGlucose * Food / 100;
+            Amino += transporters * Tuning.ImportAmino * Food / 100;
+            Nucleotides += transporters * Tuning.ImportNucleotide * Food / 100;
             Oxygen += Tuning.OxygenInflow * OxygenOutside / 100;
-            for (int i = 0; i < Count(Kind.Mitochondrion); i++)
+            MoveShipments();
+            StepConstruction(placed);
+            cap = Storage;
+            SendShipments();
+            int upkeep = Viruses.Count * Tuning.VirusDrainAtp;
+            for (int i = 0; i < Organelles.Count; i++)
             {
-                if (Atp >= cap || Glucose < Tuning.MitoGlucose || Oxygen < Tuning.MitoOxygen) break;
-                Glucose -= Tuning.MitoGlucose;
+                Organelle o = Organelles[i];
+                if (!o.Built) continue;
+                upkeep += Tuning.UpkeepAtp;
+                if (o.Kind != Kind.Mitochondrion) continue;
+                if (Atp >= cap) continue;
+                if (o.StockGlucose < Tuning.MitoGlucose || Oxygen < Tuning.MitoOxygen) continue;
+                o.StockGlucose -= Tuning.MitoGlucose;
                 Oxygen -= Tuning.MitoOxygen;
                 Atp += Tuning.MitoAtp;
+                Organelles[i] = o;
             }
-            int upkeep = Organelles.Count * Tuning.UpkeepAtp + Viruses.Count * Tuning.VirusDrainAtp;
             if (Atp >= upkeep)
             {
                 Atp -= upkeep;
@@ -250,20 +313,28 @@ namespace Cytocoon.Core
                 if (!Starving) Emit("starving");
                 Starving = true;
             }
-            // ERs before ribosomes: when ATP is short, lipids are served first.
-            for (int i = 0; i < Count(Kind.Er); i++)
+            // ERs before ribosomes, as before job 067.
+            for (int i = 0; i < Organelles.Count; i++)
             {
-                if (Lipids >= cap || Glucose < Tuning.ErUseGlucose || Atp < Tuning.ErUseAtp) break;
-                Glucose -= Tuning.ErUseGlucose;
-                Atp -= Tuning.ErUseAtp;
+                Organelle o = Organelles[i];
+                if (!o.Built || o.Kind != Kind.Er) continue;
+                if (Lipids >= cap) break;
+                if (o.StockGlucose < Tuning.ErUseGlucose || o.StockAtp < Tuning.ErUseAtp) continue;
+                o.StockGlucose -= Tuning.ErUseGlucose;
+                o.StockAtp -= Tuning.ErUseAtp;
                 Lipids += Tuning.ErMakeLipid;
+                Organelles[i] = o;
             }
-            for (int i = 0; i < Count(Kind.Ribosome); i++)
+            for (int i = 0; i < Organelles.Count; i++)
             {
-                if (Proteins >= Tuning.DivideProteins || Amino < Tuning.RiboAmino || Atp < Tuning.RiboAtp) break;
-                Amino -= Tuning.RiboAmino;
-                Atp -= Tuning.RiboAtp;
+                Organelle o = Organelles[i];
+                if (!o.Built || o.Kind != Kind.Ribosome) continue;
+                if (Proteins >= Tuning.DivideProteins) break;
+                if (o.StockAmino < Tuning.RiboAmino || o.StockAtp < Tuning.RiboAtp) continue;
+                o.StockAmino -= Tuning.RiboAmino;
+                o.StockAtp -= Tuning.RiboAtp;
                 Proteins = Math.Min(Tuning.DivideProteins, Proteins + Tuning.RiboProtein);
+                Organelles[i] = o;
             }
             StepNucleus();
             Glucose = Math.Min(Glucose, cap);
@@ -347,7 +418,7 @@ namespace Cytocoon.Core
                 Viruses.RemoveAt(0);
                 Emit("virus-gone");
             }
-            int lysosomes = Count(Kind.Lysosome);
+            int lysosomes = Built(Kind.Lysosome);
             if (lysosomes > 0 && Viruses.Count > 0)
             {
                 lysosomeTimer += lysosomes;
@@ -387,9 +458,8 @@ namespace Cytocoon.Core
             for (int i = Organelles.Count - 1; i >= 0; i--)
             {
                 if (Organelles[i].Starter) continue;
-                counts[(int)Organelles[i].Kind]--;
                 Emit("setback", Kinds.Id(Organelles[i].Kind) + " broke down");
-                Organelles.RemoveAt(i);
+                BreakDown(i);
                 Health = Tuning.SetbackHealth;
                 return;
             }
@@ -397,10 +467,442 @@ namespace Cytocoon.Core
             Health = Tuning.SetbackHealth;
         }
 
-        void Add(Kind k, bool starter)
+        /// <summary>A starter: at its auto spot, already built (rule 6).</summary>
+        void AddStarter(Kind k)
         {
-            Organelles.Add(new Organelle(nextId++, k, starter));
+            PlaceResult r = CheckSpotAuto(k);
+            if (!r.Allowed) throw new FormatException("tuning: no auto spot left for the starter " + Kinds.Id(k));
+            Organelles.Add(new Organelle(nextId++, k, true, r.X, r.Y, 0));
             counts[(int)k]++;
+            builtCounts[(int)k]++;
+        }
+
+        // ---- Placement (job 067, rules 1 to 6) ----
+
+        /// <summary>The cost part of rule 2 (locked, no-room, short-atp, short-amino), or allowed.</summary>
+        public string CheckCosts(Kind k)
+        {
+            if (!Unlocked(k)) return "locked";
+            if (Organelles.Count >= Space) return "no-room";
+            if (Atp < Tuning.CostAtp[(int)k] * Milli) return "short-atp";
+            if (Amino < Tuning.CostAmino[(int)k] * Milli) return "short-amino";
+            return null;
+        }
+
+        /// <summary>Rule 2 in full: the costs, then the spot. The result's spot is where it would stand.</summary>
+        public PlaceResult CheckPlace(Kind k, int x, int y)
+        {
+            string cost = CheckCosts(k);
+            if (cost != null) return new PlaceResult { Reason = cost, X = x, Y = y };
+            return CheckSpot(k, x, y);
+        }
+
+        /// <summary>The spot part of rule 2: not-wall (and the move onto the wall), nucleus, wall, crowded.</summary>
+        public PlaceResult CheckSpot(Kind k, int x, int y)
+        {
+            var r = new PlaceResult { X = x, Y = y };
+            int d = Geometry.Distance(0, 0, x, y);
+            if (k == Kind.Transporter)
+            {
+                if (d < Tuning.WallBand) { r.Reason = "not-wall"; return r; }
+                r.X = (int)((long)x * Tuning.WallRadius / d);
+                r.Y = (int)((long)y * Tuning.WallRadius / d);
+            }
+            else if (d < Tuning.NearestRadius(k)) { r.Reason = "nucleus"; return r; }
+            else if (d > Tuning.FarthestRadius(k)) { r.Reason = "wall"; return r; }
+            int size = Tuning.Size[(int)k];
+            foreach (Organelle o in Organelles)
+            {
+                if (Geometry.Distance(r.X, r.Y, o.X, o.Y) < size + Tuning.Size[(int)o.Kind] + Tuning.PlaceGap)
+                {
+                    r.Reason = "crowded";
+                    r.Other = o.Kind;
+                    return r;
+                }
+            }
+            return r;
+        }
+
+        /// <summary>
+        /// Rule 5's candidate spots of a kind, in order: 24 angles n × 7 mod 24 (× 15°); a transporter on wallRadius,
+        /// any other kind at three radii per angle: the nearest allowed, the farthest and the middle. The nearest and
+        /// farthest are taken 2 rule units inside the band, so the whole-number cosines never push a candidate out of it.
+        /// </summary>
+        public List<Spot> Candidates(Kind k)
+        {
+            var list = new List<Spot>();
+            int[] radii;
+            if (k == Kind.Transporter) radii = new[] { Tuning.WallRadius };
+            else
+            {
+                int near = Tuning.NearestRadius(k), far = Tuning.FarthestRadius(k);
+                radii = new[] { near + 2, far - 2, (near + far) / 2 };
+            }
+            for (int n = 0; n < 24; n++)
+            {
+                int a = Geometry.CandidateAngle(n);
+                foreach (int r in radii)
+                    list.Add(new Spot(r * Geometry.Cos24[a] / 1000, r * Geometry.Sin24(a) / 1000));
+            }
+            return list;
+        }
+
+        /// <summary>The spot of the first transporter in the list, or the centre without one.</summary>
+        public Spot FirstTransporter
+        {
+            get
+            {
+                foreach (Organelle o in Organelles) if (o.Kind == Kind.Transporter) return new Spot(o.X, o.Y);
+                return new Spot(0, 0);
+            }
+        }
+
+        /// <summary>Rule 5's auto spot: the free candidate (a transporter the first, any other kind the one nearest the first transporter), else no-spot.</summary>
+        public PlaceResult CheckSpotAuto(Kind k)
+        {
+            Spot first = FirstTransporter;
+            PlaceResult best = new PlaceResult { Reason = "no-spot" };
+            long bestD = long.MaxValue;
+            foreach (Spot c in Candidates(k))
+            {
+                PlaceResult r = CheckSpot(k, c.X, c.Y);
+                if (!r.Allowed) continue;
+                if (k == Kind.Transporter) return r;
+                long dx = r.X - first.X, dy = r.Y - first.Y;
+                long d = dx * dx + dy * dy;
+                if (d < bestD) { bestD = d; best = r; }
+            }
+            return best;
+        }
+
+        /// <summary>Rule 5 in full: the costs, then the auto spot.</summary>
+        public PlaceResult CheckAuto(Kind k)
+        {
+            string cost = CheckCosts(k);
+            if (cost != null) return new PlaceResult { Reason = cost };
+            return CheckSpotAuto(k);
+        }
+
+        /// <summary>Rules 2 and 3: a refused place emits place-blocked; an allowed one pays and adds the organelle under construction. Returns its index, or -1.</summary>
+        int TryPlace(Kind k, PlaceResult r)
+        {
+            if (!r.Allowed)
+            {
+                Emit("place-blocked", r.Detail(k));
+                return -1;
+            }
+            Atp -= Tuning.CostAtp[(int)k] * Milli;
+            Amino -= Tuning.CostAmino[(int)k] * Milli;
+            Organelles.Add(new Organelle(nextId++, k, false, r.X, r.Y, Tuning.BuildFrames));
+            counts[(int)k]++;
+            layoutChanged = true;
+            Emit("build", Kinds.Id(k));
+            if (Tuning.BuildFrames == 0) Finish(Organelles.Count - 1);
+            return Organelles.Count - 1;
+        }
+
+        /// <summary>Counts down the construction timers (rule 3); the organelle placed in this step (index skip) starts on the next.</summary>
+        void StepConstruction(int skip)
+        {
+            for (int i = 0; i < Organelles.Count; i++)
+            {
+                Organelle o = Organelles[i];
+                if (i == skip || o.BuildLeft == 0) continue;
+                o.BuildLeft--;
+                Organelles[i] = o;
+                if (o.BuildLeft == 0) Finish(i);
+            }
+        }
+
+        void Finish(int i)
+        {
+            builtCounts[(int)Organelles[i].Kind]++;
+            layoutChanged = true;
+            Emit("built", Kinds.Id(Organelles[i].Kind));
+        }
+
+        /// <summary>The list index of an organelle id, or -1.</summary>
+        public int IndexOf(int id)
+        {
+            for (int i = 0; i < Organelles.Count; i++) if (Organelles[i].Id == id) return i;
+            return -1;
+        }
+
+        /// <summary>
+        /// Rule 15: breaks down the organelle at index i. Its tracks go (no refund); its stocks and the shipments on their
+        /// way to it go back into the store, capped at storage; shipments that left it keep going.
+        /// </summary>
+        void BreakDown(int i)
+        {
+            Organelle o = Organelles[i];
+            counts[(int)o.Kind]--;
+            if (o.Built) builtCounts[(int)o.Kind]--;
+            Organelles.RemoveAt(i);
+            Tracks.RemoveAll(t => t.A == o.Id || t.B == o.Id);
+            layoutChanged = true;
+            int cap = Storage;
+            ReturnToStore(Molecule.Glucose, o.StockGlucose, cap);
+            ReturnToStore(Molecule.Amino, o.StockAmino, cap);
+            ReturnToStore(Molecule.Atp, o.StockAtp, cap);
+            for (int s = 0; s < Shipments.Count; s++)
+                if (Shipments[s].To == o.Id) ReturnToStore(Shipments[s].Molecule, Shipments[s].Amount, cap);
+            Shipments.RemoveAll(x => x.To == o.Id);
+        }
+
+        void ReturnToStore(Molecule m, int amount, int cap)
+        {
+            int have = Store(m);
+            SetStore(m, Math.Max(have, Math.Min(cap, have + amount)));
+        }
+
+        /// <summary>The store of glucose, amino acids or ATP, in milli-molecules.</summary>
+        int Store(Molecule m) { return m == Molecule.Glucose ? Glucose : m == Molecule.Amino ? Amino : Atp; }
+
+        void SetStore(Molecule m, int v)
+        {
+            if (m == Molecule.Glucose) Glucose = v;
+            else if (m == Molecule.Amino) Amino = v;
+            else Atp = v;
+        }
+
+        // ---- Tracks (job 067, rules 7 to 9) ----
+
+        /// <summary>Rule 7's check of a track between two ids: the reason it is refused, or null; with its length and cost.</summary>
+        public string CheckTrack(int a, int b, out int length, out int cost)
+        {
+            length = 0;
+            cost = 0;
+            if (a == b) return "same";
+            int ia = IndexOf(a), ib = IndexOf(b);
+            if (ia < 0 || ib < 0) return "missing";
+            foreach (Track t in Tracks) if (t.Joins(a, b)) return "joined";
+            Organelle oa = Organelles[ia], ob = Organelles[ib];
+            length = Geometry.Distance(oa.X, oa.Y, ob.X, ob.Y);
+            cost = TrackCost(length);
+            if (Geometry.PassesWithin(oa.X, oa.Y, ob.X, ob.Y, Tuning.NucleusRadius)) return "nucleus";
+            if (Tracks.Count >= Tuning.TrackMax) return "too-many";
+            if (Amino < cost * Milli) return "short-amino";
+            return null;
+        }
+
+        /// <summary>max(1, ceil(length × trackAminoPerUnit / 100)) whole amino acids.</summary>
+        public int TrackCost(int length) { return Math.Max(1, (int)(((long)length * Tuning.TrackAminoPerUnit + 99) / 100)); }
+
+        void TryTrack(int a, int b)
+        {
+            int length, cost;
+            string reason = CheckTrack(a, b, out length, out cost);
+            if (reason != null)
+            {
+                Emit("track-blocked", reason);
+                return;
+            }
+            Amino -= cost * Milli;
+            Tracks.Add(new Track(a, b, length, cost));
+            layoutChanged = true;
+            Emit("track", Kinds.Id(Organelles[IndexOf(a)].Kind) + "-" + Kinds.Id(Organelles[IndexOf(b)].Kind) + " " + cost);
+        }
+
+        /// <summary>floor(cost × trackRefundPercent / 100) whole amino acids.</summary>
+        public int TrackRefund(int cost) { return cost * Tuning.TrackRefundPercent / 100; }
+
+        void TryRemoveTrack(int a, int b)
+        {
+            int i = Tracks.FindIndex(t => t.Joins(a, b));
+            if (i < 0)
+            {
+                Emit("track-blocked", "not-found");
+                return;
+            }
+            int refund = TrackRefund(Tracks[i].Cost);
+            Tracks.RemoveAt(i);
+            layoutChanged = true;
+            ReturnToStore(Molecule.Amino, refund * Milli, Storage);
+            Emit("track-removed", refund.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        // ---- Logistics (job 067, rules 10 to 12) ----
+
+        static readonly Molecule[] NoInputs = new Molecule[0];
+        static readonly Molecule[] MitoInputs = { Molecule.Glucose };
+        static readonly Molecule[] ErInputs = { Molecule.Glucose, Molecule.Atp };
+        static readonly Molecule[] RiboInputs = { Molecule.Amino, Molecule.Atp };
+
+        /// <summary>The inputs a kind keeps a stock of, in molecule order (rule 10); none for a kind that is no consumer.</summary>
+        public static Molecule[] Inputs(Kind k)
+        {
+            return k == Kind.Mitochondrion ? MitoInputs : k == Kind.Er ? ErInputs : k == Kind.Ribosome ? RiboInputs : NoInputs;
+        }
+
+        /// <summary>The kind that supplies a molecule: transporters glucose and amino acids, mitochondria ATP.</summary>
+        public static Kind SupplierOf(Molecule m) { return m == Molecule.Atp ? Kind.Mitochondrion : Kind.Transporter; }
+
+        /// <summary>What one run of a kind uses of an input, in milli-molecules.</summary>
+        public int Use(Kind k, Molecule m)
+        {
+            if (k == Kind.Mitochondrion) return m == Molecule.Glucose ? Tuning.MitoGlucose : 0;
+            if (k == Kind.Er) return m == Molecule.Glucose ? Tuning.ErUseGlucose : m == Molecule.Atp ? Tuning.ErUseAtp : 0;
+            if (k == Kind.Ribosome) return m == Molecule.Amino ? Tuning.RiboAmino : m == Molecule.Atp ? Tuning.RiboAtp : 0;
+            return 0;
+        }
+
+        /// <summary>One shipment: parcelSteps runs' worth of an input, in milli-molecules.</summary>
+        public int Parcel(Kind k, Molecule m) { return Tuning.ParcelSteps * Use(k, m); }
+
+        static int Slot(Molecule m) { return m == Molecule.Glucose ? 0 : m == Molecule.Amino ? 1 : 2; }
+
+        /// <summary>The route of rule 11 to the organelle at index i for an input, or null when it keeps no stock of it.</summary>
+        public Route RouteTo(int i, Molecule m)
+        {
+            if (Use(Organelles[i].Kind, m) == 0) return null;
+            if (layoutChanged || routes == null) MakeRoutes();
+            return routes[i * 3 + Slot(m)];
+        }
+
+        /// <summary>Rule 12's supply of the organelle at index i: min(100, parcelSteps × 100 / trip), the lowest over its inputs; 100 for a kind that is no consumer.</summary>
+        public int Supply(int i)
+        {
+            int supply = 100;
+            foreach (Molecule m in Inputs(Organelles[i].Kind))
+                supply = Math.Min(supply, Math.Min(100, Tuning.ParcelSteps * 100 / RouteTo(i, m).Trip));
+            return supply;
+        }
+
+        /// <summary>Rule 11: the shortest ways from the built suppliers of each molecule over the organelles.</summary>
+        void MakeRoutes()
+        {
+            int n = Organelles.Count;
+            routes = new Route[n * 3];
+            var joined = new bool[n, n];
+            foreach (Track t in Tracks)
+            {
+                int a = IndexOf(t.A), b = IndexOf(t.B);
+                joined[a, b] = true;
+                joined[b, a] = true;
+            }
+            MakeRoutesFrom(Kind.Transporter, joined, new[] { Molecule.Glucose, Molecule.Amino });
+            MakeRoutesFrom(Kind.Mitochondrion, joined, new[] { Molecule.Atp });
+            layoutChanged = false;
+        }
+
+        void MakeRoutesFrom(Kind supplier, bool[,] joined, Molecule[] molecules)
+        {
+            int n = Organelles.Count;
+            var dist = new long[n];
+            var src = new int[n];
+            var pred = new int[n];
+            var done = new bool[n];
+            for (int i = 0; i < n; i++)
+            {
+                pred[i] = -1;
+                bool source = Organelles[i].Kind == supplier && Organelles[i].Built;
+                dist[i] = source ? 0 : long.MaxValue;
+                src[i] = source ? i : int.MaxValue;
+            }
+            for (int step = 0; step < n; step++)
+            {
+                int u = -1;
+                for (int i = 0; i < n; i++)
+                    if (!done[i] && dist[i] != long.MaxValue && (u < 0 || dist[i] < dist[u] || (dist[i] == dist[u] && src[i] < src[u]))) u = i;
+                if (u < 0) break;
+                done[u] = true;
+                for (int j = 0; j < n; j++)
+                {
+                    if (done[j]) continue;
+                    long nd = dist[u] + HopSteps(u, j, joined[u, j]);
+                    if (nd < dist[j] || (nd == dist[j] && src[u] < src[j]))
+                    {
+                        dist[j] = nd;
+                        src[j] = src[u];
+                        pred[j] = u;
+                    }
+                }
+            }
+            for (int i = 0; i < n; i++)
+                foreach (Molecule m in molecules)
+                    if (Use(Organelles[i].Kind, m) > 0) routes[i * 3 + Slot(m)] = MakeRoute(i, dist[i], pred);
+        }
+
+        int HopSteps(int a, int b, bool track)
+        {
+            Organelle oa = Organelles[a], ob = Organelles[b];
+            return Geometry.HopSteps(Geometry.Distance(oa.X, oa.Y, ob.X, ob.Y), track ? Tuning.TrackFrames : Tuning.DiffuseFrames);
+        }
+
+        Route MakeRoute(int to, long dist, int[] pred)
+        {
+            Organelle c = Organelles[to];
+            if (dist == long.MaxValue)
+            {
+                int len = Geometry.Distance(0, 0, c.X, c.Y);
+                return new Route(0, new[] { 0, c.X }, new[] { 0, c.Y }, new[] { false }, new[] { Geometry.HopSteps(len, Tuning.DiffuseFrames) }, Tuning.TripMaxFrames);
+            }
+            var path = new List<int>();
+            for (int i = to; i >= 0; i = pred[i]) path.Add(i);
+            path.Reverse();
+            int hops = path.Count - 1;
+            var x = new int[path.Count];
+            var y = new int[path.Count];
+            var onTrack = new bool[hops];
+            var steps = new int[hops];
+            for (int p = 0; p < path.Count; p++)
+            {
+                x[p] = Organelles[path[p]].X;
+                y[p] = Organelles[path[p]].Y;
+            }
+            for (int h = 0; h < hops; h++)
+            {
+                int a = Organelles[path[h]].Id, b = Organelles[path[h + 1]].Id;
+                onTrack[h] = Tracks.Exists(t => t.Joins(a, b));
+                steps[h] = HopSteps(path[h], path[h + 1], onTrack[h]);
+            }
+            int trip = (int)Math.Max(1, Math.Min(Tuning.TripMaxFrames, dist));
+            return new Route(Organelles[path[0]].Id, x, y, onTrack, steps, trip);
+        }
+
+        /// <summary>Rule 12, first half: every shipment moves one step; on the step it arrives, its amount goes into the consumer's stock.</summary>
+        void MoveShipments()
+        {
+            int keep = 0;
+            for (int s = 0; s < Shipments.Count; s++)
+            {
+                Shipment x = Shipments[s];
+                x.Done++;
+                if (x.Done >= x.Steps)
+                {
+                    int i = IndexOf(x.To);
+                    Organelle o = Organelles[i];
+                    o.SetStock(x.Molecule, o.Stock(x.Molecule) + x.Amount);
+                    Organelles[i] = o;
+                    continue;
+                }
+                Shipments[keep++] = x;
+            }
+            Shipments.RemoveRange(keep, Shipments.Count - keep);
+        }
+
+        /// <summary>Rule 12, second half: built consumers whose stock is down to one parcel get a new shipment from the store.</summary>
+        void SendShipments()
+        {
+            for (int i = 0; i < Organelles.Count; i++)
+            {
+                Organelle o = Organelles[i];
+                if (!o.Built) continue;
+                foreach (Molecule m in Inputs(o.Kind))
+                {
+                    int use = Use(o.Kind, m), parcel = Parcel(o.Kind, m), store = Store(m);
+                    if (o.Stock(m) > parcel || store < use || OnItsWay(o.Id, m)) continue;
+                    int amount = Math.Min(parcel, store);
+                    SetStore(m, store - amount);
+                    Shipments.Add(new Shipment { Id = nextShipment++, To = o.Id, Molecule = m, Amount = amount, Route = RouteTo(i, m) });
+                }
+            }
+        }
+
+        bool OnItsWay(int to, Molecule m)
+        {
+            foreach (Shipment x in Shipments) if (x.To == to && x.Molecule == m) return true;
+            return false;
         }
 
         void NewEnvironment()
@@ -455,6 +957,32 @@ namespace Cytocoon.Core
                 h.Add(o.Id);
                 h.Add((int)o.Kind);
                 h.Add(o.Starter);
+                h.Add(o.X);
+                h.Add(o.Y);
+                h.Add(o.BuildLeft);
+                h.Add(o.StockGlucose);
+                h.Add(o.StockAmino);
+                h.Add(o.StockAtp);
+            }
+            h.Add(Tracks.Count);
+            foreach (Track t in Tracks)
+            {
+                h.Add(t.A);
+                h.Add(t.B);
+                h.Add(t.Length);
+                h.Add(t.Cost);
+            }
+            if (withClock) h.Add(nextShipment);
+            h.Add(Shipments.Count);
+            foreach (Shipment x in Shipments)
+            {
+                h.Add(x.Id);
+                h.Add(x.To);
+                h.Add((int)x.Molecule);
+                h.Add(x.Amount);
+                h.Add(x.Route.From);
+                h.Add(x.Steps);
+                if (withClock) h.Add(x.Done);
             }
             h.Add(Viruses.Count);
             foreach (Virus v in Viruses)

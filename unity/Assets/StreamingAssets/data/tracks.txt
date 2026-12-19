@@ -1,0 +1,11 @@
+# Cytocoon tracks look (job 067; view only: the rules never read this file).
+# "key = value" lines; '#' starts a comment; decimals use a dot. The tunables have the ranges below and are
+# checked on load; on any error the game logs one warning and draws plain lines and dots.
+
+tubeRadius = 0.06          # radius of the braided track tube, world units (0.03..0.15)
+strands = 3                # braided strands per tube, whole (2..4)
+twistPerUnit = 2.0         # braid turns per world unit (0.5..6.0)
+footSpacing = 0.6          # distance between a track's knotted feet, world units (0.3..1.5)
+driftWobble = 0.12         # sideways wobble of drifting molecules, world units (0.0..0.4)
+ghostAlpha = 0.35          # opacity of ghosts: preview, construction, ghost track (0.15..0.6)
+glow = 1.5                 # brightness of the amber molecule glow (0.5..3.0)
