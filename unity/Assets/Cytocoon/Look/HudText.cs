@@ -11,6 +11,79 @@ namespace Cytocoon.Look
     /// </summary>
     public static class HudText
     {
+        // The colony (job 068).
+
+        /// <summary>The DNA line of a cell that will not divide again: it copies no DNA, so there is no percentage.</summary>
+        public const string NoCopy = "No DNA copy needed any more";
+
+        static readonly string[] Numbers = { "No", "One", "Two", "Three", "Four" };
+
+        /// <summary>The first line of the status box: the cell it is about, and the cells the colony has or the settling.</summary>
+        public static string Title(Observation v)
+        {
+            return "Cell " + v.Number + "  \u00b7  "
+                   + (v.Settling ? Numbers[v.GoalCells] + " cells! The colony settles: " + Clock(v.SettleLeft) : "Cells " + v.Cells + " of " + v.GoalCells);
+        }
+
+        /// <summary>Fixed steps as minutes and seconds, a started second counted whole: 2510 steps give "0:42".</summary>
+        public static string Clock(int steps)
+        {
+            int s = (steps + Game.StepsPerSecond - 1) / Game.StepsPerSecond;
+            return s / 60 + ":" + (s % 60).ToString("00", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>The end box: what the colony became, or which cell died (its number; 0 when none did).</summary>
+        public static string End(Observation v, int died)
+        {
+            if (v.End == Outcome.Complete) return Numbers[v.GoalCells] + " cells live together.";
+            return died > 0 ? "Cell " + died + " died." : "The colony stopped.";
+        }
+
+        /// <summary>Shown with the first share of a run.</summary>
+        public const string FirstShare = "Touching cells share what they have too much of.";
+
+        /// <summary>The message about something that happened to a cell, or null when it is not worth one.</summary>
+        public static string News(Observation v, GameEvent e)
+        {
+            string cell = "Cell " + e.Cell;
+            switch (e.Type)
+            {
+                case "divide": return "Cell " + v.Cells + " was born beside cell " + e.Cell + ". Click it or press C.";
+                case "virus": return cell + ": a virus got in.";
+                case "setback": return cell + ": " + e.Text + ".";
+                default: return null;
+            }
+        }
+
+        /// <summary>
+        /// The message of a placement the rules refused, in today's words, for the cell it was meant for; its number goes
+        /// in front when it isn't the selected cell (an index from 0). Null for any other event.
+        /// </summary>
+        public static string Refused(Observation v, GameEvent e, int selected)
+        {
+            if (e.Type != "place-blocked" || e.Cell < 1 || e.Cell > v.Cells) return null;
+            string words = PlaceBlocked(v.Cell(e.Cell - 1), e.Text);
+            return words.Length == 0 ? null : e.Cell - 1 == selected ? words : "Cell " + e.Cell + ": " + words;
+        }
+
+        /// <summary>The tooltip of a touch point: "Cell 1 gives cell 2 ATP, glucose"; null when nothing passes there.</summary>
+        public static string Passing(Observation v, CrossingFlow flow, int pair)
+        {
+            int a = v.IndexAt(Places.PairFirst(pair)), b = v.IndexAt(Places.PairSecond(pair));
+            if (a < 0 || b < 0) return null;
+            string to = "", back = "";
+            foreach (Molecule m in Molecules.All)
+            {
+                bool forward;
+                if (!flow.Passing(pair, m, out forward)) continue;
+                if (forward) to += (to.Length > 0 ? ", " : "") + Lower(m);
+                else back += (back.Length > 0 ? ", " : "") + Lower(m);
+            }
+            if (to.Length > 0) to = "Cell " + (a + 1) + " gives cell " + (b + 1) + " " + to;
+            if (back.Length > 0) back = "Cell " + (b + 1) + " gives cell " + (a + 1) + " " + back;
+            return to.Length == 0 && back.Length == 0 ? null : to.Length > 0 && back.Length > 0 ? to + "; " + char.ToLowerInvariant(back[0]) + back.Substring(1) : to + back;
+        }
+
         /// <summary>The key that picks the gene of a kind: V the vacuole's, L the lysosome's.</summary>
         public static string GeneKey(Kind k) { return k == Kind.Vacuole ? "V" : k == Kind.Lysosome ? "L" : ""; }
 
@@ -27,6 +100,7 @@ namespace Cytocoon.Look
         /// <summary>The tag at the nucleus: what the nucleus does now.</summary>
         public static string Tag(Observation v)
         {
+            if (v.Finished && v.Reading == Kind.None) return "N  Nucleus";
             if (v.Reading != Kind.None) return "N  Nucleus \u00b7 " + Kinds.Label(v.Reading) + " gene " + v.ReadPercent + " %";
             return v.DnaFull ? "N  Nucleus \u00b7 DNA copied" : "N  Nucleus \u00b7 DNA copy " + v.DnaPercent + " %";
         }
@@ -34,6 +108,7 @@ namespace Cytocoon.Look
         /// <summary>The DNA copy line of the nucleus panel.</summary>
         public static string CopyLine(Observation v)
         {
+            if (v.Finished) return NoCopy;
             if (v.DnaFull) return "DNA copied, ready to divide";
             return "DNA copy " + v.DnaPercent + " %  (" + v.DnaCopied + " / " + v.DivideNucleotides + " nucleotides)";
         }
@@ -41,7 +116,7 @@ namespace Cytocoon.Look
         /// <summary>The note under the copy bar: why the copy stands still, or empty.</summary>
         public static string CopyNote(Observation v)
         {
-            return v.Reading != Kind.None && !v.DnaFull ? "DNA copy waits: reading a gene" : "";
+            return !v.Finished && v.Reading != Kind.None && !v.DnaFull ? "DNA copy waits: reading a gene" : "";
         }
 
         /// <summary>The button of a gene in the nucleus panel; it can be clicked exactly while <see cref="Observation.CanPickGene"/>.</summary>
@@ -66,6 +141,7 @@ namespace Cytocoon.Look
         /// <summary>The growth line of the status box: proteins and lipids towards the division, or what the division waits for.</summary>
         public static string Growth(Observation v)
         {
+            if (v.Finished) return "Finished dividing: supplies its neighbours";
             if (v.WaitingForDna)
                 return "Proteins ready, needs the DNA copy: " + v.DnaPercent + " %"
                        + (v.WaitingForLipids ? " and lipids: " + v.Lipids + " / " + v.DivideLipids : "");
@@ -76,6 +152,7 @@ namespace Cytocoon.Look
         /// <summary>The DNA line of the status box, under the growth line.</summary>
         public static string Dna(Observation v)
         {
+            if (v.Finished) return NoCopy;
             if (v.DnaFull) return "DNA copied";
             return "DNA copy " + v.DnaPercent + " %" + (v.Reading != Kind.None ? ", waits for the " + Kinds.Label(v.Reading) + " gene" : "");
         }
@@ -164,6 +241,7 @@ namespace Cytocoon.Look
         {
             string name = Name(o.Kind);
             if (!o.Built) return name + " \u2013 being built, " + Construction(v.BuildPercent(o));
+            if (o.Kind == Kind.Ribosome && v.Finished) return name + " \u2013 rests: this cell has finished dividing";
             Molecule[] inputs = v.Inputs(o.Kind);
             if (inputs.Length == 0) return Explain.Of(o.Kind);
             var parts = new System.Text.StringBuilder();

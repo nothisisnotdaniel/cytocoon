@@ -3,6 +3,8 @@
 // Per renderer (MitoProjector, a MaterialPropertyBlock):
 //   _PaintU, _PaintV  painting uv = (dot(objectPos, _PaintU.xyz) + _PaintU.w, dot(objectPos, _PaintV.xyz) + _PaintV.w)
 //   _Glow             glow brightness (MitoLook.Glow)
+//   _PaintFromUv      1: the painting point is the mesh's first uv channel (x, y, z) instead of the vertex position,
+//                     so a mesh whose vertices move (a cell's wall during a birth, job 068) keeps its paint
 // Vertex colour: r glow fold, g pipe, b chimney mouth (drawn in ink).
 // Body material (submesh 0, _GlowPass 0): ink outline, then the painting with up to 2 cel tones; background clipped.
 // Glow material (submesh 1, _GlowPass 1, One One, no depth writes, queue 3000): _GlowColor * _Glow, additive, where
@@ -26,12 +28,19 @@ Shader "Cytocoon/MitoPainted"
         [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend ("Src blend", Float) = 1
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Dst blend", Float) = 0
         _ZWrite ("Depth writes", Float) = 1
+        _PaintFromUv ("Paint point from uv0 (0 position, 1 uv)", Float) = 0
     }
     CGINCLUDE
     #include "UnityCG.cginc"
     sampler2D _MainTex;
     float4 _PaintU, _PaintV, _KeyColor, _LightDir, _InkColor, _GlowColor;
-    float _Glow, _KeyTolerance, _Shade, _OutlinePx, _GlowPass;
+    float _Glow, _KeyTolerance, _Shade, _OutlinePx, _GlowPass, _PaintFromUv;
+
+    // The point the painting is projected from: the vertex, or where it was before it moved (uv0).
+    float3 PaintPoint(float3 vertex, float3 rest)
+    {
+        return lerp(vertex, rest, _PaintFromUv);
+    }
 
     float2 PaintUv(float3 objectPos)
     {
@@ -56,7 +65,7 @@ Shader "Cytocoon/MitoPainted"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; };
+            struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; float3 rest : TEXCOORD0; };
             struct v2f { float4 pos : SV_POSITION; float3 opos : TEXCOORD0; };
             v2f vert(appdata v)
             {
@@ -66,7 +75,7 @@ Shader "Cytocoon/MitoPainted"
                 float2 d = normalize(n.xy + 1e-5);
                 p.xy += d * _OutlinePx * 2.0 / _ScreenParams.xy * p.w;
                 o.pos = p;
-                o.opos = v.vertex.xyz;
+                o.opos = PaintPoint(v.vertex.xyz, v.rest);
                 return o;
             }
             fixed4 frag(v2f i) : SV_Target
@@ -89,14 +98,14 @@ Shader "Cytocoon/MitoPainted"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; fixed4 color : COLOR; };
+            struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; fixed4 color : COLOR; float3 rest : TEXCOORD0; };
             struct v2f { float4 pos : SV_POSITION; float3 n : TEXCOORD0; float3 opos : TEXCOORD1; fixed4 color : COLOR; };
             v2f vert(appdata v)
             {
                 v2f o;
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.n = UnityObjectToWorldNormal(v.normal);
-                o.opos = v.vertex.xyz;
+                o.opos = PaintPoint(v.vertex.xyz, v.rest);
                 o.color = v.color;
                 return o;
             }

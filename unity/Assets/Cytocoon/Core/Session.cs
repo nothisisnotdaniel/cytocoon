@@ -13,6 +13,7 @@ namespace Cytocoon.Core
         public const int DefaultSoftlockFrames = 600;
 
         public readonly Game Game;
+        /// <summary>The view of cell 1; <see cref="Observation.Cell"/> gives the others.</summary>
         public readonly Observation View;
         public readonly Recorder Recorder;
         public int MaxFrames;

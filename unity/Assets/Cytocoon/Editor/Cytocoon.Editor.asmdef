@@ -3,6 +3,7 @@
     "rootNamespace": "Cytocoon.EditorTools",
     "references": [
         "Cytocoon.Core",
+        "Cytocoon.Look",
         "Cytocoon.Game"
     ],
     "includePlatforms": [

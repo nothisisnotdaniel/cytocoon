@@ -43,6 +43,9 @@ namespace Cytocoon.Look
     /// </summary>
     public sealed class HudLayout
     {
+        /// <summary>The lines of the status box above the molecule rows (job 068): the cell and the colony.</summary>
+        public const int TitleLines = 1;
+
         /// <summary>The text lines of the status box under the molecule rows: growth, the DNA copy, health and viruses, outside, room, storage.</summary>
         public const int TextLines = 6;
 
@@ -60,6 +63,15 @@ namespace Cytocoon.Look
         public readonly HudRect[] MoleculeIcon = new HudRect[Molecules.Count];
         /// <summary>The text lines under the molecule rows, as one rectangle.</summary>
         public readonly HudRect Text;
+        /// <summary>The first line of the status box: "Cell 2" and the count of cells (job 068).</summary>
+        public readonly HudRect Title;
+
+        /// <summary>
+        /// The colony strip (job 068), drawn with two or more cells: a column of sacs under Pause and Speed, one per cell
+        /// in order of number, each with the number, the status icon and the status text.
+        /// </summary>
+        public readonly HudRect[] Strip = new HudRect[Places.Count], StripNumber = new HudRect[Places.Count],
+                                  StripIcon = new HudRect[Places.Count], StripText = new HudRect[Places.Count];
 
         public HudLayout(float width, float height)
         {
@@ -69,16 +81,27 @@ namespace Cytocoon.Look
             FontPx = (int)MathF.Round(BaseFontPx * s);
             float margin = 10f * s, pad = 8f * s, row = 26f * s;
             float statusW = Math.Min(560f * s, width - 2f * margin);
-            Status = new HudRect(margin, margin, statusW, 2f * pad + (Molecules.Count + TextLines) * row);
+            Status = new HudRect(margin, margin, statusW, 2f * pad + (TitleLines + Molecules.Count + TextLines) * row);
+            Title = new HudRect(Status.X + pad, Status.Y + pad, statusW - 2f * pad, TitleLines * row);
+            float rows = Title.Bottom;
             for (int i = 0; i < Molecules.Count; i++)
             {
-                MoleculeRow[i] = new HudRect(Status.X + pad, Status.Y + pad + i * row, statusW - 2f * pad, row);
-                MoleculeIcon[i] = new HudRect(Status.X + pad, Status.Y + pad + i * row + 2f * s, row - 4f * s, row - 4f * s);
+                MoleculeRow[i] = new HudRect(Status.X + pad, rows + i * row, statusW - 2f * pad, row);
+                MoleculeIcon[i] = new HudRect(Status.X + pad, rows + i * row + 2f * s, row - 4f * s, row - 4f * s);
             }
-            Text = new HudRect(Status.X + pad, Status.Y + pad + Molecules.Count * row, statusW - 2f * pad, TextLines * row);
+            Text = new HudRect(Status.X + pad, rows + Molecules.Count * row, statusW - 2f * pad, TextLines * row);
             Grow = new HudRect(margin, Status.Bottom + 6f * s, Math.Min(360f * s, statusW), 40f * s);
             Pause = new HudRect(width - 250f * s, margin, 110f * s, 40f * s);
             Speed = new HudRect(width - 130f * s, margin, 120f * s, 40f * s);
+            float stripW = 240f * s, stripH = 40f * s, icon = 26f * s;
+            for (int i = 0; i < Strip.Length; i++)
+            {
+                float y = Pause.Bottom + 10f * s + i * (stripH + 6f * s);
+                HudRect r = Strip[i] = new HudRect(width - margin - stripW, y, stripW, stripH);
+                StripNumber[i] = new HudRect(r.X + 12f * s, r.Y, 18f * s, r.H);
+                StripIcon[i] = new HudRect(StripNumber[i].Right + 4f * s, r.Y + (r.H - icon) / 2f, icon, icon);
+                StripText[i] = new HudRect(StripIcon[i].Right + 8f * s, r.Y, r.Right - 8f * s - StripIcon[i].Right - 8f * s, r.H);
+            }
             float gap = 8f * s, h = 64f * s;
             int n = BuildRow;
             float w = Math.Min(200f * s, (width - 2f * margin - gap * (n - 1)) / n);
@@ -108,6 +131,20 @@ namespace Cytocoon.Look
             if (x + w > Width) x = px - w - 14f * Scale;
             if (y < 0f) y = py + 24f * Scale;
             return Kept(x, y, Math.Min(w, Width), Math.Min(h, Height));
+        }
+
+        /// <summary>
+        /// Where the trouble sac of a cell goes (job 068): centred just above the point over the cell, moved to lie inside
+        /// the window and beside the status box, the strip and the build row.
+        /// </summary>
+        public HudRect TroubleSac(float px, float py, float w, float h)
+        {
+            float gap = 8f * Scale;
+            HudRect r = Kept(px - w / 2f, py - h, w, h);
+            if (r.Bottom > Message.Y - gap) r = Kept(r.X, Message.Y - gap - h, w, h);
+            if (r.Overlaps(Status) || r.Overlaps(Grow)) r = Kept(Status.Right + gap, r.Y, w, h);
+            if (r.Overlaps(Pause) || r.Overlaps(Speed) || Array.Exists(Strip, r.Overlaps)) r = Kept(Strip[0].X - gap - w, r.Y, w, h);
+            return r;
         }
 
         /// <summary>A rectangle of the given size at (x, y), moved to lie fully inside the window.</summary>

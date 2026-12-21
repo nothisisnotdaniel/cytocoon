@@ -41,7 +41,8 @@ namespace Cytocoon.Core
     /// <summary>
     /// Random input: every half second one of thirteen choices from its own Rng: one of the ten one-byte codes (nothing,
     /// an auto build, grow, a gene pick), a place of a random kind at a random spot in the square ±400, a track between
-    /// two random organelles of the list, or the removal of a random track (nothing when there is none).
+    /// two random organelles of the list, or the removal of a random track (nothing when there is none), in one of the
+    /// cells there are (job 068).
     /// </summary>
     public sealed class RandomPolicy : IPolicy
     {
@@ -52,9 +53,15 @@ namespace Cytocoon.Core
 
         public RandomPolicy(ulong seed) { rng = new Rng(seed ^ 0x5EEDB07UL); }
 
-        public InputFrame Decide(Observation view)
+        public InputFrame Decide(Observation first)
         {
-            if (view.Frame % DecideFrames != 0) return InputFrame.None;
+            if (first.Frame % DecideFrames != 0) return InputFrame.None;
+            int cell = first.Cells > 1 ? rng.Range(first.Cells) : 0;   // one cell needs no draw
+            return Choose(first.Cell(cell)).In(cell);
+        }
+
+        InputFrame Choose(Observation view)
+        {
             int choice = rng.Range(InputFrame.RemoveTrackCode + 1);
             if (choice <= InputFrame.MaxCode) return InputFrame.Unpack((ulong)choice);
             if (choice == InputFrame.PlaceCode)
@@ -129,6 +136,8 @@ namespace Cytocoon.Core
     /// it wants a ribosome or an ER, and whenever it can neither build nor grow, it lays one track per decision: to the first consumer below 100 % supply, from the supplier of its slowest input, when that track
     /// is allowed and amino acids cover it and a ribosome.
     /// The drift variant (job 067) builds at auto spots (input codes 1 to 6) and never lays a track.
+    /// In a colony (job 068) it decides for one cell per half second, in order of number and round again. A cell that
+    /// finished dividing gets no more ribosomes: it only keeps what it supplies and its defence going.
     /// It reads only the <see cref="Observation"/>.
     /// </summary>
     public sealed class GreedyPolicy : IPolicy
@@ -139,12 +148,19 @@ namespace Cytocoon.Core
 
         public GreedyPolicy(bool drift = false) { Drift = drift; }
 
-        public InputFrame Decide(Observation v)
+        public InputFrame Decide(Observation first)
         {
-            if (v.Frame % DecideFrames != 0) return InputFrame.None;
+            if (first.Frame % DecideFrames != 0) return InputFrame.None;
+            int cell = first.Frame / DecideFrames % first.Cells;
+            return Choose(first.Cell(cell)).In(cell);
+        }
+
+        InputFrame Choose(Observation v)
+        {
             if (!v.Unlocked(Kind.Lysosome) && v.Reading == Kind.None && (v.Viruses > 0 || v.NucleusIdle))
                 return InputFrame.PickGene(Kind.Lysosome);
             Kind want = Want(v);
+            if (want == Kind.None) return Drift ? InputFrame.None : TrackToSlowest(v);
             if (!Drift && (want == Kind.Ribosome || want == Kind.Er))
             {
                 InputFrame track = TrackToSlowest(v);
@@ -167,7 +183,7 @@ namespace Cytocoon.Core
             if (v.GlucoseIn < v.GlucoseUse || v.AminoIn * 4 < v.AminoUse * 5) return Kind.Transporter;
             if (v.AtpMade * 10 < v.AtpUse * 12) return Kind.Mitochondrion;
             if (v.WaitingForLipids && v.Count(Kind.Er) < v.Count(Kind.Ribosome)) return Kind.Er;
-            return Kind.Ribosome;
+            return v.Finished ? Kind.None : Kind.Ribosome;
         }
 
         /// <summary>
@@ -180,6 +196,7 @@ namespace Cytocoon.Core
         {
             foreach (Organelle o in v.OrganelleList())
             {
+                if (v.Finished && o.Kind == Kind.Ribosome) continue;   // it rests
                 if (v.Inputs(o.Kind).Length == 0 || v.Supply(o.Id) >= 100) continue;
                 Route slowest = null;
                 foreach (Molecule m in v.Inputs(o.Kind))

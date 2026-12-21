@@ -25,10 +25,10 @@ namespace Cytocoon.Sim.Tests
         /// <summary>A game whose starters are stocked (job 067), so their machines run each step as they ran from the store.</summary>
         static Game New(string lines, Difficulty d = Difficulty.Normal, ulong seed = 1) { return Fixtures.Stocked(Fixtures.With(lines).NewGame(d, seed)); }
 
-        static int Events(Game g, string type)
+        static int Events(Game g, string type, int cell = 0)
         {
             int n = 0;
-            foreach (GameEvent e in g.Events) if (e.Type == type) n++;
+            foreach (GameEvent e in g.Events) if (e.Type == type && (cell == 0 || e.Cell == cell)) n++;
             return n;
         }
 
@@ -39,10 +39,10 @@ namespace Cytocoon.Sim.Tests
             return n;
         }
 
-        static List<string> Details(Game g, string type)
+        static List<string> Details(Game g, string type, int cell = 0)
         {
             var d = new List<string>();
-            foreach (GameEvent e in g.Events) if (e.Type == type) d.Add(e.Detail);
+            foreach (GameEvent e in g.Events) if (e.Type == type && (cell == 0 || e.Cell == cell)) d.Add(e.Text);
             return d;
         }
 
@@ -55,10 +55,10 @@ namespace Cytocoon.Sim.Tests
         static int StepChecked(Game g, InputFrame f, string what)
         {
             Tuning t = g.Tuning;
-            Kind reading = g.Reading;
-            int read = g.GeneRead, dna = g.DnaCopied, divisions = g.Divisions, cap = g.Storage;
-            if (f.Gene != Kind.None && g.CanPickGene(f.Gene)) { reading = f.Gene; read = 0; }
-            int store = g.Nucleotides + g.Count(Kind.Transporter) * t.ImportNucleotide * g.Food / 100;
+            Kind reading = g.Cells[0].Reading;
+            int read = g.Cells[0].GeneRead, dna = g.Cells[0].DnaCopied, divisions = g.Divisions, cap = g.Cells[0].Storage;
+            if (f.Gene != Kind.None && g.Cells[0].CanPickGene(f.Gene)) { reading = f.Gene; read = 0; }
+            int store = g.Cells[0].Nucleotides + g.Cells[0].Count(Kind.Transporter) * t.ImportNucleotide * g.Food / 100;
             int take = 0;
             g.Step(f);
             if (reading != Kind.None)
@@ -67,28 +67,28 @@ namespace Cytocoon.Sim.Tests
                 take = Math.Min(t.NucleusRate, Math.Min(store, cost - read));
                 if (read + take >= cost)
                 {
-                    Assert.True(g.Unlocked(reading), what + ": the gene is read, the kind is unlocked");
-                    Assert.Equal(Kind.None, g.Reading, what + ": the nucleus reads no gene any more");
-                    Assert.Equal(0, g.GeneRead, what + ": nothing is read of no gene");
+                    Assert.True(g.Cells[0].Unlocked(reading), what + ": the gene is read, the kind is unlocked");
+                    Assert.Equal(Kind.None, g.Cells[0].Reading, what + ": the nucleus reads no gene any more");
+                    Assert.Equal(0, g.Cells[0].GeneRead, what + ": nothing is read of no gene");
                 }
                 else
                 {
-                    Assert.Equal(reading, g.Reading, what + ": still reading");
-                    Assert.Equal(read + take, g.GeneRead, what + ": the gene got min(nucleusRate, store, rest)");
-                    Assert.True(!g.Unlocked(reading), what + ": still locked");
+                    Assert.Equal(reading, g.Cells[0].Reading, what + ": still reading");
+                    Assert.Equal(read + take, g.Cells[0].GeneRead, what + ": the gene got min(nucleusRate, store, rest)");
+                    Assert.True(!g.Cells[0].Unlocked(reading), what + ": still locked");
                 }
-                Assert.Equal(g.Divisions > divisions ? 0 : dna, g.DnaCopied, what + ": the DNA copy waits while a gene is read");
+                Assert.Equal(g.Divisions > divisions ? 0 : dna, g.Cells[0].DnaCopied, what + ": the DNA copy waits while a gene is read");
             }
             else
             {
-                take = Math.Min(t.NucleusRate, Math.Min(store, g.DnaNeeded - dna));
+                take = Math.Min(t.NucleusRate, Math.Min(store, g.Cells[0].DnaNeeded - dna));
                 Assert.True(take >= 0, what + ": the copy never passes divideNucleotides");
-                Assert.Equal(g.Divisions > divisions ? 0 : dna + take, g.DnaCopied, what + ": the copy got min(nucleusRate, store, rest)");
-                Assert.Equal(Kind.None, g.Reading, what + ": no gene is read");
-                Assert.Equal(0, g.GeneRead, what + ": nothing is read");
+                Assert.Equal(g.Divisions > divisions ? 0 : dna + take, g.Cells[0].DnaCopied, what + ": the copy got min(nucleusRate, store, rest)");
+                Assert.Equal(Kind.None, g.Cells[0].Reading, what + ": no gene is read");
+                Assert.Equal(0, g.Cells[0].GeneRead, what + ": nothing is read");
             }
-            Assert.Equal(Math.Min(cap, store - take), g.Nucleotides, what + ": the store lost exactly what the nucleus took");
-            Assert.True(g.DnaCopied <= g.DnaNeeded, what + ": the copy never passes divideNucleotides x 1000");
+            Assert.Equal(Math.Min(cap, store - take), g.Cells[0].Nucleotides, what + ": the store lost exactly what the nucleus took");
+            Assert.True(g.Cells[0].DnaCopied <= g.Cells[0].DnaNeeded, what + ": the copy never passes divideNucleotides x 1000");
             return take;
         }
 
@@ -97,34 +97,34 @@ namespace Cytocoon.Sim.Tests
         public static void StartStateAndLockedBuild()
         {
             Game g = Fixtures.Data.NewGame(Difficulty.Normal, 1);
-            Assert.True(!g.Unlocked(Kind.Vacuole) && !g.Unlocked(Kind.Lysosome), "the vacuole and the lysosome start locked");
+            Assert.True(!g.Cells[0].Unlocked(Kind.Vacuole) && !g.Cells[0].Unlocked(Kind.Lysosome), "the vacuole and the lysosome start locked");
             foreach (Kind k in new[] { Kind.Transporter, Kind.Mitochondrion, Kind.Ribosome, Kind.Er })
             {
-                Assert.True(g.Unlocked(k), Kinds.Id(k) + " is unlocked");
+                Assert.True(g.Cells[0].Unlocked(k), Kinds.Id(k) + " is unlocked");
                 Assert.True(!Kinds.HasGene(k), Kinds.Id(k) + " has no gene");
             }
             Assert.True(Kinds.HasGene(Kind.Vacuole) && Kinds.HasGene(Kind.Lysosome), "the vacuole and the lysosome have a gene");
-            Assert.Equal(0, g.DnaCopied, "DNA copied");
-            Assert.Equal(Kind.None, g.Reading, "no gene being read");
-            Assert.Equal(0, g.GeneRead, "nothing read");
-            Assert.True(!g.WaitingForDna, "not waiting for the DNA copy");
+            Assert.Equal(0, g.Cells[0].DnaCopied, "DNA copied");
+            Assert.Equal(Kind.None, g.Cells[0].Reading, "no gene being read");
+            Assert.Equal(0, g.Cells[0].GeneRead, "nothing read");
+            Assert.True(!g.Cells[0].WaitingForDna, "not waiting for the DNA copy");
 
             foreach (byte code in new byte[] { 4, 5 })
             {
                 Game a = New(Rich), b = New(Rich);
                 Kind k = (Kind)code;
-                Assert.True(a.Atp >= a.Tuning.CostAtp[code] * Game.Milli && a.Amino >= a.Tuning.CostAmino[code] * Game.Milli && a.Organelles.Count < a.Space, "it could pay and has room");
-                Assert.True(!a.CanBuild(k), Kinds.Id(k) + " cannot be built while locked");
+                Assert.True(a.Cells[0].Atp >= a.Tuning.CostAtp[code] * Game.Milli && a.Cells[0].Amino >= a.Tuning.CostAmino[code] * Game.Milli && a.Cells[0].Organelles.Count < a.Cells[0].Space, "it could pay and has room");
+                Assert.True(!a.Cells[0].CanBuild(k), Kinds.Id(k) + " cannot be built while locked");
                 a.Step(InputFrame.Unpack(code));
                 b.Step(InputFrame.None);
                 Assert.Equal(b.StateHash(false).Hex, a.StateHash(false).Hex, "build code " + code + " while locked: same state as a step with no input");
                 Assert.Equal(b.Checksum(), a.Checksum(), "build code " + code + " while locked: same checksum");
                 Assert.Equal(0, Events(a, "build"), "no build event");
-                Assert.Equal(0, a.Count(k), "nothing built");
+                Assert.Equal(0, a.Cells[0].Count(k), "nothing built");
             }
             Game other = New(Rich);
             other.Step(new InputFrame(Kind.Er));
-            Assert.Equal(2, other.Count(Kind.Er), "a kind without a gene is built as ever");
+            Assert.Equal(2, other.Cells[0].Count(Kind.Er), "a kind without a gene is built as ever");
         }
 
         /// <summary>AC-2: the gene pick starts a read, or changes nothing.</summary>
@@ -136,15 +136,15 @@ namespace Cytocoon.Sim.Tests
             foreach (Kind k in new[] { Kind.Vacuole, Kind.Lysosome })
             {
                 Game g = New(Quiet);
-                Assert.Equal(0, g.Nucleotides, "an empty store is enough to start");
-                Assert.True(g.CanPickGene(k), "the gene can be picked");
+                Assert.Equal(0, g.Cells[0].Nucleotides, "an empty store is enough to start");
+                Assert.True(g.Cells[0].CanPickGene(k), "the gene can be picked");
                 g.Step(InputFrame.Unpack(Kinds.GeneCode(k)));
-                Assert.Equal(k, g.Reading, "the nucleus reads the " + Kinds.Id(k) + " gene");
+                Assert.Equal(k, g.Cells[0].Reading, "the nucleus reads the " + Kinds.Id(k) + " gene");
                 Assert.Equal(1, Events(g, "gene-start"), "gene-start once");
                 Assert.Equal(Kinds.Id(k), Details(g, "gene-start")[0], "gene-start detail");
-                Assert.Equal(g.Tuning.ImportNucleotide, g.GeneRead, "it started at 0 and read what came in this step");
-                Assert.True(!g.Unlocked(k), "still locked");
-                Assert.True(!g.CanPickGene(Kind.Vacuole) && !g.CanPickGene(Kind.Lysosome), "no pick while a gene is read");
+                Assert.Equal(g.Tuning.ImportNucleotide, g.Cells[0].GeneRead, "it started at 0 and read what came in this step");
+                Assert.True(!g.Cells[0].Unlocked(k), "still locked");
+                Assert.True(!g.Cells[0].CanPickGene(Kind.Vacuole) && !g.Cells[0].CanPickGene(Kind.Lysosome), "no pick while a gene is read");
             }
 
             // a pick while a gene is being read
@@ -155,7 +155,7 @@ namespace Cytocoon.Sim.Tests
             twin.Step(InputFrame.None);
             Assert.Equal(twin.Checksum(), busy.Checksum(), "a pick while a gene is read changes no state");
             Assert.Equal(twin.StateHash(false).Hex, busy.StateHash(false).Hex, "nor the softlock hash");
-            Assert.Equal(Kind.Vacuole, busy.Reading, "the first gene is read to the end");
+            Assert.Equal(Kind.Vacuole, busy.Cells[0].Reading, "the first gene is read to the end");
             Assert.Equal(1, Events(busy, "gene-start"), "no second gene-start");
             busy.Step(PickVacuole);
             twin.Step(InputFrame.None);
@@ -169,16 +169,16 @@ namespace Cytocoon.Sim.Tests
             openTwin.Step(InputFrame.None);
             Assert.Equal(openTwin.Checksum(), open.Checksum(), "a pick of an unlocked kind changes no state");
             Assert.Equal(2, Events(open, "gene-start"), "no gene-start for an unlocked kind");
-            Assert.True(!open.CanPickGene(Kind.Vacuole), "an unlocked kind cannot be picked");
+            Assert.True(!open.Cells[0].CanPickGene(Kind.Vacuole), "an unlocked kind cannot be picked");
 
             // a pick after the end
-            Game over = New(Quiet + DnaReady + "divideProteins = 20\nstartLipids = 90000\ngoalDivisions = 1");
+            Game over = New(Quiet + DnaReady + "divideProteins = 20\nstartLipids = 90000\ngoalCells = 2\nsettleFrames = 0");
             over.Step(InputFrame.None);
             Assert.Equal(Outcome.Complete, over.End, "the run is over");
             string sum = over.Checksum();
             over.Step(PickLysosome);
             Assert.Equal(sum, over.Checksum(), "a pick after the end changes no state");
-            Assert.Equal(Kind.None, over.Reading, "and starts no read");
+            Assert.Equal(Kind.None, over.Cells[0].Reading, "and starts no read");
             Assert.Equal(0, Events(over, "gene-start"), "and emits nothing");
         }
 
@@ -193,32 +193,32 @@ namespace Cytocoon.Sim.Tests
                 Tuning t = g.Tuning;
                 string what = store.Trim().Replace('\n', ' ');
                 for (int i = 0; i < 5; i++) StepChecked(g, InputFrame.None, what + ", before the pick");
-                int copied = g.DnaCopied;
+                int copied = g.Cells[0].DnaCopied;
                 Assert.True(store.StartsWith("startNucleotides = 0", StringComparison.Ordinal) || copied > 0, what + ": the copy had begun");
                 int steps = 0, took = 0;
                 took += StepChecked(g, PickVacuole, what + ", the pick");
-                while (g.Reading != Kind.None && steps < 20000)
+                while (g.Cells[0].Reading != Kind.None && steps < 20000)
                 {
-                    Assert.True(!g.CanBuild(Kind.Vacuole), what + ": locked until the gene is read");
+                    Assert.True(!g.Cells[0].CanBuild(Kind.Vacuole), what + ": locked until the gene is read");
                     Assert.Equal(0, Events(g, "gene"), what + ": no gene event before the gene is read");
                     took += StepChecked(g, InputFrame.None, what + ", reading step " + steps);
-                    Assert.Equal(copied, g.DnaCopied, what + ": the DNA copy does not change while the gene is read");
+                    Assert.Equal(copied, g.Cells[0].DnaCopied, what + ": the DNA copy does not change while the gene is read");
                     steps++;
                 }
                 Assert.Equal(t.GeneCost[(int)Kind.Vacuole] * Game.Milli, took, what + ": the gene took exactly vacuoleGene x 1000");
                 Assert.Equal(1, Events(g, "gene"), what + ": gene emitted once");
                 Assert.Equal("vacuole unlocked", Details(g, "gene")[0], what + ": gene detail");
-                Assert.True(g.Unlocked(Kind.Vacuole) && !g.Unlocked(Kind.Lysosome), what + ": only the vacuole is unlocked");
+                Assert.True(g.Cells[0].Unlocked(Kind.Vacuole) && !g.Cells[0].Unlocked(Kind.Lysosome), what + ": only the vacuole is unlocked");
                 for (int i = 0; i < 5; i++) StepChecked(g, InputFrame.None, what + ", after the gene");
                 Assert.Equal(1, Events(g, "gene"), what + ": gene never emitted again");
 
                 // from then on the build input works at its normal cost
-                Assert.True(g.CanBuild(Kind.Vacuole), what + ": the vacuole can be built");
-                int amino = g.Amino;
+                Assert.True(g.Cells[0].CanBuild(Kind.Vacuole), what + ": the vacuole can be built");
+                int amino = g.Cells[0].Amino;
                 g.Step(new InputFrame(Kind.Vacuole));
-                Assert.Equal(1, g.Count(Kind.Vacuole), what + ": a vacuole is built");
-                Assert.Equal(amino - t.CostAmino[(int)Kind.Vacuole] * Game.Milli, g.Amino, what + ": at its normal amino acid cost");
-                Assert.True(!g.CanBuild(Kind.Lysosome), what + ": the lysosome is still locked");
+                Assert.Equal(1, g.Cells[0].Count(Kind.Vacuole), what + ": a vacuole is built");
+                Assert.Equal(amino - t.CostAmino[(int)Kind.Vacuole] * Game.Milli, g.Cells[0].Amino, what + ": at its normal amino acid cost");
+                Assert.True(!g.Cells[0].CanBuild(Kind.Lysosome), what + ": the lysosome is still locked");
             }
             // an empty store: the gene only gets what comes in
             Game slow = New(Quiet + NoProteins);
@@ -226,7 +226,7 @@ namespace Cytocoon.Sim.Tests
             for (int i = 0; i < 100; i++)
             {
                 Assert.Equal(slow.Tuning.ImportNucleotide, StepChecked(slow, InputFrame.None, "empty store"), "with an empty store the nucleus takes what the transporter brought");
-                Assert.Equal(0, slow.Nucleotides, "and the store stays empty");
+                Assert.Equal(0, slow.Cells[0].Nucleotides, "and the store stays empty");
             }
         }
 
@@ -240,25 +240,25 @@ namespace Cytocoon.Sim.Tests
                 Tuning t = g.Tuning;
                 string what = store.Trim().Replace('\n', ' ');
                 int steps = 0, took = 0, rate = Math.Min(t.NucleusRate, store.Contains("= 0") ? t.ImportNucleotide : t.NucleusRate);
-                while (!g.DnaFull && steps < 20000)
+                while (!g.Cells[0].DnaFull && steps < 20000)
                 {
                     Assert.Equal(0, Events(g, "dna-copied"), what + ": no dna-copied before the copy is full");
                     int take = StepChecked(g, InputFrame.None, what + ", copy step " + steps);
-                    if (!g.DnaFull) Assert.Equal(rate, take, what + ": a full step of the copy");
+                    if (!g.Cells[0].DnaFull) Assert.Equal(rate, take, what + ": a full step of the copy");
                     took += take;
                     steps++;
                 }
-                Assert.Equal(t.DivideNucleotides * Game.Milli, g.DnaCopied, what + ": the copy is exactly divideNucleotides x 1000");
-                Assert.Equal(g.DnaCopied, took, what + ": all of it came from the store");
+                Assert.Equal(t.DivideNucleotides * Game.Milli, g.Cells[0].DnaCopied, what + ": the copy is exactly divideNucleotides x 1000");
+                Assert.Equal(g.Cells[0].DnaCopied, took, what + ": all of it came from the store");
                 Assert.Equal(1, Events(g, "dna-copied"), what + ": dna-copied once");
                 Assert.Equal("copy 1", Details(g, "dna-copied")[0], what + ": dna-copied detail");
-                Assert.True(g.NucleusIdle, what + ": the nucleus is idle");
-                Assert.Equal(0, g.NucleusTake, what + ": an idle nucleus takes nothing");
+                Assert.True(g.Cells[0].NucleusIdle, what + ": the nucleus is idle");
+                Assert.Equal(0, g.Cells[0].NucleusTake, what + ": an idle nucleus takes nothing");
                 for (int i = 0; i < 400; i++)
                 {
-                    int before = g.Nucleotides;
+                    int before = g.Cells[0].Nucleotides;
                     Assert.Equal(0, StepChecked(g, InputFrame.None, what + ", idle step " + i), what + ": the idle nucleus takes nothing");
-                    Assert.Equal(Math.Min(g.Storage, before + t.ImportNucleotide), g.Nucleotides, what + ": nucleotides fill the store as before");
+                    Assert.Equal(Math.Min(g.Cells[0].Storage, before + t.ImportNucleotide), g.Cells[0].Nucleotides, what + ": nucleotides fill the store as before");
                 }
                 Assert.Equal(1, Events(g, "dna-copied"), what + ": dna-copied never again without a division");
                 Assert.Equal(0, g.Divisions, what + ": no division without proteins");
@@ -275,41 +275,41 @@ namespace Cytocoon.Sim.Tests
         {
             Game g = New(Quiet + "divideProteins = 40\nstartLipids = 90000");
             g.Step(InputFrame.None);
-            Assert.True(!g.WaitingForDna, "not waiting before the proteins are ready");
-            Assert.Equal(0, Events(g, "dna-short"), "no dna-short before the proteins are ready");
+            Assert.True(!g.Cells[0].WaitingForDna, "not waiting before the proteins are ready");
+            Assert.Equal(0, Events(g, "dna-short", 1), "no dna-short before the proteins are ready");
             g.Step(InputFrame.None);
-            Assert.Equal(40, g.Proteins, "proteins ready");
-            Assert.True(g.Lipids >= g.Tuning.DivideLipids * Game.Milli, "lipids ready");
-            Assert.True(g.WaitingForDna, "waiting for the DNA copy");
-            Assert.Equal(1, Events(g, "dna-short"), "dna-short on the step the wait begins");
-            Assert.Equal("needs the DNA copy to divide", Details(g, "dna-short")[0], "dna-short detail");
+            Assert.Equal(40, g.Cells[0].Proteins, "proteins ready");
+            Assert.True(g.Cells[0].Lipids >= g.Tuning.DivideLipids * Game.Milli, "lipids ready");
+            Assert.True(g.Cells[0].WaitingForDna, "waiting for the DNA copy");
+            Assert.Equal(1, Events(g, "dna-short", 1), "dna-short on the step the wait begins");
+            Assert.Equal("needs the DNA copy to divide", Details(g, "dna-short", 1)[0], "dna-short detail");
             for (int division = 1; division <= 2; division++)
             {
                 int steps = 0;
-                while (g.Divisions < division && steps < 20000)
+                while (g.Cells[0].Divisions < division && steps < 20000)
                 {
-                    int proteins = g.Proteins;
+                    int proteins = g.Cells[0].Proteins;
                     StepChecked(g, InputFrame.None, "division " + division + ", step " + steps);
-                    Assert.True(g.Proteins >= proteins || g.Divisions == division, "proteins never fall before the division");
-                    if (g.Divisions < division && g.Proteins >= g.Tuning.DivideProteins)
+                    Assert.True(g.Cells[0].Proteins >= proteins || g.Cells[0].Divisions == division, "proteins never fall before the division");
+                    if (g.Cells[0].Divisions < division && g.Cells[0].Proteins >= g.Tuning.DivideProteins)
                     {
-                        Assert.True(!g.DnaFull, "no division, so the copy is not full");
-                        Assert.True(g.WaitingForDna, "and the cell waits for it");
+                        Assert.True(!g.Cells[0].DnaFull, "no division, so the copy is not full");
+                        Assert.True(g.Cells[0].WaitingForDna, "and the cell waits for it");
                     }
                     steps++;
                 }
-                Assert.Equal(division, g.Divisions, "divided on the first step with the copy full");
-                Assert.Equal(0, g.DnaCopied, "the copy is 0 again");
-                Assert.True(!g.WaitingForDna, "the wait is over");
-                Assert.Equal(division, Events(g, "dna-short"), "dna-short exactly once per division");
-                Assert.Equal(division, Events(g, "dna-copied"), "dna-copied once per division");
-                Assert.Equal("copy " + division, Details(g, "dna-copied")[division - 1], "dna-copied detail");
-                if (division == 1) Assert.Equal(0, Events(g, "lipids-short"), "lipids were not short for the first division");
+                Assert.Equal(division, g.Cells[0].Divisions, "divided on the first step with the copy full");
+                Assert.Equal(0, g.Cells[0].DnaCopied, "the copy is 0 again");
+                Assert.True(!g.Cells[0].WaitingForDna, "the wait is over");
+                Assert.Equal(division, Events(g, "dna-short", 1), "dna-short exactly once per division");
+                Assert.Equal(division, Events(g, "dna-copied", 1), "dna-copied once per division");
+                Assert.Equal("copy " + division, Details(g, "dna-copied", 1)[division - 1], "dna-copied detail");
+                if (division == 1) Assert.Equal(0, Events(g, "lipids-short", 1), "lipids were not short for the first division");
                 GameEvent copied = default(GameEvent), divide = default(GameEvent);
                 foreach (GameEvent e in g.Events)
                 {
-                    if (e.Type == "dna-copied") copied = e;
-                    if (e.Type == "divide") divide = e;
+                    if (e.Cell == 1 && e.Type == "dna-copied") copied = e;
+                    if (e.Cell == 1 && e.Type == "divide") divide = e;
                 }
                 Assert.Equal(copied.Frame, divide.Frame, "the division is on the step the copy became full");
             }
@@ -323,7 +323,7 @@ namespace Cytocoon.Sim.Tests
             Game lipids = New(Quiet + DnaReady + "divideProteins = 40\nstartLipids = 0");
             lipids.Step(InputFrame.None);
             lipids.Step(InputFrame.None);
-            Assert.True(lipids.DnaFull && lipids.WaitingForLipids && !lipids.WaitingForDna, "waits for lipids only");
+            Assert.True(lipids.Cells[0].DnaFull && lipids.Cells[0].WaitingForLipids && !lipids.Cells[0].WaitingForDna, "waits for lipids only");
             int steps = 0;
             while (lipids.Divisions == 0 && steps++ < 20000) lipids.Step(InputFrame.None);
             Assert.Equal(1, lipids.Divisions, "divided once the lipids were there");
@@ -337,7 +337,7 @@ namespace Cytocoon.Sim.Tests
                 int need = g.Tuning.DivideLipids * Game.Milli;
                 g.Step(InputFrame.None);
                 g.Step(InputFrame.None);
-                Assert.True(g.WaitingForLipids && g.WaitingForDna, er.Trim() + ": both waits are on");
+                Assert.True(g.Cells[0].WaitingForLipids && g.Cells[0].WaitingForDna, er.Trim() + ": both waits are on");
                 Assert.Equal(1, Events(g, "lipids-short"), er.Trim() + ": lipids-short");
                 Assert.Equal(1, Events(g, "dna-short"), er.Trim() + ": dna-short");
                 bool lipidsLast = false, dnaLast = false;
@@ -346,16 +346,16 @@ namespace Cytocoon.Sim.Tests
                 {
                     g.Step(InputFrame.None);
                     if (g.Divisions > 0) break;
-                    Assert.True(g.Lipids < need || !g.DnaFull, er.Trim() + ": no division, so one of the two is short");
-                    if (g.DnaFull) lipidsLast = true;
-                    if (g.Lipids >= need) dnaLast = true;
+                    Assert.True(g.Cells[0].Lipids < need || !g.Cells[0].DnaFull, er.Trim() + ": no division, so one of the two is short");
+                    if (g.Cells[0].DnaFull) lipidsLast = true;
+                    if (g.Cells[0].Lipids >= need) dnaLast = true;
                 }
                 Assert.Equal(1, g.Divisions, er.Trim() + ": divided when both were met");
                 Assert.True(lipidsLast != dnaLast, er.Trim() + ": one of the two was met first");
                 Assert.Equal(er.StartsWith("erMakeLipid = 10", StringComparison.Ordinal), lipidsLast, er.Trim() + ": which one came last");
                 Assert.Equal(1, Events(g, "lipids-short"), er.Trim() + ": lipids-short exactly once");
                 Assert.Equal(1, Events(g, "dna-short"), er.Trim() + ": dna-short exactly once");
-                Assert.True(!g.WaitingForLipids && !g.WaitingForDna, er.Trim() + ": both waits are over");
+                Assert.True(!g.Cells[0].WaitingForLipids && !g.Cells[0].WaitingForDna, er.Trim() + ": both waits are over");
             }
         }
 
@@ -369,37 +369,37 @@ namespace Cytocoon.Sim.Tests
                          + "virusDrainAtp = 1000000\nstarveDamage = 1000\nlysosomeGene = 1\nlysosomeAtp = 1\nlysosomeAmino = 1\nstartNucleotides = 1000\n" + "importAmino = 0\nstartRibosomes = 0\nstartAmino = 5000\n");
             int steps = 0;
             StepChecked(g, PickLysosome, "pick");
-            while (!g.Unlocked(Kind.Lysosome) && steps++ < 2000) StepChecked(g, InputFrame.None, "reading the lysosome gene");
-            Assert.True(g.Unlocked(Kind.Lysosome), "the lysosome gene is read");
-            while (g.DnaCopied < 2000 && steps++ < 4000) StepChecked(g, InputFrame.None, "copying");
-            while (!g.CanBuild(Kind.Lysosome) && steps++ < 6000) StepChecked(g, InputFrame.None, "waiting for ATP");
+            while (!g.Cells[0].Unlocked(Kind.Lysosome) && steps++ < 2000) StepChecked(g, InputFrame.None, "reading the lysosome gene");
+            Assert.True(g.Cells[0].Unlocked(Kind.Lysosome), "the lysosome gene is read");
+            while (g.Cells[0].DnaCopied < 2000 && steps++ < 4000) StepChecked(g, InputFrame.None, "copying");
+            while (!g.Cells[0].CanBuild(Kind.Lysosome) && steps++ < 6000) StepChecked(g, InputFrame.None, "waiting for ATP");
             StepChecked(g, new InputFrame(Kind.Lysosome), "build");
-            Assert.Equal(1, g.Count(Kind.Lysosome), "a lysosome is built");
+            Assert.Equal(1, g.Cells[0].Count(Kind.Lysosome), "a lysosome is built");
             StepChecked(g, PickVacuole, "pick the vacuole gene");
-            Assert.Equal(Kind.Vacuole, g.Reading, "the vacuole gene is being read");
-            int copied = g.DnaCopied;
+            Assert.Equal(Kind.Vacuole, g.Cells[0].Reading, "the vacuole gene is being read");
+            int copied = g.Cells[0].DnaCopied;
             Assert.True(copied >= 2000, "the copy has progress");
 
             bool broke = false;
             while (!broke && steps++ < 8000)
             {
-                int read = g.GeneRead, setbacks = g.Setbacks;
+                int read = g.Cells[0].GeneRead, setbacks = g.Setbacks;
                 int take = StepChecked(g, InputFrame.None, "towards the setback");   // exact read and copy progress, setback or not
-                if (g.Setbacks > setbacks && g.Count(Kind.Lysosome) == 0)
+                if (g.Setbacks > setbacks && g.Cells[0].Count(Kind.Lysosome) == 0)
                 {
                     broke = true;
-                    Assert.Equal(read + take, g.GeneRead, "the setback did not undo the read");
-                    Assert.Equal(copied, g.DnaCopied, "the setback did not undo the copy");
+                    Assert.Equal(read + take, g.Cells[0].GeneRead, "the setback did not undo the read");
+                    Assert.Equal(copied, g.Cells[0].DnaCopied, "the setback did not undo the copy");
                 }
             }
             Assert.True(broke, "a setback broke the lysosome down");
             Assert.True(Details(g, "setback").Contains("lysosome broke down"), "setback event of the lysosome");
-            Assert.True(g.GeneRead > 0 && g.Reading == Kind.Vacuole, "the vacuole gene is still being read");
-            Assert.True(g.Unlocked(Kind.Lysosome), "the lysosome is still unlocked");
-            Assert.True(!g.CanPickGene(Kind.Lysosome), "its gene cannot be picked again");
-            while (!g.CanBuild(Kind.Lysosome) && steps++ < 10000) StepChecked(g, InputFrame.None, "waiting for ATP again");
+            Assert.True(g.Cells[0].GeneRead > 0 && g.Cells[0].Reading == Kind.Vacuole, "the vacuole gene is still being read");
+            Assert.True(g.Cells[0].Unlocked(Kind.Lysosome), "the lysosome is still unlocked");
+            Assert.True(!g.Cells[0].CanPickGene(Kind.Lysosome), "its gene cannot be picked again");
+            while (!g.Cells[0].CanBuild(Kind.Lysosome) && steps++ < 10000) StepChecked(g, InputFrame.None, "waiting for ATP again");
             StepChecked(g, new InputFrame(Kind.Lysosome), "build again");
-            Assert.Equal(1, g.Count(Kind.Lysosome), "the lysosome is built again (steps " + steps + ", end " + g.End + ", atp " + g.Atp + ", amino " + g.Amino + ", setbacks " + g.Setbacks + ")");
+            Assert.Equal(1, g.Cells[0].Count(Kind.Lysosome), "the lysosome is built again (steps " + steps + ", end " + g.End + ", atp " + g.Cells[0].Atp + ", amino " + g.Cells[0].Amino + ", setbacks " + g.Setbacks + ")");
             Assert.Equal(2, Events(g, "build"), "two build events");
         }
 
@@ -442,7 +442,7 @@ namespace Cytocoon.Sim.Tests
                 rec.Add(f);
                 run.Step(f);
             }
-            Assert.True(run.Unlocked(Kind.Vacuole) && run.Unlocked(Kind.Lysosome), "the run read both genes");
+            Assert.True(run.Cells[0].Unlocked(Kind.Vacuole) && run.Cells[0].Unlocked(Kind.Lysosome), "the run read both genes");
             string text = rec.Replay.Write();
             Replay parsed = Replay.Parse(text);
             Assert.Equal(text, parsed.Write(), "write/parse/write is stable");
@@ -516,9 +516,9 @@ namespace Cytocoon.Sim.Tests
         /// <summary>The molecules, proteins, room, health and organelles of two games are the same: they differ in nothing but the nucleus.</summary>
         static void SameCell(Game a, Game b, string what)
         {
-            Assert.True(a.Frame == b.Frame && a.Glucose == b.Glucose && a.Oxygen == b.Oxygen && a.Atp == b.Atp && a.Amino == b.Amino && a.Lipids == b.Lipids
-                        && a.Nucleotides == b.Nucleotides && a.Proteins == b.Proteins && a.Divisions == b.Divisions && a.Health == b.Health
-                        && a.Organelles.Count == b.Organelles.Count && a.Viruses.Count == b.Viruses.Count && a.Space == b.Space, what + ": the same cell otherwise");
+            Assert.True(a.Frame == b.Frame && a.Cells[0].Glucose == b.Cells[0].Glucose && a.Cells[0].Oxygen == b.Cells[0].Oxygen && a.Cells[0].Atp == b.Cells[0].Atp && a.Cells[0].Amino == b.Cells[0].Amino && a.Cells[0].Lipids == b.Cells[0].Lipids
+                        && a.Cells[0].Nucleotides == b.Cells[0].Nucleotides && a.Cells[0].Proteins == b.Cells[0].Proteins && a.Divisions == b.Divisions && a.Cells[0].Health == b.Cells[0].Health
+                        && a.Cells[0].Organelles.Count == b.Cells[0].Organelles.Count && a.Cells[0].Viruses.Count == b.Cells[0].Viruses.Count && a.Cells[0].Space == b.Cells[0].Space, what + ": the same cell otherwise");
         }
 
         /// <summary>AC-10: the DNA copy, the unlocked genes, the gene being read and its progress are in the checksum.</summary>
@@ -531,15 +531,15 @@ namespace Cytocoon.Sim.Tests
             Game dnaA = New(still + "importNucleotide = 40\ndivideNucleotides = 20"), dnaB = New(still + "importNucleotide = 40\ndivideNucleotides = 21");
             for (int i = 0; i < 6000; i++) { dnaA.Step(InputFrame.None); dnaB.Step(InputFrame.None); }
             SameCell(dnaA, dnaB, "DNA copied");
-            Assert.True(dnaA.DnaCopied != dnaB.DnaCopied && dnaA.NucleusIdle && dnaB.NucleusIdle, "they differ in the DNA copied");
+            Assert.True(dnaA.Cells[0].DnaCopied != dnaB.Cells[0].DnaCopied && dnaA.Cells[0].NucleusIdle && dnaB.Cells[0].NucleusIdle, "they differ in the DNA copied");
             Differ(dnaA, dnaB, "only the DNA copied differs");
 
             // only one unlocked gene: one game read the vacuole gene, both have a full copy and a full store
             Game gene = New(still + "importNucleotide = 40"), none = New(still + "importNucleotide = 40");
             for (int i = 0; i < 6000; i++) { gene.Step(i == 0 ? PickVacuole : InputFrame.None); none.Step(InputFrame.None); }
             SameCell(gene, none, "unlocked gene");
-            Assert.True(gene.DnaCopied == none.DnaCopied && gene.Reading == none.Reading && gene.GeneRead == none.GeneRead, "the same nucleus work");
-            Assert.True(gene.Unlocked(Kind.Vacuole) && !none.Unlocked(Kind.Vacuole), "they differ in the vacuole gene");
+            Assert.True(gene.Cells[0].DnaCopied == none.Cells[0].DnaCopied && gene.Cells[0].Reading == none.Cells[0].Reading && gene.Cells[0].GeneRead == none.Cells[0].GeneRead, "the same nucleus work");
+            Assert.True(gene.Cells[0].Unlocked(Kind.Vacuole) && !none.Cells[0].Unlocked(Kind.Vacuole), "they differ in the vacuole gene");
             Differ(gene, none, "only one unlocked gene differs");
             Game other = New(still + "importNucleotide = 40\nlysosomeGene = 15");
             for (int i = 0; i < 6000; i++) other.Step(i == 0 ? PickLysosome : InputFrame.None);
@@ -550,31 +550,31 @@ namespace Cytocoon.Sim.Tests
             Game readV = New(still + "lysosomeGene = 15"), readL = New(still + "lysosomeGene = 15");
             for (int i = 0; i < 50; i++) { readV.Step(i == 0 ? PickVacuole : InputFrame.None); readL.Step(i == 0 ? PickLysosome : InputFrame.None); }
             SameCell(readV, readL, "kind being read");
-            Assert.True(readV.GeneRead == readL.GeneRead && readV.GeneRead > 0 && readV.DnaCopied == readL.DnaCopied, "the same read progress");
-            Assert.True(readV.Reading == Kind.Vacuole && readL.Reading == Kind.Lysosome, "they differ in the kind being read");
+            Assert.True(readV.Cells[0].GeneRead == readL.Cells[0].GeneRead && readV.Cells[0].GeneRead > 0 && readV.Cells[0].DnaCopied == readL.Cells[0].DnaCopied, "the same read progress");
+            Assert.True(readV.Cells[0].Reading == Kind.Vacuole && readL.Cells[0].Reading == Kind.Lysosome, "they differ in the kind being read");
             Differ(readV, readL, "only the kind being read differs");
 
             // only how much is read: a head start that the nucleus has taken in by the second step
             Game less = New(still + "nucleusRate = 40"), more = New(still + "nucleusRate = 40\nstartNucleotides = 30");
             for (int i = 0; i < 3; i++) { less.Step(i == 0 ? PickVacuole : InputFrame.None); more.Step(i == 0 ? PickVacuole : InputFrame.None); }
             SameCell(less, more, "read progress");
-            Assert.Equal(less.GeneRead + 30, more.GeneRead, "they differ in how much is read");
-            Assert.True(less.Reading == more.Reading && less.DnaCopied == more.DnaCopied, "and in nothing else of the nucleus");
+            Assert.Equal(less.Cells[0].GeneRead + 30, more.Cells[0].GeneRead, "they differ in how much is read");
+            Assert.True(less.Cells[0].Reading == more.Cells[0].Reading && less.Cells[0].DnaCopied == more.Cells[0].DnaCopied, "and in nothing else of the nucleus");
             Differ(less, more, "only the read progress differs");
 
             // WaitingForDna follows from proteins and the copy, and is in the checksum with them
             Game wait = New(Quiet + "divideProteins = 40\nstartLipids = 90000");
             wait.Step(InputFrame.None);
             wait.Step(InputFrame.None);
-            Assert.True(wait.WaitingForDna, "waiting for the DNA copy");
+            Assert.True(wait.Cells[0].WaitingForDna, "waiting for the DNA copy");
 
             string[] sums = new string[2];
             for (int run = 0; run < 2; run++)
             {
                 Game g = Fixtures.Data.NewGame(Difficulty.Normal, 7);
                 for (int i = 0; i < 9000; i++) g.Step(i % 211 == 0 ? InputFrame.GrowMembrane : i == 5000 ? PickLysosome : Fixtures.Scripted(i));
-                Assert.True(g.Unlocked(Kind.Vacuole), "the scripted run read a gene (Fixtures.Scripted picks the vacuole gene at frame 48)");
-                Assert.True(g.Reading == Kind.Lysosome || g.Unlocked(Kind.Lysosome), "and picked the second one");
+                Assert.True(g.Cells[0].Unlocked(Kind.Vacuole), "the scripted run read a gene (Fixtures.Scripted picks the vacuole gene at frame 48)");
+                Assert.True(g.Cells[0].Reading == Kind.Lysosome || g.Cells[0].Unlocked(Kind.Lysosome), "and picked the second one");
                 sums[run] = g.Checksum();
             }
             Assert.Equal(sums[0], sums[1], "the same scripted run twice");
@@ -598,7 +598,7 @@ namespace Cytocoon.Sim.Tests
                     Assert.True(r.Outcome != Outcome.Softlock && r.Outcome != Outcome.Crash, d + " seed " + seed + ": no softlock, got " + r.Outcome);
                     if (d == Difficulty.Hard) continue;
                     Assert.Equal(Outcome.Complete, r.Outcome, d + " seed " + seed + ": outcome");
-                    Assert.True(Events(r, "dna-copied") >= Fixtures.Data.NewGame(d, seed).Tuning.GoalDivisions, d + " seed " + seed + ": a DNA copy for every division");
+                    Assert.True(Events(r, "dna-copied") >= Fixtures.Data.NewGame(d, seed).Tuning.GoalCells - 1, d + " seed " + seed + ": a DNA copy for every division");
                     Assert.Equal(0, Events(r, "gene-start"), d + " seed " + seed + ": no gene was read");
                 }
         }
@@ -614,8 +614,8 @@ namespace Cytocoon.Sim.Tests
                 var starts = new List<string>();
                 foreach (GameEvent e in r.Events)
                 {
-                    if (e.Type == "gene") genes.Add(e.Detail);
-                    if (e.Type == "gene-start") starts.Add(e.Detail);
+                    if (e.Type == "gene") genes.Add(e.Text);
+                    if (e.Type == "gene-start") starts.Add(e.Text);
                 }
                 Assert.Equal("vacuole unlocked, lysosome unlocked", string.Join(", ", genes), "seed " + seed + ": two gene events, the vacuole first");
                 Assert.Equal("vacuole, lysosome", string.Join(", ", starts), "seed " + seed + ": each gene started once");
@@ -688,7 +688,7 @@ namespace Cytocoon.Sim.Tests
                     foreach (GameEvent e in r.Events)
                     {
                         if (e.Type == "gene") locked = false;
-                        Assert.True(!(locked && e.Type == "build" && e.Detail == "lysosome"), policy + " seed " + seed + ": no lysosome before its gene");
+                        Assert.True(!(locked && e.Type == "build" && e.Text == "lysosome"), policy + " seed " + seed + ": no lysosome before its gene");
                     }
                 }
         }
@@ -839,7 +839,7 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal("DNA copy 45 %, waits for the lysosome gene", HudText.Dna(v), "status line while a gene is read");
             Assert.Equal("5  lysosome\nlocked: gene L in the nucleus", HudText.BuildButton(v, Kind.Lysosome, "5"), "still locked");
 
-            while (g.Reading != Kind.None) g.Step(InputFrame.None);
+            while (g.Cells[0].Reading != Kind.None) g.Step(InputFrame.None);
             Assert.Equal("Lysosome gene: unlocked", HudText.GeneButton(v, Kind.Lysosome), "an unlocked gene");
             Assert.Equal("V  Vacuole gene / 15 nucleotides", HudText.GeneButton(v, Kind.Vacuole), "the other gene can be picked again");
             Assert.Equal("5  lysosome\n50 ATP, 20 amino", HudText.BuildButton(v, Kind.Lysosome, "5"), "the normal cost line returns");
@@ -851,11 +851,11 @@ namespace Cytocoon.Sim.Tests
             for (int i = 1; i < 375; i++) g.Step(InputFrame.None);   // 375 x 12 = 4.5 of 15 nucleotides
             Assert.Equal("Vacuole gene: reading 30 %", HudText.GeneButton(v, Kind.Vacuole), "the vacuole gene at 30 %");
             Assert.Equal("N  Nucleus · vacuole gene 30 %", HudText.Tag(v), "tag for the vacuole gene");
-            while (g.Reading != Kind.None) g.Step(InputFrame.None);
+            while (g.Cells[0].Reading != Kind.None) g.Step(InputFrame.None);
             Assert.Equal("Vacuole gene: unlocked", HudText.GeneButton(v, Kind.Vacuole), "the vacuole gene unlocked");
             Assert.Equal("4  vacuole\n30 ATP, 10 amino", HudText.BuildButton(v, Kind.Vacuole, "4"), "the vacuole's normal cost line");
 
-            while (!g.DnaFull) g.Step(InputFrame.None);
+            while (!g.Cells[0].DnaFull) g.Step(InputFrame.None);
             Assert.Equal("N  Nucleus · DNA copied", HudText.Tag(v), "tag with a full copy");
             Assert.Equal("DNA copied, ready to divide", HudText.CopyLine(v), "copy line with a full copy");
             Assert.Equal("DNA copied", HudText.Dna(v), "status line with a full copy");

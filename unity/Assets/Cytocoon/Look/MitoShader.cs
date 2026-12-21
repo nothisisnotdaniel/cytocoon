@@ -38,11 +38,17 @@ namespace Cytocoon.Look
         /// <summary>Render state per material: blend factors and depth writes.</summary>
         public const string SrcBlend = "_SrcBlend", DstBlend = "_DstBlend", ZWrite = "_ZWrite";
 
+        /// <summary>
+        /// 1: the painting point is the mesh's first uv channel (x, y, z) instead of the vertex position, so a mesh whose
+        /// vertices move keeps its paint (a cell's wall during a birth, job 068). 0 everywhere else.
+        /// </summary>
+        public const string PaintFromUv = "_PaintFromUv";
+
         /// <summary>Every property above, in a fixed order.</summary>
         public static readonly string[] All =
         {
             MainTex, PaintU, PaintV, Glow, KeyColor, KeyTolerance, Shade, LightDir, OutlinePx, InkColor, GlowColor, GlowPass,
-            SrcBlend, DstBlend, ZWrite,
+            SrcBlend, DstBlend, ZWrite, PaintFromUv,
         };
 
         /// <summary>The ink (#12070B) and the glow (#FFAA3C) of ART.md, as 0xRRGGBB.</summary>

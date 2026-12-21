@@ -159,7 +159,7 @@ namespace Cytocoon.Look
         /// <summary>
         /// The place preview of a kind at rule point (x, y): the rules' answer (<see cref="Observation.PlaceCheck"/>)
         /// at the spot rule 2 would use (moved onto the wall for a transporter), where placements still waiting in the
-        /// queue count as taken (crowded, with their kind).
+        /// queue count as taken (crowded, with their kind). Only the ones for this view's cell count (job 068).
         /// </summary>
         public static PlaceResult Preview(Observation v, Kind k, int x, int y, IEnumerable<InputFrame> waiting)
         {
@@ -169,7 +169,7 @@ namespace Cytocoon.Look
             if (!r.Allowed || waiting == null) return r;
             foreach (InputFrame w in waiting)
             {
-                if (w.Place == Kind.None) continue;
+                if (w.Place == Kind.None || w.Cell != v.Number - 1) continue;
                 PlaceResult at = v.SpotCheck(w.Place, w.X, w.Y);
                 if (Geometry.Distance(r.X, r.Y, at.X, at.Y) < v.Size(k) + v.Size(w.Place) + v.PlaceGap)
                 {

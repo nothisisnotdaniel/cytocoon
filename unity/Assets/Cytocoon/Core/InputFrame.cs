@@ -59,7 +59,8 @@ namespace Cytocoon.Core
     /// Packs into 64 bits for replays. Bits 0 to 7 hold the code: 0 nothing, 1 to 6 the <see cref="Kind"/> to build
     /// at its auto spot, 7 grow, 8 the vacuole gene, 9 the lysosome gene, 10 place, 11 track, 12 remove-track. A place
     /// holds its kind in bits 8 to 15 and x + 32768, y + 32768 (rule units) in bits 16 to 31 and 32 to 47; a track or
-    /// a remove-track holds its two organelle ids (1 to 65535) there. All other bits are 0.
+    /// a remove-track holds its two organelle ids (1 to 65535) there. Bits 48 to 55 hold the cell the action is for
+    /// (job 068): 0 is cell 1, 3 is cell 4, so older replays are actions for cell 1. All other bits are 0.
     /// </summary>
     public struct InputFrame
     {
@@ -67,6 +68,11 @@ namespace Cytocoon.Core
         public const byte GrowCode = 7, MaxCode = 9, PlaceCode = 10, TrackCode = 11, RemoveTrackCode = 12;
         /// <summary>The offset of a packed spot: x and y in -32768..32767 pack as x + 32768.</summary>
         public const int SpotOffset = 32768;
+        /// <summary>Where the cell starts in the packed input.</summary>
+        public const int CellShift = 48;
+
+        /// <summary>The cell the action is for, counted from 0: its number minus 1.</summary>
+        public int Cell;
 
         /// <summary>The kind to build at its auto spot (codes 1 to 6), or None.</summary>
         public Kind Build;
@@ -100,6 +106,14 @@ namespace Cytocoon.Core
         /// <summary>The input that removes the track between two organelles.</summary>
         public static InputFrame RemoveTrack(int a, int b) { return new InputFrame { TrackA = a, TrackB = b, Remove = true }; }
 
+        /// <summary>The same input for another cell, counted from 0.</summary>
+        public InputFrame In(int cell)
+        {
+            InputFrame f = this;
+            f.Cell = cell;
+            return f;
+        }
+
         /// <summary>True when the frame lays or removes a track.</summary>
         public bool IsTrack { get { return TrackA != 0 || TrackB != 0; } }
 
@@ -111,6 +125,12 @@ namespace Cytocoon.Core
 
         /// <summary>The 64-bit packing of the class summary; throws FormatException for a frame that has none.</summary>
         public ulong Pack()
+        {
+            if (Cell < 0 || Cell >= Places.Count) throw new System.FormatException("bad cell " + Cell);
+            return PackAction() | (ulong)Cell << CellShift;
+        }
+
+        ulong PackAction()
         {
             if (Actions > 1) throw new System.FormatException("an input frame carries one action, not " + Actions);
             if (Place != Kind.None)
@@ -137,10 +157,17 @@ namespace Cytocoon.Core
 
         public static InputFrame Unpack(ulong p)
         {
+            ulong cell = p >> CellShift;
+            if (cell >= Places.Count)
+                throw new System.FormatException("bad input " + p.ToString("x", System.Globalization.CultureInfo.InvariantCulture) + ": bits 48 to 55 hold a cell from 0 to 3, bits 56 to 63 must be 0");
+            return UnpackAction(p & (1UL << CellShift) - 1).In((int)cell);
+        }
+
+        static InputFrame UnpackAction(ulong p)
+        {
             int code = (int)(p & 0xFF);
             int kind = (int)(p >> 8 & 0xFF);
             int lo = (int)(p >> 16 & 0xFFFF), hi = (int)(p >> 32 & 0xFFFF);
-            if (p >> 48 != 0) throw new System.FormatException("bad input " + p.ToString("x", System.Globalization.CultureInfo.InvariantCulture) + ": bits 48 to 63 must be 0");
             if (code <= MaxCode)
             {
                 if (p >> 8 != 0) throw new System.FormatException("bad input " + p.ToString("x", System.Globalization.CultureInfo.InvariantCulture) + ": codes 0 to 9 have no other bits");

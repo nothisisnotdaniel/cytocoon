@@ -15,7 +15,10 @@ namespace Cytocoon.Game
     /// to place, and the HUD draws the place preview's sac, the track sac, the track and organelle tooltips (supply),
     /// the construction percentages, the "waiting" placements and the message box. It reads the
     /// <see cref="Observation"/> and sends grows and gene picks through <see cref="PlatformInput"/>, never into the
-    /// rules directly. The UI jobs replace it (ART.md, living frames).
+    /// rules directly. Since job 068 it shows the selected cell of the colony: the status box starts with the cell and
+    /// the count of cells, a strip under Pause and Speed lists every cell with its status (a click selects it), the
+    /// touch points between cells have a tooltip of what passes, and the message box takes the colony's news in turn.
+    /// The UI jobs replace it (ART.md, living frames).
     /// </summary>
     public static class Hud
     {
@@ -77,8 +80,8 @@ namespace Cytocoon.Game
 
         static Rect R(HudRect r) { return new Rect(r.X, r.Y, r.W, r.H); }
 
-        /// <summary>How long a message stays in the message box, seconds of real time (view only).</summary>
-        const float MessageSeconds = 3f;
+        /// <summary>How near the pointer must be to a touch point, in pixels at 1280×720, for its tooltip.</summary>
+        const float TouchPixels = 28f;
 
         /// <summary>The HUD rectangles of this draw: a press on one never reaches the floor.</summary>
         static readonly System.Collections.Generic.List<HudRect> drawn = new System.Collections.Generic.List<HudRect>();
@@ -103,26 +106,92 @@ namespace Cytocoon.Game
             GUI.Label(new Rect(Mathf.Clamp(x, 0f, Mathf.Max(0f, l.Width - size.x)), Mathf.Clamp(y, 0f, Mathf.Max(0f, l.Height - size.y)), size.x, size.y), text, tip);
         }
 
-        /// <summary>The layout of the current screen size: built again only when the size changes.</summary>
-        static HudLayout layout;
+        static Texture2D[] stateIcons;
+
+        /// <summary>The icon of a cell's status for the strip: its mask in cream, clear outside.</summary>
+        static Texture2D StateIcon(CellState st)
+        {
+            if (stateIcons == null) stateIcons = new Texture2D[System.Enum.GetValues(typeof(CellState)).Length];
+            if (stateIcons[(int)st] != null) return stateIcons[(int)st];
+            int n = StatusIcons.Size;
+            bool[] mask = StatusIcons.Mask(st);
+            Color32 cream = Hex(MoleculeIcons.Cream), clear = new Color32(0, 0, 0, 0);
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++) px[(n - 1 - y) * n + x] = mask[y * n + x] ? cream : clear;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "status " + st, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            t.SetPixels32(px);
+            t.Apply(false, true);
+            return stateIcons[(int)st] = t;
+        }
+
+        /// <summary>A rim of the given width around a rectangle.</summary>
+        static void Outline(HudRect r, float w)
+        {
+            GUI.DrawTexture(new Rect(r.X, r.Y, r.W, w), barFill);
+            GUI.DrawTexture(new Rect(r.X, r.Bottom - w, r.W, w), barFill);
+            GUI.DrawTexture(new Rect(r.X, r.Y, w, r.H), barFill);
+            GUI.DrawTexture(new Rect(r.Right - w, r.Y, w, r.H), barFill);
+        }
+
+        /// <summary>
+        /// The colony strip (job 068), with two or more cells: one sac per cell with its number, status icon and status
+        /// text; the selected one has a thicker outline; a click selects the cell.
+        /// </summary>
+        static void Strip(GameLoop loop, Observation colony, HudLayout l, PlatformInput input)
+        {
+            if (colony.Cells < 2) return;
+            float s = l.Scale;
+            for (int i = 0; i < colony.Cells; i++)
+            {
+                CellStatus st = loop.Colony.Status(i);
+                if (st.State == CellState.None) st = CellStatus.Of(colony.Cell(i), loop.Colony.Data.TroubleHealthPercent);
+                drawn.Add(l.Strip[i]);
+                GUI.Box(R(l.Strip[i]), GUIContent.none, panel);
+                Outline(l.Strip[i], Mathf.Max(1f, (i == input.Selected ? 3f : 1f) * s));
+                GUI.Label(R(l.StripNumber[i]), (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), label);
+                GUI.DrawTexture(R(l.StripIcon[i]), StateIcon(st.State), ScaleMode.ScaleToFit, true);
+                GUI.Label(R(l.StripText[i]), st.Text, label);
+                if (GUI.Button(R(l.Strip[i]), GUIContent.none, GUIStyle.none)) input.Select(i);
+            }
+        }
+
+        /// <summary>The tooltip of the touch point under the pointer: what passes there, or null.</summary>
+        static string Passing(GameLoop loop, Observation colony, HudLayout l, PlatformInput input)
+        {
+            Camera cam = loop.viewCamera;
+            if (cam == null || !input.HasPointer || colony.Cells < 2) return null;
+            float near = TouchPixels * l.Scale;
+            for (int p = 0; p < Places.PairCount; p++)
+            {
+                Vector3 at = loop.Colony.World(loop.Colony.Grid.Touch(p)) + Vector3.up * loop.Colony.Cell(0).WallHeight;
+                Vector3 sp = cam.WorldToScreenPoint(at);
+                float dx = sp.x - input.PointerX, dy = Screen.height - sp.y - input.PointerY;
+                if (dx * dx + dy * dy > near * near) continue;
+                string words = HudText.Passing(colony, loop.Colony.Flow, p);
+                if (words != null) return words;
+            }
+            return null;
+        }
 
         public static void Draw(GameLoop loop)
         {
-            Observation v = loop.Session.View;
-            if (layout == null || layout.Width != Screen.width || layout.Height != Screen.height) layout = new HudLayout(Screen.width, Screen.height);
-            HudLayout l = layout;
+            PlatformInput input = loop.PlayerInput;
+            Observation colony = loop.Session.View;
+            Observation v = colony.Cell(input.Selected);
+            HudLayout l = loop.Layout(Screen.width, Screen.height);
             float s = l.Scale;
             Styles();
             box.fontSize = label.fontSize = button.fontSize = tip.fontSize = l.FontPx;
             int pad = Mathf.RoundToInt(8 * s);
             tip.padding = new RectOffset(pad, pad, pad / 2, pad / 2);
 
-            PlatformInput input = loop.PlayerInput;
             string explain = null;
             drawn.Clear();
             drawn.Add(l.Status); drawn.Add(l.Grow); drawn.Add(l.Pause); drawn.Add(l.Speed); drawn.Add(l.Track);
             drawn.AddRange(l.Build);
             GUI.Box(R(l.Status), GUIContent.none, box);
+            GUI.Label(R(l.Title), HudText.Title(v), label);
             for (int i = 0; i < Molecules.Count; i++)
             {
                 Molecule m = Molecules.All[i];
@@ -132,15 +201,14 @@ namespace Cytocoon.Game
                 GUI.Label(new Rect(row.X + indent, row.Y, row.W - indent, row.H), Molecules.Name(m) + " " + v.Amount(m), label);
                 if (input.HasPointer && row.Contains(input.PointerX, input.PointerY)) explain = Explain.Of(m);
             }
-            // The divisions count moved from the growth line to the room line (job 066): the growth line now also
-            // tells the wait for the DNA copy and would no longer fit the box with it.
+            // The count of cells is in the title line (job 068); the room line keeps only the room.
             string[] lines =
             {
                 HudText.Growth(v),
                 HudText.Dna(v),
                 "Health " + v.Health / 10 + " %" + (v.Starving ? "  starving" : "") + "  ·  Viruses " + v.Viruses,
                 "Outside: food " + v.FoodPercent + " %, oxygen " + v.OxygenPercent + " %",
-                "Divisions " + v.Divisions + " of " + v.GoalDivisions + "  ·  Room " + v.Organelles + " / " + v.Space + " (most " + v.SpaceMax + ")",
+                "Room " + v.Organelles + " / " + v.Space + " (most " + v.SpaceMax + ")",
                 "Storage " + v.Storage + " of each molecule",
             };
             float lineH = l.Text.H / HudLayout.TextLines;
@@ -153,6 +221,7 @@ namespace Cytocoon.Game
 
             if (GUI.Button(R(l.Pause), loop.Paused ? "Play" : "Pause", button)) loop.Paused = !loop.Paused;
             if (GUI.Button(R(l.Speed), "Speed " + loop.Speed + "x", button)) loop.CycleSpeed();
+            Strip(loop, colony, l, input);
 
             for (int i = 0; i < Kinds.Count; i++)
             {
@@ -206,7 +275,7 @@ namespace Cytocoon.Game
             }
             if (v.Over)
             {
-                string end = v.End == Outcome.Complete ? "The cell became multicellular." : "The cell died.";
+                string end = HudText.End(v, loop.Died);
                 drawn.Add(new HudRect(Screen.width / 2f - 220 * s, Screen.height / 2f - 50 * s, 440 * s, 154 * s));
                 GUI.Box(new Rect(Screen.width / 2f - 220 * s, Screen.height / 2f - 50 * s, 440 * s, 100 * s), end, box);
                 if (GUI.Button(new Rect(Screen.width / 2f - 80 * s, Screen.height / 2f + 60 * s, 160 * s, 44 * s), "Again", button)) loop.Restart();
@@ -240,14 +309,15 @@ namespace Cytocoon.Game
                 if (v.Find(input.HoverOrganelle, out o)) explain = HudText.OrganelleTip(v, o);
             }
             else if (explain == null && input.OnFloor && input.HoverTrack) explain = HudText.TrackTip(v, input.HoverTrackValue);
+            if (explain == null && sac == null && !v.Over) explain = Passing(loop, colony, l, input);
             if (sac != null)
             {
                 Vector2 size = tip.CalcSize(new GUIContent(sac));
                 GUI.Label(R(l.Sac(input.PointerX, input.PointerY, size.x, size.y)), sac, tip);
             }
-            // a queued action the rules refused after all, or a full queue: 3 seconds of real time above the build row
-            if (input.Message != null && Time.unscaledTime - input.MessageTime < MessageSeconds)
-                GUI.Label(R(l.Message), input.Message, tip);
+            // a refused action at once, the colony's news in turn: 3 seconds of real time each above the build row
+            string message = input.Messages.Current(Time.unscaledTimeAsDouble);
+            if (message != null) GUI.Label(R(l.Message), message, tip);
             input.HudRects.Clear();
             input.HudRects.AddRange(drawn);
             if (explain != null)
