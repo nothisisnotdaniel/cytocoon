@@ -36,7 +36,7 @@ namespace Cytocoon.Game
         readonly float floor;
         readonly TracksData data;
         readonly bool plain;
-        readonly Material glow, ghost, hover;
+        readonly Material glow, ghost, ghostHatched, hover;
         readonly Mesh hexagon, beads, star, dot;
         readonly List<GameObject> trackObjects = new List<GameObject>();
         readonly List<Renderer> trackTubes = new List<Renderer>();
@@ -56,29 +56,51 @@ namespace Cytocoon.Game
 
         public TracksData Data { get { return data; } }
 
-        public CytoskeletonView(Transform root, Func<Color, Material> mat, float floor)
+        /// <summary>
+        /// The cytoskeleton of one cell under root. The first cell's loads tracks.txt (one warning when it cannot) and
+        /// makes the materials and molecule meshes; every other cell of the colony shares them (job 068), so a colony
+        /// warns once and its molecules draw with one material.
+        /// </summary>
+        public CytoskeletonView(Transform root, Func<Color, Material> mat, float floor, CytoskeletonView shared = null)
         {
             this.root = root;
             this.mat = mat;
             this.floor = floor;
-            try
+            if (shared != null)
             {
-                data = TracksData.Parse(File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "data", TracksData.File)));
+                data = shared.data;
+                plain = shared.plain;
+                glow = shared.glow;
+                ghost = shared.ghost;
+                ghostHatched = shared.ghostHatched;
+                hover = shared.hover;
+                hexagon = shared.hexagon;
+                star = shared.star;
+                dot = shared.dot;
+                beads = shared.beads;
             }
-            catch (Exception e)
+            else
             {
-                Debug.LogWarning("Cytocoon: " + TracksData.File + " could not load (" + e.Message + "); tracks are plain lines and molecules plain dots");
-                data = TracksData.Fallback();
-                plain = true;
+                try
+                {
+                    data = TracksData.Parse(File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "data", TracksData.File)));
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning("Cytocoon: " + TracksData.File + " could not load (" + e.Message + "); tracks are plain lines and molecules plain dots");
+                    data = TracksData.Fallback();
+                    plain = true;
+                }
+                glow = Shaded("Glow", Amber);
+                if (glow.HasProperty("_Glow")) glow.SetFloat("_Glow", data.Glow);
+                ghost = NewGhost(false);
+                ghostHatched = NewGhost(true);
+                hover = mat(Cream);
+                hexagon = Prism(6, 0.07f, 0.025f, 0f);
+                star = Prism(10, 0.07f, 0.02f, 0.45f);
+                dot = Prism(8, 0.04f, 0.04f, 0f);
+                beads = Beads();
             }
-            glow = Shaded("Glow", Amber);
-            if (glow.HasProperty("_Glow")) glow.SetFloat("_Glow", data.Glow);
-            ghost = Ghost(false);
-            hover = mat(Cream);
-            hexagon = Prism(6, 0.07f, 0.025f, 0f);
-            star = Prism(10, 0.07f, 0.02f, 0.45f);
-            dot = Prism(8, 0.04f, 0.04f, 0f);
-            beads = Beads();
             for (int i = 0; i < PoolStart; i++) pool.Add(NewGroup());
             for (int i = 0; i < Dashes; i++)
             {
@@ -109,8 +131,13 @@ namespace Cytocoon.Game
             return m;
         }
 
-        /// <summary>The ghost material (ghostAlpha, fresnel rim); hatched and dim for a refused spot.</summary>
-        public Material Ghost(bool hatched)
+        /// <summary>The ghost material (ghostAlpha, fresnel rim); hatched and dim for a refused spot. Shared by the colony.</summary>
+        public Material Ghost(bool hatched) { return hatched ? ghostHatched : ghost; }
+
+        /// <summary>The amber glowing material of the molecules.</summary>
+        public Material Glow { get { return glow; } }
+
+        Material NewGhost(bool hatched)
         {
             Color cream = Cream;
             cream.a = data.GhostAlpha * (hatched ? 0.6f : 1f);
@@ -268,7 +295,8 @@ namespace Cytocoon.Game
             return g;
         }
 
-        Mesh ShapeOf(Molecule m)
+        /// <summary>The mesh of a molecule: hexagon, beads or star (a dot when tracks.txt could not load).</summary>
+        public Mesh ShapeOf(Molecule m)
         {
             if (plain) return dot;
             switch (m)
@@ -290,7 +318,11 @@ namespace Cytocoon.Game
             if (k != trackKey)
             {
                 trackKey = k;
-                foreach (GameObject go in trackObjects) Kill(go);
+                foreach (GameObject go in trackObjects)
+                {
+                    Kill(go.GetComponent<MeshFilter>().sharedMesh);   // each braid is its own mesh
+                    Kill(go);
+                }
                 trackObjects.Clear();
                 trackTubes.Clear();
                 drawnTracks.Clear();

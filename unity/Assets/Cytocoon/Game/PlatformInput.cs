@@ -7,25 +7,38 @@ using UnityEngine.InputSystem;
 namespace Cytocoon.Game
 {
     /// <summary>
-    /// The only place that reads devices. It turns keys, clicks and HUD taps into actions in an
+    /// The only place that reads devices. It turns keys, clicks and HUD taps into actions in the hand's
     /// <see cref="InputQueue"/> (job 067: first in, first out, one per fixed step, up to 32), which go through
-    /// <see cref="Session.Tick"/> like replay and bot input. Keys: 1-6 choose a kind to place (transporter,
-    /// mitochondrion, ribosome, vacuole, lysosome, ER; the same key again drops it), T chooses the track tool, G grows
-    /// the membrane by one room, V and L pick the vacuole and the lysosome gene for the nucleus (job 066), N opens or
-    /// closes the nucleus panel, Space pauses, Tab changes the speed (1x, 2x, 3x), Esc drops the choice or cancels a
-    /// drag, X or Delete removes the track under the pointer. Mouse: a left click on the floor with a kind chosen
-    /// places it there; a left press on an organelle dragged 8 px or more to another organelle lays a track; a right
-    /// click (or Ctrl + click on macOS) on a track removes it, anywhere else drops the choice. A press on a HUD
-    /// rectangle never reaches the floor. The pointer's floor point is the camera ray met with the floor, in rule
-    /// units, rounded: only that goes into an input. The choice, the drag, pause, speed and the panel never reach the
-    /// rules.
+    /// <see cref="Session.Tick"/> like replay and bot input; each action carries the cell selected when it was given
+    /// (job 068, <see cref="CellHand"/>). Keys: 1-6 choose a kind to place (transporter, mitochondrion, ribosome,
+    /// vacuole, lysosome, ER; the same key again drops it), T chooses the track tool, G grows the membrane by one room,
+    /// V and L pick the vacuole and the lysosome gene for the nucleus (job 066), N opens or closes the nucleus panel,
+    /// C selects the next cell (job 068), Space pauses, Tab changes the speed (1x, 2x, 3x), Esc drops the choice or
+    /// cancels a drag, X or Delete removes the track under the pointer. Mouse: a left click on another cell selects it
+    /// and does nothing else; in the selected cell a left click with a kind chosen places it there, and a left press
+    /// on an organelle dragged 8 px or more to another organelle lays a track; a right click (or Ctrl + click on macOS)
+    /// on a track removes it, anywhere else drops the choice. A press on a HUD rectangle never reaches the floor. The
+    /// pointer's floor point is the camera ray met with the floor, in rule units of the selected cell, rounded: only
+    /// that goes into an input. The selection, the choice, the drag, pause, speed and the panel never reach the rules.
     /// </summary>
     public sealed class PlatformInput
     {
         /// <summary>A press must move this many pixels to become a track drag.</summary>
         public const float DragPixels = 8f;
 
-        public readonly InputQueue Queue = new InputQueue();
+        /// <summary>The selected cell, the chosen kind or tool, the drag and the queue (view only until a step takes an action).</summary>
+        public readonly CellHand Hand = new CellHand();
+        /// <summary>The message box's line (real time, view only).</summary>
+        public readonly MessageLine Messages = new MessageLine();
+
+        public InputQueue Queue { get { return Hand.Queue; } }
+        /// <summary>The index of the selected cell (0 is cell 1).</summary>
+        public int Selected { get { return Hand.Selected; } }
+        public Kind Chosen { get { return Hand.Chosen; } }
+        public bool TrackTool { get { return Hand.TrackTool; } }
+        /// <summary>The organelle a press started on (0 for none) and whether it moved far enough to be a track drag.</summary>
+        public int DragFrom { get { return Hand.DragFrom; } }
+        public bool Dragging { get { return Hand.Dragging; } }
 
         public bool PausePressed { get; private set; }
         public bool SpeedPressed { get; private set; }
@@ -37,73 +50,50 @@ namespace Cytocoon.Game
         public float PointerX { get; private set; }
         public float PointerY { get; private set; }
 
-        /// <summary>True when the pointer is over the floor and not over the HUD; then <see cref="Floor"/> is its rule point.</summary>
-        public bool OnFloor { get; private set; }
-        public Spot Floor { get; private set; }
+        /// <summary>What lies under the pointer, seen from the selected cell.</summary>
+        public PointerTarget Target { get; private set; }
+        /// <summary>True when the pointer is over the selected cell's floor and not over the HUD; then <see cref="Floor"/> is its rule point.</summary>
+        public bool OnFloor { get { return Target.Over == Over.Floor; } }
+        public Spot Floor { get { return Target.Spot; } }
         /// <summary>The organelle id under the pointer, or 0.</summary>
-        public int HoverOrganelle { get; private set; }
+        public int HoverOrganelle { get { return OnFloor ? Target.Organelle : 0; } }
         /// <summary>True when the pointer is over a track (and not over an organelle); then <see cref="HoverTrackValue"/> is it.</summary>
-        public bool HoverTrack { get; private set; }
-        public Track HoverTrackValue { get; private set; }
+        public bool HoverTrack { get { return OnFloor && Target.OnTrack; } }
+        public Track HoverTrackValue { get { return Target.Track; } }
+        /// <summary>The colony's floor point under the pointer (world units of the colony), when <see cref="HasFloorPoint"/>.</summary>
+        public bool HasFloorPoint { get; private set; }
+        public Vec3 FloorPoint { get; private set; }
 
-        /// <summary>The kind chosen to place (view only), or None.</summary>
-        public Kind Chosen { get; private set; }
-        /// <summary>True while the track tool is chosen (view only).</summary>
-        public bool TrackTool { get; private set; }
-
-        /// <summary>The organelle a press started on (0 for none) and whether it moved far enough to be a track drag.</summary>
-        public int DragFrom { get; private set; }
-        public bool Dragging { get; private set; }
         float pressX, pressY;
-
-        /// <summary>The last message for the message box above the build row, and the real time it was given (view only).</summary>
-        public string Message { get; private set; }
-        public float MessageTime { get; private set; }
 
         /// <summary>The HUD rectangles drawn in the last OnGUI: a press inside one never reaches the floor.</summary>
         public readonly List<HudRect> HudRects = new List<HudRect>();
 
-        /// <summary>Shows a message in the message box for a while (real time, view only).</summary>
-        public void Say(string message)
-        {
-            Message = message;
-            MessageTime = Time.unscaledTime;
-        }
+        /// <summary>The answer to the player's own action: shown at once (real time, view only).</summary>
+        public void Say(string message) { Messages.Answer(message, Time.unscaledTimeAsDouble); }
 
-        void Add(InputFrame f)
-        {
-            string refused = Queue.Add(f);
-            if (refused != null) Say(refused);
-        }
+        /// <summary>News about the colony: waits its turn in the message box.</summary>
+        public void Tell(string message) { Messages.Tell(message); }
+
+        void Answer(string refused) { if (refused != null) Say(refused); }
 
         /// <summary>A kind chosen with its key or build button: the same one again drops it.</summary>
-        public void Choose(Kind k)
-        {
-            Chosen = Chosen == k ? Kind.None : k;
-            if (Chosen != Kind.None) TrackTool = false;
-        }
+        public void Choose(Kind k) { Hand.Choose(k); }
 
         /// <summary>The track tool chosen with T or its button: again drops it.</summary>
-        public void ChooseTrack()
-        {
-            TrackTool = !TrackTool;
-            if (TrackTool) Chosen = Kind.None;
-        }
+        public void ChooseTrack() { Hand.ChooseTrack(); }
 
         /// <summary>Drops the chosen kind or tool, and any drag.</summary>
-        public void Drop()
-        {
-            Chosen = Kind.None;
-            TrackTool = false;
-            DragFrom = 0;
-            Dragging = false;
-        }
+        public void Drop() { Hand.Drop(); }
 
-        /// <summary>"Grow the membrane" chosen in the HUD.</summary>
-        public void QueueGrow() { Add(InputFrame.GrowMembrane); }
+        /// <summary>Selects a cell (the strip, a click, C); false when it was selected already.</summary>
+        public bool Select(int cell) { return Hand.Select(cell); }
 
-        /// <summary>A gene picked in the HUD or with its key.</summary>
-        public void QueueGene(Kind k) { Add(InputFrame.PickGene(k)); }
+        /// <summary>"Grow the membrane" chosen in the HUD, for the selected cell.</summary>
+        public void QueueGrow() { Answer(Hand.Give(InputFrame.GrowMembrane)); }
+
+        /// <summary>A gene picked in the HUD or with its key, for the selected cell.</summary>
+        public void QueueGene(Kind k) { Answer(Hand.Give(InputFrame.PickGene(k))); }
 
         bool OverHud(float x, float y)
         {
@@ -112,38 +102,39 @@ namespace Cytocoon.Game
         }
 
         /// <summary>
-        /// Call once per rendered frame with the camera, the cell's transform and the floor's height: reads the
-        /// devices, finds what is under the pointer and queues the actions. They wait until fixed steps take them.
+        /// Call once per rendered frame with the camera and the colony: reads the devices, finds what is under the
+        /// pointer and queues the actions. They wait until fixed steps take them.
         /// </summary>
-        public void Poll(Camera cam, Transform cell, float floor, Observation v)
+        public void Poll(Camera cam, ColonyView colony, Observation v)
         {
             PausePressed = SpeedPressed = NucleusPressed = false;
             var mouse = Mouse.current;
             var kb = Keyboard.current;
             HasPointer = mouse != null;
-            OnFloor = false;
-            HoverOrganelle = 0;
-            HoverTrack = false;
+            HasFloorPoint = false;
+            var target = new PointerTarget { Cell = -1 };
             if (mouse != null)
             {
                 Vector2 at = mouse.position.ReadValue();
                 PointerX = at.x;
                 PointerY = Screen.height - at.y;
-                if (cam != null && cell != null && !OverHud(PointerX, PointerY))
+                bool overHud = OverHud(PointerX, PointerY);
+                if (overHud) target.Over = Over.Hud;
+                else if (cam != null && colony != null)
                 {
                     Ray ray = cam.ScreenPointToRay(new Vector3(at.x, at.y, 0f));
-                    Vector3 o = cell.InverseTransformPoint(ray.origin), d = cell.InverseTransformDirection(ray.direction);
+                    Transform root = colony.Root.transform;
+                    Vector3 o = root.InverseTransformPoint(ray.origin), d = root.InverseTransformDirection(ray.direction);
                     Vec3 hit;
-                    if (RuleSpace.OnFloor(new Vec3(o.x, o.y, o.z), new Vec3(d.x, d.y, d.z), floor, out hit))
+                    if (RuleSpace.OnFloor(new Vec3(o.x, o.y, o.z), new Vec3(d.x, d.y, d.z), colony.Cell(0).FloorTop, out hit))
                     {
-                        OnFloor = true;
-                        Floor = RuleSpace.Rule(hit.X, hit.Z);
-                        HoverOrganelle = Pick.Organelle(v, Floor.X, Floor.Y);
-                        Track t;
-                        if (HoverOrganelle == 0 && Pick.Track(v, Floor.X, Floor.Y, out t)) { HoverTrack = true; HoverTrackValue = t; }
+                        HasFloorPoint = true;
+                        FloorPoint = hit;
+                        target = PointerTarget.At(colony.Grid, v, Selected, false, hit.X, hit.Z);
                     }
                 }
             }
+            Target = target;
             if (kb != null)
             {
                 if (kb.digit1Key.wasPressedThisFrame) Choose(Kind.Transporter);
@@ -156,13 +147,9 @@ namespace Cytocoon.Game
                 if (kb.gKey.wasPressedThisFrame) QueueGrow();
                 if (kb.vKey.wasPressedThisFrame) QueueGene(Kind.Vacuole);
                 if (kb.lKey.wasPressedThisFrame) QueueGene(Kind.Lysosome);
-                if (kb.escapeKey.wasPressedThisFrame)
-                {
-                    if (DragFrom != 0) { DragFrom = 0; Dragging = false; }
-                    else Drop();
-                }
-                if ((kb.xKey.wasPressedThisFrame || kb.deleteKey.wasPressedThisFrame) && HoverTrack)
-                    Add(InputFrame.RemoveTrack(HoverTrackValue.A, HoverTrackValue.B));
+                if (kb.cKey.wasPressedThisFrame) Hand.Next(v.Cells);
+                if (kb.escapeKey.wasPressedThisFrame) Hand.Escape();
+                if (kb.xKey.wasPressedThisFrame || kb.deleteKey.wasPressedThisFrame) Answer(Hand.RemoveTrack(Target));
                 NucleusPressed = kb.nKey.wasPressedThisFrame;
                 PausePressed = kb.spaceKey.wasPressedThisFrame;
                 SpeedPressed = kb.tabKey.wasPressedThisFrame;
@@ -172,33 +159,19 @@ namespace Cytocoon.Game
             bool ctrl = kb != null && kb.ctrlKey.isPressed;
             bool leftDown = mouse.leftButton.wasPressedThisFrame, rightDown = mouse.rightButton.wasPressedThisFrame;
             if (leftDown && mac && ctrl) { leftDown = false; rightDown = true; }
-            if (rightDown && !OverHud(PointerX, PointerY))
+            if (rightDown) Answer(Hand.RightPress(Target));
+            if (leftDown)
             {
-                if (HoverTrack) Add(InputFrame.RemoveTrack(HoverTrackValue.A, HoverTrackValue.B));
-                else Drop();
-            }
-            if (leftDown && OnFloor)
-            {
-                if (Chosen != Kind.None) Add(InputFrame.PlaceAt(Chosen, Floor.X, Floor.Y));
-                else if (HoverOrganelle != 0)
-                {
-                    DragFrom = HoverOrganelle;
-                    Dragging = false;
-                    pressX = PointerX;
-                    pressY = PointerY;
-                }
+                Answer(Hand.Press(Target));
+                pressX = PointerX;
+                pressY = PointerY;
             }
             if (DragFrom != 0 && mouse.leftButton.isPressed && !Dragging)
             {
                 float dx = PointerX - pressX, dy = PointerY - pressY;
-                if (dx * dx + dy * dy >= DragPixels * DragPixels) Dragging = true;
+                if (dx * dx + dy * dy >= DragPixels * DragPixels) Hand.Drag();
             }
-            if (DragFrom != 0 && mouse.leftButton.wasReleasedThisFrame)
-            {
-                if (Dragging && OnFloor && HoverOrganelle != 0 && HoverOrganelle != DragFrom) Add(InputFrame.LayTrack(DragFrom, HoverOrganelle));
-                DragFrom = 0;
-                Dragging = false;
-            }
+            if (DragFrom != 0 && mouse.leftButton.wasReleasedThisFrame) Answer(Hand.Release(Target));
         }
 
         /// <summary>The input of one fixed step: the oldest waiting action.</summary>

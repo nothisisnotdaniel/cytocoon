@@ -9,10 +9,12 @@ behind the adapter section is `docs/adapter.md` in the factory root.
 - **Engine:** Unity 6000.3.29f1. **Language:** C# (Unity, and a .NET 10 host for the rules), Python 3 runner.
 - **Layout:** `unity/` is the Unity project. `unity/Assets/Cytocoon/Core/` holds the rules (plain C#, namespace
   `Cytocoon.Core`: `Game`, `Rng`, `Hash`, `InputFrame`, `Session`, `Replay`, `Bots`, `Runs`, `Tuning`,
-  `Observation`); `unity/Assets/Cytocoon/Game/` the MonoBehaviours (`GameLoop`, `PlatformInput`, `CellView`,
-  `Hud`); `unity/Assets/Cytocoon/Editor/` the batchmode entry points (`Commands.Build`, `Commands.Shot`,
+  `Observation`, and since job 068 `Cell` and `Sharing` for the colony of up to four cells);
+  `unity/Assets/Cytocoon/Game/` the MonoBehaviours and views (`GameLoop`, `PlatformInput`, `ColonyView`, `CellView`,
+  `CellWall`, `Hud`); `unity/Assets/Cytocoon/Look/` the engine-free view maths and words the .NET host tests; `unity/Assets/Cytocoon/Editor/` the batchmode entry points (`Commands.Build`, `Commands.Shot`,
   `ProjectSetup.Apply`); `unity/Assets/Scenes/Main.unity` the one scene. `sim/` is the .NET 10 host that compiles
-  Core without Unity (`sim/Program.cs`; tests in `sim/Tests/`). Tuning is `unity/Assets/StreamingAssets/data/tuning.txt`;
+  Core without Unity (`sim/Program.cs`; tests in `sim/Tests/`). Tuning is `unity/Assets/StreamingAssets/data/tuning.txt`
+  (the colony's goal, settling and sharing too); `data/colony.txt` holds the colony's view-only values;
   art goes to `unity/Assets/Art/`. `adapter.py` is the runner; `playtest/` the bot config and replays.
 - **Style:** C# 9 in Core (the .NET host builds with `LangVersion` 9, Unity's level); four-space indent, PascalCase
   types and members, camelCase locals and private fields. No NuGet packages and no Unity packages beyond
@@ -47,7 +49,8 @@ reference-profile: this Mac (Apple silicon), headless .NET 10 host: frameMs is t
   stop at 30 minutes of game time (`timeout`). Each run also reports its `checksum`.
 - `record --seed <s> --policy <p> [--script F:HEX,...] --out <file>` (a runner command, not a factory one) records a
   bot run as a replay; `--script` replaces the bot's input on the listed frames with packed inputs (hex, see
-  below). `001-smoke.replay` is `record --seed 5 --policy greedy --out playtest/replays/001-smoke.replay`.
+  below). `001-smoke.replay` is `record --seed 5 --policy greedy --out playtest/replays/001-smoke.replay`
+  (re-recorded so in job 068, when every input gained its cell, with the same seed and policy).
 - `look-time [--runs N]` (a runner command, N 1..50, default 5) builds the mitochondrion model N times from
   `data/mitochondrion.txt` in the .NET host and prints one JSON line (`passes`, `runs`, `buildMsMedian`,
   `buildMsMax`, `shapeMsMedian`, `msPerPassMedian`, `placeMsMedian`, `builds`); it writes no files. The players log
@@ -55,13 +58,17 @@ reference-profile: this Mac (Apple silicon), headless .NET 10 host: frameMs is t
   pass)` in `Player.log` (macOS, Windows) and the Xcode console (iPhone).
 - `shot` renders the scene's camera in the Unity editor (batchmode with graphics, offscreen) to
   `build/shots/<scene>-<moment>.png` at 1280x720. Scene `start`; moments `first-frame`, `grown` (a greedy normal
-  seed-1 run after its second division) and `virus` (the same run once two viruses are in). Scene `mito`;
+  seed-1 run once its third cell's birth picture has ended: a colony) and `virus` (the same run once two viruses are in). Scene `mito`;
   moments `whole` and `close` (the grown run, close on the first mitochondrion). Scene `membrane`; moment `close`
   (the first frame, close on the painted wall nearest the camera). Scene `nucleus`; moment `close` (the first
   frame, close on the middle of the painted nucleus). Scene `transporter`; moment `close` (the first frame, close
   on the first painted transporter beside the wall). Scene `er`; moment `close` (the first frame, close on the
   starter ER). Scene `tracks`; moments `laid` (the greedy normal seed-1 run on the step its third track is laid)
-  and `ghost` (that run on the first step a non-starter is under construction). The OnGUI HUD is not in shots.
+  and `ghost` (that run on the first step a non-starter is under construction). Scene `colony` (job 068); moments
+  `two` (the greedy seed-1 run once its second cell's birth picture has ended), `birth` (that run half way through
+  the birth) and `four-trouble` (the first random-hard run of seeds 1-40 with four cells, all births ended, and a
+  cell in trouble). The camera frames the selected cell (cell 1) as in the game; the trouble sacs are in shots,
+  the OnGUI HUD is not.
 - `run` starts `build/macos/Cytocoon.app` (`build/windows/Cytocoon.exe` on Windows), building it first if missing.
 - In the game: keys 1-6 (or the build buttons) choose a kind to place (transporter, mitochondrion, ribosome,
   vacuole, lysosome, ER; the same key again drops it), and a left click on the floor places it there; T chooses
@@ -70,11 +77,14 @@ reference-profile: this Mac (Apple silicon), headless .NET 10 host: frameMs is t
   Tab changes speed (1x, 2x, 3x). The mouse over a molecule row, a button, an organelle or a track shows its
   one-line explanation. N opens and closes the nucleus panel (so does a click on the nucleus tag); V picks the
   vacuole gene and L the lysosome gene, also with the panel closed. A vacuole or a lysosome can only be built after
-  the nucleus has read its gene. Player actions wait in a queue (up to 32) and reach the rules one per step.
+  the nucleus has read its gene. Player actions wait in a queue (up to 32) and reach the rules one per step. With
+  two or more cells (job 068) a left click on another cell, its sac in the colony strip, or C (the next cell)
+  selects it; every action goes to the cell selected when it was given, and the camera glides to that cell.
 - An input is 64 bits, one action per step. Bits 0 to 7 hold the code: 0 nothing, 1 to 6 build that organelle at
   its auto spot, 7 grow, 8 pick the vacuole gene, 9 pick the lysosome gene, 10 place (kind in bits 8 to 15, x +
   32768 and y + 32768 in rule units in bits 16 to 31 and 32 to 47), 11 lay a track and 12 remove one (the two
-  organelle ids in bits 16 to 31 and 32 to 47). Replays are `cytocoon-replay 2` (each token `count*hex`);
+  organelle ids in bits 16 to 31 and 32 to 47). Bits 48 to 55 hold the cell the action is for (0 to 3, job 068;
+  0 in files from before). Replays are `cytocoon-replay 2` (each token `count*hex`);
   version 1 files (one-byte codes 0 to 9) still play. Rule units are world units × 100 on the floor. Replays of
   human games go to the player's `persistentDataPath/replays`.
 

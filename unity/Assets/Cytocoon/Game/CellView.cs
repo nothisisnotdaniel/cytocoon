@@ -16,8 +16,12 @@ namespace Cytocoon.Game
     /// rest. An organelle under construction is its translucent ghost (the ghost material, no painting). The hover
     /// preview of the chosen kind, the placements waiting in the input queue, the ghost track of a drag, the tracks
     /// and the molecules on the move (<see cref="CytoskeletonView"/>) come from job 067. Viruses are dark cubes inside
-    /// the transporter ring and finished divisions small daughter cells. Floats live only here; it never changes the
-    /// game state.
+    /// the transporter ring. Since job 068 a cell view draws one cell of the colony (<see cref="ColonyView"/> holds
+    /// four): <see cref="Body"/> stands at the cell's place and holds the wall (<see cref="CellWall"/>, which also bends
+    /// during a birth and draws the selected cell's rim) and the nucleus; <see cref="Root"/>, inside it, holds the
+    /// organelles, tracks, molecules and viruses and grows in with a daughter. Only the selected cell shows the hover
+    /// preview and the ghost track; every cell shows its own waiting placements. Floats live only here; it never
+    /// changes the game state.
     /// </summary>
     public sealed class CellView
     {
@@ -26,13 +30,16 @@ namespace Cytocoon.Game
                               Water = Hex(0x6E8FB0), Threat = Hex(0x2E1F3A), Floor = Hex(0x4A2A2E);
         public static readonly Color Background = Hex(0x2A1A1D);
 
+        /// <summary>The cell at its place: the wall, the nucleus and <see cref="Root"/>.</summary>
+        public readonly GameObject Body;
+        /// <summary>The cell's inside: organelles, tracks, molecules, viruses and the player's ghosts.</summary>
         public readonly GameObject Root;
         readonly Material baseMaterial;
-        readonly Dictionary<Color, Material> materials = new Dictionary<Color, Material>();
+        readonly Dictionary<Color, Material> materials;
+        readonly CellWall wall;
         readonly List<GameObject> organelles = new List<GameObject>();
         readonly List<Kind> organelleKinds = new List<Kind>();
         readonly List<GameObject> viruses = new List<GameObject>();
-        readonly List<GameObject> daughters = new List<GameObject>();
         readonly List<MitoProjector> mitos = new List<MitoProjector>();
         readonly MitoLook look;
         readonly MembraneModel membrane;
@@ -41,8 +48,7 @@ namespace Cytocoon.Game
         readonly ErModel er;
         GameObject firstEr;
         readonly TransporterRing ring;
-        string organelleKey = "", virusKey = "";
-        int daughterCount = -1;
+        long organelleKey = -1, virusKey = -1;
         readonly CytoskeletonView cyto;
         readonly Material ghost, hatched;
         Vec3 firstTransporter;
@@ -50,33 +56,56 @@ namespace Cytocoon.Game
         readonly Vector3[] previewBase = new Vector3[Kinds.Count + 1];
         readonly bool[] previewHatched = new bool[Kinds.Count + 1];
         readonly List<GameObject> waiting = new List<GameObject>();
-        string waitingKey = "";
+        long waitingKey = -1;
 
         static Color Hex(int rgb) { return new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255); }
 
-        public CellView(Transform parent)
+        /// <summary>
+        /// One cell of the colony under parent. The colony's first cell loads the looks; the others pass it as shared
+        /// and use its materials and molecule meshes (job 068). rimMaterial draws the selected cell's rim.
+        /// </summary>
+        public CellView(Transform parent, CellView shared = null, Material rimMaterial = null)
         {
+            Body = new GameObject("Cell");
+            Body.transform.SetParent(parent, false);
             Root = new GameObject("CellView");
-            Root.transform.SetParent(parent, false);
-            var probe = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            baseMaterial = probe.GetComponent<Renderer>().sharedMaterial;
-            Kill(probe);
-            membrane = PaintedMembrane.Load();
-            if (membrane != null) PaintedMembrane.Create(Root.transform);   // the painted wall and floor (job 058), made once
+            Root.transform.SetParent(Body.transform, false);
+            if (shared != null)
+            {
+                baseMaterial = shared.baseMaterial;
+                materials = shared.materials;
+            }
             else
+            {
+                var probe = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                baseMaterial = probe.GetComponent<Renderer>().sharedMaterial;
+                Kill(probe);
+                materials = new Dictionary<Color, Material>();
+            }
+            membrane = PaintedMembrane.Load();
+            // the painted wall and floor (job 058), made once; it bends during a birth and carries the rim (job 068)
+            wall = new CellWall(Body.transform, membrane, OuterRadius, WallHeight, rimMaterial != null ? rimMaterial : Mat(Hex(0xF1E4D6)));
+            if (membrane == null)
             {
                 var floor = Shape(PrimitiveType.Cylinder, Floor, Vector3.zero, new Vector3(CellRadius * 2f, FallbackFloorTop, CellRadius * 2f));
                 floor.name = "Cytoplasm";
+                floor.transform.SetParent(Body.transform, false);
                 for (int i = 0; i < 56; i++)
                 {
                     float a = i * Mathf.PI * 2f / 56;
                     var bead = Shape(PrimitiveType.Sphere, Membrane, new Vector3(Mathf.Cos(a), 0.25f, Mathf.Sin(a)) * CellRadius, Vector3.one * BeadSize);
                     bead.name = "Membrane";
+                    bead.transform.SetParent(Body.transform, false);
                 }
             }
             nucleus = PaintedNucleus.Load();
-            if (nucleus != null) PaintedNucleus.Create(Root.transform);   // the painted nucleus (job 059), made once
-            else Shape(PrimitiveType.Sphere, Rose, new Vector3(0, 0.6f, 0), new Vector3(1.8f, 1.2f, 1.8f)).name = "Nucleus";
+            if (nucleus != null) PaintedNucleus.Create(Body.transform);   // the painted nucleus (job 059), made once
+            else
+            {
+                GameObject sphere = Shape(PrimitiveType.Sphere, Rose, new Vector3(0, 0.6f, 0), new Vector3(1.8f, 1.2f, 1.8f));
+                sphere.name = "Nucleus";
+                sphere.transform.SetParent(Body.transform, false);
+            }
             look = PaintedMito.Load();
             er = PaintedEr.Load();   // the painted ER (job 065): mesh, painting and material, made once
             transporter = PaintedTransporter.Load();   // the painted transporter (job 060): mesh, painting and material, made once
@@ -88,7 +117,7 @@ namespace Cytocoon.Game
                                         transporter != null ? transporter.Data.MachineRadius : CylinderRadius,
                                         PaintedTransporter.Data);
             // job 067: tracks and molecules on the move, the ghost materials, and one hover-preview ghost per kind
-            cyto = new CytoskeletonView(Root.transform, Mat, FloorTop);
+            cyto = new CytoskeletonView(Root.transform, Mat, FloorTop, shared != null ? shared.cyto : null);
             ghost = cyto.Ghost(false);
             hatched = cyto.Ghost(true);
             foreach (Kind k in Kinds.All)
@@ -104,10 +133,25 @@ namespace Cytocoon.Game
         /// <summary>The spots of the placements still waiting in the queue, with their kind (the HUD writes "waiting" there).</summary>
         public readonly List<InputFrame> WaitingPlaces = new List<InputFrame>();
 
-        /// <summary>The hover preview, the waiting placements and the ghost track of the player's input.</summary>
-        void DrawPlayer(Observation v, PlatformInput input)
+        /// <summary>The outer radius of the wall: the painted one's, or the bead ring's outside.</summary>
+        public float OuterRadius { get { return membrane != null ? membrane.OuterRadius : CellRadius + BeadSize / 2f; } }
+
+        /// <summary>The height of the wall's top above the floor.</summary>
+        public float WallHeight { get { return membrane != null ? membrane.Data.WallHeight : 0.25f + BeadSize / 2f; } }
+
+        /// <summary>The wall: it bends during a birth and draws the selected cell's rim.</summary>
+        public CellWall Wall { get { return wall; } }
+
+        /// <summary>The tracks and molecules of this cell (the colony draws its crossing molecules with the same look).</summary>
+        public CytoskeletonView Cyto { get { return cyto; } }
+
+        /// <summary>
+        /// The hover preview and the ghost track of the player's input (only in the selected cell), and the placements
+        /// waiting in the queue for this cell.
+        /// </summary>
+        void DrawPlayer(Observation v, PlatformInput input, bool selected)
         {
-            Kind chosen = input != null && input.OnFloor && !v.Over ? input.Chosen : Kind.None;
+            Kind chosen = selected && input != null && input.OnFloor && !v.Over ? input.Chosen : Kind.None;
             foreach (Kind k in Kinds.All)
             {
                 GameObject g = previews[(int)k];
@@ -127,18 +171,18 @@ namespace Cytocoon.Game
                 if (!g.activeSelf) g.SetActive(true);
             }
             WaitingPlaces.Clear();
-            var key = new System.Text.StringBuilder();
+            long key = 17;
             if (input != null)
                 foreach (InputFrame f in input.Queue.Waiting)
-                    if (f.Place != Kind.None)
+                    if (f.Place != Kind.None && f.Cell == v.Number - 1)
                     {
                         PlaceResult at = v.SpotCheck(f.Place, f.X, f.Y);
                         WaitingPlaces.Add(InputFrame.PlaceAt(f.Place, at.X, at.Y));
-                        key.Append((int)f.Place).Append(':').Append(at.X).Append(',').Append(at.Y).Append(';');
+                        key = unchecked(((key * 31 + (int)f.Place) * 65537 + at.X) * 65537 + at.Y);
                     }
-            if (key.ToString() != waitingKey)
+            if (key != waitingKey)
             {
-                waitingKey = key.ToString();
+                waitingKey = key;
                 foreach (GameObject g in waiting) Kill(g);
                 waiting.Clear();
                 foreach (InputFrame f in WaitingPlaces)
@@ -148,7 +192,7 @@ namespace Cytocoon.Game
                     waiting.Add(g);
                 }
             }
-            bool drag = input != null && input.DragFrom != 0 && input.Dragging;
+            bool drag = selected && input != null && input.DragFrom != 0 && input.Dragging;
             Organelle from, to;
             if (drag && v.Find(input.DragFrom, out from))
             {
@@ -417,18 +461,20 @@ namespace Cytocoon.Game
         public readonly List<Organelle> UnderConstruction = new List<Organelle>();
 
         /// <summary>
-        /// Draws the view; alpha (0..1) is how far the clock is into the next fixed step, for smooth motion. The
-        /// player's input (may be null) gives the hover preview, the waiting placements, the ghost track and the hovered
-        /// track.
+        /// Draws the view of one cell; alpha (0..1) is how far the clock is into the next fixed step, for smooth motion.
+        /// The player's input (may be null) gives the waiting placements and, in the selected cell, the hover preview,
+        /// the ghost track and the hovered track. Objects are made only when the organelles or viruses change.
         /// </summary>
-        public void Draw(Observation v, double alpha, PlatformInput input = null)
+        public void Draw(Observation v, double alpha, PlatformInput input = null, bool selected = true)
         {
-            var list = new List<Organelle>(v.OrganelleList());
-            var keyText = new System.Text.StringBuilder();
-            foreach (Organelle o in list) keyText.Append(o.Id).Append(o.Built ? '+' : '-').Append(',');
-            string key = keyText.ToString();
+            // a cheap key of the organelles and their state: no garbage per frame
+            long key = 17;
             UnderConstruction.Clear();
-            foreach (Organelle o in list) if (!o.Built) UnderConstruction.Add(o);
+            foreach (Organelle o in v.OrganelleList())
+            {
+                key = unchecked(key * 1000003L + o.Id * 2 + (o.Built ? 1 : 0));
+                if (!o.Built) UnderConstruction.Add(o);
+            }
             if (key != organelleKey)
             {
                 organelleKey = key;
@@ -438,7 +484,7 @@ namespace Cytocoon.Game
                 organelleKinds.Clear();
                 firstEr = null;
                 bool anyTransporter = false;
-                foreach (Organelle o in list)
+                foreach (Organelle o in v.OrganelleList())
                 {
                     // every organelle stands at its rule spot (job 067); one under construction is its ghost
                     GameObject go = MakeShape(o.Kind, o.Id, o.X, o.Y, !o.Built);
@@ -453,11 +499,13 @@ namespace Cytocoon.Game
                     organelleKinds.Add(o.Built ? o.Kind : Kind.None);
                 }
             }
-            DrawPlayer(v, input);
-            cyto.DrawTracks(v, input != null && input.HoverTrack, input != null ? input.HoverTrackValue : default(Track));
+            DrawPlayer(v, input, selected);
+            bool hover = selected && input != null && input.HoverTrack;
+            cyto.DrawTracks(v, hover, hover ? input.HoverTrackValue : default(Track));
             cyto.DrawShipments(v, alpha, (v.Frame + alpha) / Core.Game.StepsPerSecond);
-            var vs = new List<Virus>(v.VirusList());
-            string vkey = vs.Count + ":" + (vs.Count > 0 ? vs[0].Id : 0);
+            IEnumerable<Virus> vs = v.VirusList();
+            long vkey = 17;
+            foreach (Virus x in vs) vkey = unchecked(vkey * 1000003L + x.Id);
             if (vkey != virusKey)
             {
                 virusKey = vkey;
@@ -472,17 +520,6 @@ namespace Cytocoon.Game
                     viruses.Add(go);
                 }
             }
-            if (v.Divisions != daughterCount)
-            {
-                daughterCount = v.Divisions;
-                foreach (var go in daughters) Kill(go);
-                daughters.Clear();
-                for (int i = 0; i < v.Divisions; i++)
-                {
-                    float a = 2.2f + i * 0.75f;
-                    daughters.Add(Shape(PrimitiveType.Sphere, Membrane, new Vector3(Mathf.Cos(a), 0.2f, Mathf.Sin(a)) * (CellRadius + 1.6f), new Vector3(1.6f, 0.7f, 1.6f)));
-                }
-            }
             // Cosmetic motion from the fixed-step clock (never from wall time), interpolated within a step.
             // Mitochondria never turn (job 049): only their glow breathes.
             double clock = (v.Frame + alpha) / Core.Game.StepsPerSecond;
@@ -494,5 +531,8 @@ namespace Cytocoon.Game
             }
             for (int i = 0; i < viruses.Count; i++) viruses[i].transform.localRotation = Quaternion.Euler(45f, t * 15f + i * 30f, 45f);
         }
+
+        /// <summary>Frees the meshes this cell made beyond its objects (its wall's).</summary>
+        public void Free() { wall.Free(); }
     }
 }

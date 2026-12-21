@@ -28,11 +28,11 @@ namespace Cytocoon.Sim.Tests
         /// </summary>
         public static Game Stocked(Game g, int amount = Plenty)
         {
-            for (int i = 0; i < g.Organelles.Count; i++)
+            for (int i = 0; i < g.Cells[0].Organelles.Count; i++)
             {
-                Organelle o = g.Organelles[i];
-                foreach (Molecule m in Game.Inputs(o.Kind)) o.SetStock(m, amount);
-                g.Organelles[i] = o;
+                Organelle o = g.Cells[0].Organelles[i];
+                foreach (Molecule m in Cell.Inputs(o.Kind)) o.SetStock(m, amount);
+                g.Cells[0].Organelles[i] = o;
             }
             return g;
         }
@@ -60,7 +60,7 @@ namespace Cytocoon.Sim.Tests
         {
             g.Step(InputFrame.PickGene(Kind.Vacuole));
             g.Step(InputFrame.PickGene(Kind.Lysosome));
-            Assert.True(g.Unlocked(Kind.Vacuole) && g.Unlocked(Kind.Lysosome), "both genes are read");
+            Assert.True(g.Cells[0].Unlocked(Kind.Vacuole) && g.Cells[0].Unlocked(Kind.Lysosome), "both genes are read");
         }
 
         /// <summary>
@@ -168,7 +168,7 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(GoldenValue, g.Checksum(), "checksum after 6000 scripted frames on hard, seed 9");
         }
 
-        public const string GoldenValue = "21479b04845562f3";
+        public const string GoldenValue = "cf5a917d03d205fb";
     }
 
     public static class ReplayTests
@@ -243,20 +243,20 @@ namespace Cytocoon.Sim.Tests
         {
             var g = Fixtures.With(Fixtures.QuickGenes).NewGame(Difficulty.Normal, 1);
             Fixtures.Unlock(g);   // a vacuole needs its gene read first (job 066)
-            int before = g.Organelles.Count, atp = g.Atp;
+            int before = g.Cells[0].Organelles.Count, atp = g.Cells[0].Atp;
             g.Step(new InputFrame(Kind.Vacuole));
-            Assert.Equal(before + 1, g.Organelles.Count, "one more organelle");
-            Assert.Equal(1, g.Count(Kind.Vacuole), "a vacuole");
-            Assert.True(g.Atp < atp - g.Tuning.CostAtp[(int)Kind.Vacuole] * Game.Milli + 2000, "ATP paid");
+            Assert.Equal(before + 1, g.Cells[0].Organelles.Count, "one more organelle");
+            Assert.Equal(1, g.Cells[0].Count(Kind.Vacuole), "a vacuole");
+            Assert.True(g.Cells[0].Atp < atp - g.Tuning.CostAtp[(int)Kind.Vacuole] * Game.Milli + 2000, "ATP paid");
             Assert.True(Fixtures.HasEvent(g, "build"), "build event");
             var full = Fixtures.With(Fixtures.QuickGenes + "spaceBase = 4\nspaceMax = 4").NewGame(Difficulty.Normal, 1);
             Fixtures.Unlock(full);
             full.Step(new InputFrame(Kind.Vacuole));
-            Assert.Equal(4, full.Organelles.Count, "no room: nothing built");
+            Assert.Equal(4, full.Cells[0].Organelles.Count, "no room: nothing built");
             var poor = Fixtures.With(Fixtures.QuickGenes + "startAtp = 0").NewGame(Difficulty.Normal, 1);
             Fixtures.Unlock(poor);
             poor.Step(new InputFrame(Kind.Lysosome));
-            Assert.Equal(0, poor.Count(Kind.Lysosome), "too poor: nothing built");
+            Assert.Equal(0, poor.Cells[0].Count(Kind.Lysosome), "too poor: nothing built");
         }
 
         [Test]
@@ -284,12 +284,12 @@ namespace Cytocoon.Sim.Tests
             var g = Fixtures.With(Fixtures.QuickGenes + "startAtp = 200000\nimportGlucose = 0\nstartGlucose = 0\nvirusChance = 0").NewGame(Difficulty.Normal, 1);
             Fixtures.Unlock(g);
             g.Step(new InputFrame(Kind.Vacuole));
-            Assert.Equal(1, g.Count(Kind.Vacuole), "a vacuole was built");
+            Assert.Equal(1, g.Cells[0].Count(Kind.Vacuole), "a vacuole was built");
             for (int i = 0; i < 5000; i++) g.Step(InputFrame.None);
             Assert.Equal(Outcome.None, g.End, "still alive");
             Assert.Equal(0, g.Deaths, "no deaths");
             Assert.True(Fixtures.HasEvent(g, "setback"), "setback event");
-            Assert.Equal(0, g.Count(Kind.Vacuole), "the newest organelle broke down");
+            Assert.Equal(0, g.Cells[0].Count(Kind.Vacuole), "the newest organelle broke down");
         }
 
         [Test]
@@ -298,7 +298,7 @@ namespace Cytocoon.Sim.Tests
             var g = Fixtures.With(Fixtures.QuickGenes + "virusChance = 100\nstartAtp = 100000\nstartAmino = 100000").NewGame(Difficulty.Normal, 4);
             Fixtures.Unlock(g);
             g.Step(new InputFrame(Kind.Lysosome));
-            Assert.Equal(1, g.Count(Kind.Lysosome), "a lysosome was built");
+            Assert.Equal(1, g.Cells[0].Count(Kind.Lysosome), "a lysosome was built");
             for (int i = 0; i < 1200; i++) g.Step(InputFrame.None);
             Assert.True(Fixtures.HasEvent(g, "virus"), "virus event");
             Assert.True(Fixtures.HasEvent(g, "virus-cleared"), "virus-cleared event");
@@ -318,7 +318,7 @@ namespace Cytocoon.Sim.Tests
             var s = new Session(data.NewGame(Difficulty.Normal, 1), 0);
             for (int i = 0; i < 5000 && !s.Done; i++) s.Tick(InputFrame.None);
             Assert.Equal(Outcome.Softlock, s.Outcome, "outcome");
-            Assert.True(s.Game.NucleusIdle && s.Game.Nucleotides == s.Game.Storage, "the nucleus is idle and the store is full");
+            Assert.True(s.Game.Cells[0].NucleusIdle && s.Game.Cells[0].Nucleotides == s.Game.Cells[0].Storage, "the nucleus is idle and the store is full");
             Assert.True(s.Game.Frame <= Session.DefaultSoftlockFrames + 30, "after about " + Session.DefaultSoftlockFrames + " frames, not " + s.Game.Frame);
         }
 
@@ -365,8 +365,8 @@ namespace Cytocoon.Sim.Tests
             Assert.True(Tuning.Parse(Fixtures.TuningText, Difficulty.Hard).CanDie, "hard can die");
             Assert.True(!Tuning.Parse(Fixtures.TuningText, Difficulty.Normal).CanDie, "normal cannot");
             Assert.True(Tuning.Parse(Fixtures.TuningText, Difficulty.Hard).VirusChance > Tuning.Parse(Fixtures.TuningText, Difficulty.Easy).VirusChance, "more viruses on hard");
-            Assert.Throws<FormatException>(() => Tuning.Parse("goalDivisions = 1", Difficulty.Normal), "missing keys");
-            Assert.Throws<FormatException>(() => Tuning.Parse("goalDivisions = x", Difficulty.Normal), "not a number");
+            Assert.Throws<FormatException>(() => Tuning.Parse("goalCells = 1", Difficulty.Normal), "missing keys");
+            Assert.Throws<FormatException>(() => Tuning.Parse("goalCells = x", Difficulty.Normal), "not a number");
         }
     }
 }

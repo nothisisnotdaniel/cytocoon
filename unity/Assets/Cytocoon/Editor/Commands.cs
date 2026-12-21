@@ -103,7 +103,7 @@ namespace Cytocoon.EditorTools
             File.WriteAllText(outFile, sb.Append("}\n").ToString());
         }
 
-        /// <summary>-cytocoonScene start (moment first-frame|grown|virus), mito (moment whole|close), membrane (moment close), nucleus (moment close), transporter (moment close), er (moment close) or tracks (moment laid|ghost) -cytocoonOut FILE.png</summary>
+        /// <summary>-cytocoonScene start (moment first-frame|grown|virus), mito (moment whole|close), membrane (moment close), nucleus (moment close), transporter (moment close), er (moment close), tracks (moment laid|ghost) or colony (moment two|four-trouble|birth, job 068) -cytocoonOut FILE.png</summary>
         public static void Shot()
         {
             try
@@ -120,7 +120,8 @@ namespace Cytocoon.EditorTools
                     case "transporter": moments = new[] { "close" }; break;
                     case "er": moments = new[] { "close" }; break;
                     case "tracks": moments = new[] { "laid", "ghost" }; break;
-                    default: Done(2, "unknown scene '" + scene + "' (start, mito, membrane, nucleus, transporter, er, tracks)"); return;
+                    case "colony": moments = new[] { "two", "four-trouble", "birth" }; break;
+                    default: Done(2, "unknown scene '" + scene + "' (start, mito, membrane, nucleus, transporter, er, tracks, colony)"); return;
                 }
                 if (Array.IndexOf(moments, moment) < 0) { Done(2, "unknown moment '" + moment + "' for scene " + scene + " (" + string.Join(", ", moments) + ")"); return; }
                 EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
@@ -128,7 +129,13 @@ namespace Cytocoon.EditorTools
                 if (loop == null) { Done(1, MainScene + " has no GameLoop"); return; }
                 var cam = loop.viewCamera != null ? loop.viewCamera : Camera.main;
                 if (scene == "tracks") loop.difficulty = Difficulty.Normal;   // the greedy normal run
-                loop.Begin(1);
+                if (scene == "colony" && moment == "four-trouble")
+                {
+                    string missing = FourInTrouble(loop);
+                    if (missing != null) { Done(1, missing); return; }
+                }
+                else loop.Begin(1);
+                int birthSteps = (int)Math.Round(loop.Colony.Data.DivideSeconds * Cytocoon.Core.Game.StepsPerSecond);
                 // first-frame, membrane close, nucleus close, transporter close and er close: the first-frame state.
                 if (moment == "first-frame" || scene == "membrane" || scene == "nucleus" || scene == "transporter" || scene == "er") loop.Tick(InputFrame.None);
                 else if (scene == "tracks")
@@ -147,19 +154,37 @@ namespace Cytocoon.EditorTools
                     }
                     if (!found) { Done(1, "tracks " + moment + ": the greedy normal seed-1 run never got there"); return; }
                 }
-                else
+                else if (scene == "colony" && moment != "four-trouble")
                 {
-                    // grown and both mito moments: the greedy seed-1 run until two divisions; virus: until two viruses.
+                    // two: the greedy seed-1 run once its second cell's birth has ended; birth: half way through that birth
                     Difficulty d;
                     IPolicy bot = Policies.Create("greedy", 1, out d);
-                    for (int i = 0; i < 20000 && !loop.Session.Done; i++)
+                    int until = moment == "birth" ? birthSteps / 2 : birthSteps;
+                    bool found = false;
+                    for (int i = 0; i < 60000 && !loop.Session.Done && !found; i++)
                     {
                         loop.Tick(bot.Decide(loop.Session.View));
-                        if (moment != "virus" && loop.Session.View.Divisions >= 2) break;
-                        if (moment == "virus" && loop.Session.View.Viruses >= 2) break;
+                        Observation v = loop.Session.View;
+                        found = v.Cells >= 2 && v.Cell(1).Age >= until;
+                    }
+                    if (!found) { Done(1, "colony " + moment + ": the greedy seed-1 run never got there"); return; }
+                }
+                else if (scene != "colony")
+                {
+                    // grown and both mito moments: the greedy seed-1 run until its third cell's birth has ended (a
+                    // colony since job 068); virus: until two viruses.
+                    Difficulty d;
+                    IPolicy bot = Policies.Create("greedy", 1, out d);
+                    for (int i = 0; i < 60000 && !loop.Session.Done; i++)
+                    {
+                        loop.Tick(bot.Decide(loop.Session.View));
+                        Observation v = loop.Session.View;
+                        if (moment != "virus" && v.Cells >= 3 && v.Cell(2).Age >= birthSteps) break;
+                        if (moment == "virus" && v.Viruses >= 2) break;
                     }
                 }
-                loop.Render();
+                loop.Aim(0f, true);
+                loop.Render(1280f, 720f);
                 if (scene == "membrane")
                 {
                     // the wall point at angle 225° (towards the camera), half way up, at closeUpSize of membrane.txt
@@ -203,6 +228,34 @@ namespace Cytocoon.EditorTools
             {
                 Done(1, "shot crashed: " + e);
             }
+        }
+
+        /// <summary>
+        /// Starts the first run of seeds 1-40 (policy random-hard) that reaches four cells and then has a cell in trouble
+        /// (job 068), stopped on that step with every birth ended. Null when found, else the message why not.
+        /// </summary>
+        static string FourInTrouble(GameLoop loop)
+        {
+            loop.difficulty = Difficulty.Hard;
+            int percent = loop.Colony == null ? 50 : loop.Colony.Data.TroubleHealthPercent;
+            for (ulong seed = 1; seed <= 40; seed++)
+            {
+                Difficulty d;
+                IPolicy bot = Policies.Create("random-hard", seed, out d);
+                loop.Begin(seed);
+                int born = int.MaxValue;
+                for (int i = 0; i < 120000 && !loop.Session.Done; i++)
+                {
+                    loop.Tick(bot.Decide(loop.Session.View));
+                    Observation v = loop.Session.View;
+                    if (v.Cells < 4) continue;
+                    born = Math.Min(born, v.Frame);
+                    if (v.Frame - born < 2 * loop.Colony.Data.DivideSeconds * Cytocoon.Core.Game.StepsPerSecond) continue;
+                    for (int c = 0; c < v.Cells; c++)
+                        if (Cytocoon.Look.CellStatus.Of(v.Cell(c), percent).Trouble) return null;
+                }
+            }
+            return "colony four-trouble: no random-hard run of seeds 1-40 reached four cells with a cell in trouble";
         }
 
         /// <summary>Renders the camera into a 1280×720 PNG at file.</summary>

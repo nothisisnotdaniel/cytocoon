@@ -15,7 +15,7 @@ namespace Cytocoon.Core
     public sealed class Tuning
     {
         public readonly Difficulty Difficulty;
-        public readonly int GoalDivisions, DivideProteins, DivideLipids, SpaceBase, SpaceMax, GrowLipids, StorageBase, StoragePerVacuole;
+        public readonly int DivideProteins, DivideLipids, SpaceBase, SpaceMax, GrowLipids, StorageBase, StoragePerVacuole;
         public readonly int StartGlucose, StartOxygen, StartAtp, StartAmino, StartLipids, StartNucleotides;
         public readonly int StartTransporters, StartMitochondria, StartRibosomes, StartErs;
         public readonly int ImportGlucose, ImportAmino, ImportNucleotide, OxygenInflow;
@@ -51,6 +51,14 @@ namespace Cytocoon.Core
         public readonly int DiffuseFrames, TrackFrames, TripMaxFrames;
         /// <summary>Amino acids a track costs per world unit, the share of it given back on removal, and the most tracks.</summary>
         public readonly int TrackAminoPerUnit, TrackRefundPercent, TrackMax;
+
+        // The colony (job 068).
+        /// <summary>How many cells the colony grows to, and the steps it settles after the last birth before the run is complete.</summary>
+        public readonly int GoalCells, SettleFrames;
+        /// <summary>The most of one molecule that passes a touching wall per step, in milli-molecules; 0 turns sharing off.</summary>
+        public readonly int ShareRate;
+        /// <summary>A cell gives only what it holds above this share of its storage.</summary>
+        public readonly int ShareKeepPercent;
 
         /// <summary>The nearest distance from the centre a kind other than the transporter may stand at: nucleusRadius + size + placeGap.</summary>
         public int NearestRadius(Kind k) { return NucleusRadius + Size[(int)k] + PlaceGap; }
@@ -112,7 +120,6 @@ namespace Cytocoon.Core
                 if (x < min || x > max) throw new FormatException("tuning: '" + key + "' must be " + min + ".." + max + ", not " + x);
                 return x;
             };
-            GoalDivisions = get("goalDivisions");
             DivideProteins = get("divideProteins");
             DivideLipids = get("divideLipids");
             SpaceBase = get("spaceBase");
@@ -186,12 +193,16 @@ namespace Cytocoon.Core
             TrackAminoPerUnit = ranged("trackAminoPerUnit", 1, 20);
             TrackRefundPercent = ranged("trackRefundPercent", 0, 100);
             TrackMax = ranged("trackMax", 8, 80);
+            GoalCells = ranged("goalCells", 2, Places.Count);
+            SettleFrames = ranged("settleFrames", 0, 18000);
+            ShareRate = ranged("shareRate", 0, 2000);
+            ShareKeepPercent = ranged("shareKeepPercent", 0, 100);
             if (TrackFrames >= DiffuseFrames) throw new FormatException("tuning: 'trackFrames' must be below 'diffuseFrames' (a track is faster than drift)");
             foreach (Kind k in Kinds.All)
                 if (k != Kind.Transporter && NearestRadius(k) > FarthestRadius(k))
                     throw new FormatException("tuning: '" + Kinds.Id(k) + "Size' leaves no band between the nucleus and the transporter ring");
-            if (GoalDivisions < 1 || DivideProteins < 1 || EnvFrames < 1 || VirusCheckFrames < 1 || LysosomeFrames < 1 || VirusLifeFrames < 1)
-                throw new FormatException("tuning: goalDivisions, divideProteins and the frame counts must be at least 1");
+            if (DivideProteins < 1 || EnvFrames < 1 || VirusCheckFrames < 1 || LysosomeFrames < 1 || VirusLifeFrames < 1)
+                throw new FormatException("tuning: divideProteins and the frame counts must be at least 1");
             // A division or a grow that needs more lipids than the cell can ever store would be a softlock (job 065).
             if (DivideLipids > StorageBase) throw new FormatException("tuning: 'divideLipids' must not be above 'storageBase'");
             if (GrowLipids > StorageBase) throw new FormatException("tuning: 'growLipids' must not be above 'storageBase'");

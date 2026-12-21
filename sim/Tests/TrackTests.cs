@@ -16,9 +16,9 @@ namespace Cytocoon.Sim.Tests
         /// <summary>A fresh normal game, seed 1, with extra tuning lines.</summary>
         public static Game Game(string extra = "") { return Fixtures.With(extra).NewGame(Difficulty.Normal, 1); }
 
-        public static Organelle ById(Game g, int id) { return g.Organelles[g.IndexOf(id)]; }
+        public static Organelle ById(Game g, int id) { return g.Cells[0].Organelles[g.Cells[0].IndexOf(id)]; }
 
-        public static int Last(Game g) { return g.Organelles[g.Organelles.Count - 1].Id; }
+        public static int Last(Game g) { return g.Cells[0].Organelles[g.Cells[0].Organelles.Count - 1].Id; }
 
         /// <summary>The events of the last step (those of its frame).</summary>
         public static List<GameEvent> StepEvents(Game g, InputFrame f)
@@ -97,8 +97,8 @@ namespace Cytocoon.Sim.Tests
             Assert.Throws<FormatException>(() => InputFrame.Unpack(10UL | 7UL << 8 | centre), "a place with kind 7");
             Assert.Throws<FormatException>(() => InputFrame.Unpack(11UL | 0UL << 16 | 5UL << 32), "a track with id 0");
             Assert.Throws<FormatException>(() => InputFrame.Unpack(12UL | 5UL << 16 | 0UL << 32), "a remove-track with id 0");
-            Assert.Throws<FormatException>(() => InputFrame.Unpack(1UL << 48), "a non-zero bit 48");
-            Assert.Throws<FormatException>(() => InputFrame.Unpack(11UL | 1UL << 16 | 2UL << 32 | 1UL << 48), "a track with bit 48");
+            Assert.Throws<FormatException>(() => InputFrame.Unpack(4UL << 48), "cell 5");
+            Assert.Throws<FormatException>(() => InputFrame.Unpack(11UL | 1UL << 16 | 2UL << 32 | 1UL << 56), "a track with bit 56");
             Assert.Throws<FormatException>(() => InputFrame.Unpack(3UL | 1UL << 8), "an old code with other bits");
         }
 
@@ -150,8 +150,8 @@ namespace Cytocoon.Sim.Tests
             Game a = TrackFixtures.Game(extra), b = TrackFixtures.Game(extra);
             List<GameEvent> ev = TrackFixtures.StepEvents(a, InputFrame.PlaceAt(Kind.Mitochondrion, -200, 0));
             b.Step(InputFrame.None);
-            Assert.Equal("mitochondrion", TrackFixtures.Find(ev, "build")?.Detail, "build event with the kind id");
-            Organelle m = a.Organelles[a.Organelles.Count - 1];
+            Assert.Equal("mitochondrion", TrackFixtures.Find(ev, "build")?.Text, "build event with the kind id");
+            Organelle m = a.Cells[0].Organelles[a.Cells[0].Organelles.Count - 1];
             Assert.True(m.Kind == Kind.Mitochondrion && m.X == -200 && m.Y == 0 && !m.Built, "the mitochondrion stands at (-200, 0), under construction");
             Assert.Equal(a.Tuning.BuildFrames, m.BuildLeft, "its timer starts on the next step");
             int costAtp = a.Tuning.CostAtp[(int)Kind.Mitochondrion] * Game.Milli, costAmino = a.Tuning.CostAmino[(int)Kind.Mitochondrion] * Game.Milli;
@@ -160,11 +160,11 @@ namespace Cytocoon.Sim.Tests
             {
                 if (built < 0)
                 {
-                    Assert.Equal(b.Atp - costAtp, a.Atp, "step " + s + ": ATP differs by the cost only (no upkeep, no work under construction)");
-                    Assert.Equal(b.Amino - costAmino, a.Amino, "step " + s + ": amino acids differ by the cost only");
-                    Assert.Equal(2, a.Count(Kind.Mitochondrion), "Count includes it");
-                    Assert.Equal(1, a.Built(Kind.Mitochondrion), "Built excludes it");
-                    foreach (Shipment x in a.Shipments) Assert.True(x.To != m.Id, "no shipment to it under construction");
+                    Assert.Equal(b.Cells[0].Atp - costAtp, a.Cells[0].Atp, "step " + s + ": ATP differs by the cost only (no upkeep, no work under construction)");
+                    Assert.Equal(b.Cells[0].Amino - costAmino, a.Cells[0].Amino, "step " + s + ": amino acids differ by the cost only");
+                    Assert.Equal(2, a.Cells[0].Count(Kind.Mitochondrion), "Count includes it");
+                    Assert.Equal(1, a.Cells[0].Built(Kind.Mitochondrion), "Built excludes it");
+                    foreach (Shipment x in a.Cells[0].Shipments) Assert.True(x.To != m.Id, "no shipment to it under construction");
                 }
                 List<GameEvent> e = TrackFixtures.StepEvents(a, InputFrame.None);
                 b.Step(InputFrame.None);
@@ -173,12 +173,12 @@ namespace Cytocoon.Sim.Tests
                 {
                     Assert.Equal(-1, built, "built is emitted once");
                     Assert.Equal(1, n, "one built event");
-                    Assert.Equal("mitochondrion", TrackFixtures.Find(e, "built")?.Detail, "built event with the kind id");
+                    Assert.Equal("mitochondrion", TrackFixtures.Find(e, "built")?.Text, "built event with the kind id");
                     built = s;
                 }
             }
             Assert.Equal(a.Tuning.BuildFrames, built, "built after exactly buildFrames steps");
-            Assert.Equal(2, a.Built(Kind.Mitochondrion), "built now");
+            Assert.Equal(2, a.Cells[0].Built(Kind.Mitochondrion), "built now");
         }
 
         [Test]
@@ -186,17 +186,17 @@ namespace Cytocoon.Sim.Tests
         {
             Game g = TrackFixtures.Game(Fixtures.QuickGenes + TrackFixtures.Rich + "buildFrames = 30\n");
             Fixtures.Unlock(g);
-            int storage = g.Storage;
+            int storage = g.Cells[0].Storage;
             g.Step(InputFrame.PlaceAt(Kind.Vacuole, -200, 0));
-            Assert.Equal(1, g.Count(Kind.Vacuole), "the vacuole is placed");
+            Assert.Equal(1, g.Cells[0].Count(Kind.Vacuole), "the vacuole is placed");
             for (int i = 0; i < 29; i++)
             {
-                Assert.Equal(storage, g.Storage, "no storage under construction (step " + i + ")");
+                Assert.Equal(storage, g.Cells[0].Storage, "no storage under construction (step " + i + ")");
                 g.Step(InputFrame.None);
             }
-            Assert.Equal(storage, g.Storage, "no storage on the last step under construction");
+            Assert.Equal(storage, g.Cells[0].Storage, "no storage on the last step under construction");
             g.Step(InputFrame.None);
-            Assert.Equal(storage + g.Tuning.StoragePerVacuole * Game.Milli, g.Storage, "storage once built");
+            Assert.Equal(storage + g.Tuning.StoragePerVacuole * Game.Milli, g.Cells[0].Storage, "storage once built");
         }
 
         [Test]
@@ -205,7 +205,7 @@ namespace Cytocoon.Sim.Tests
             Game g = TrackFixtures.Game(Fixtures.Instant + TrackFixtures.Rich);
             List<GameEvent> ev = TrackFixtures.StepEvents(g, InputFrame.PlaceAt(Kind.Mitochondrion, -200, 0));
             Assert.True(TrackFixtures.Find(ev, "build") != null && TrackFixtures.Find(ev, "built") != null, "build and built in the same step");
-            Assert.Equal(2, g.Built(Kind.Mitochondrion), "built");
+            Assert.Equal(2, g.Cells[0].Built(Kind.Mitochondrion), "built");
         }
 
         /// <summary>AC-3: a transporter moves onto the wall along its angle; one near the centre is refused.</summary>
@@ -216,12 +216,12 @@ namespace Cytocoon.Sim.Tests
             int d = Geometry.Distance(0, 0, 300, 300);
             int wx = 300 * g.Tuning.WallRadius / d;
             g.Step(InputFrame.PlaceAt(Kind.Transporter, 300, 300));
-            Organelle t = g.Organelles[g.Organelles.Count - 1];
+            Organelle t = g.Cells[0].Organelles[g.Cells[0].Organelles.Count - 1];
             Assert.True(t.Kind == Kind.Transporter && t.X == wx && t.Y == wx, "on the wall at (" + wx + ", " + wx + "), not (" + t.X + ", " + t.Y + ")");
             Assert.Equal(243, wx, "300 × 344 / 424, whole-number division");
             Game h = TrackFixtures.Game(TrackFixtures.Rich), twin = TrackFixtures.Game(TrackFixtures.Rich);
             List<GameEvent> ev = TrackFixtures.NoChange(h, twin, InputFrame.PlaceAt(Kind.Transporter, 100, 0), "(100, 0)");
-            Assert.Equal("transporter not-wall", TrackFixtures.Find(ev, "place-blocked")?.Detail, "not-wall");
+            Assert.Equal("transporter not-wall", TrackFixtures.Find(ev, "place-blocked")?.Text, "not-wall");
         }
 
         static void Refused(string extra, bool unlock, InputFrame f, string detail)
@@ -229,7 +229,7 @@ namespace Cytocoon.Sim.Tests
             Game a = TrackFixtures.Game(extra), b = TrackFixtures.Game(extra);
             if (unlock) { Fixtures.Unlock(a); Fixtures.Unlock(b); }
             List<GameEvent> ev = TrackFixtures.NoChange(a, b, f, detail);
-            Assert.Equal(detail, TrackFixtures.Find(ev, "place-blocked")?.Detail, "the place-blocked detail");
+            Assert.Equal(detail, TrackFixtures.Find(ev, "place-blocked")?.Text, "the place-blocked detail");
             Assert.True(TrackFixtures.Find(ev, "build") == null, detail + ": nothing built");
         }
 
@@ -284,13 +284,13 @@ namespace Cytocoon.Sim.Tests
                         string where = Kinds.Id(k) + " at " + x + ", " + y;
                         if (r.Allowed)
                         {
-                            Organelle o = g.Organelles[g.Organelles.Count - 1];
-                            Assert.True(g.Organelles.Count == 5 && o.Kind == k && o.X == r.X && o.Y == r.Y, where + ": placed at the checked spot (" + r.X + ", " + r.Y + ")");
+                            Organelle o = g.Cells[0].Organelles[g.Cells[0].Organelles.Count - 1];
+                            Assert.True(g.Cells[0].Organelles.Count == 5 && o.Kind == k && o.X == r.X && o.Y == r.Y, where + ": placed at the checked spot (" + r.X + ", " + r.Y + ")");
                         }
                         else
                         {
-                            Assert.Equal(r.Detail(k), TrackFixtures.Find(ev, "place-blocked")?.Detail, where + ": the same refusal");
-                            Assert.Equal(4, g.Organelles.Count, where + ": nothing placed");
+                            Assert.Equal(r.Detail(k), TrackFixtures.Find(ev, "place-blocked")?.Text, where + ": the same refusal");
+                            Assert.Equal(4, g.Cells[0].Organelles.Count, where + ": nothing placed");
                         }
                     }
             Assert.Equal(hash, probe.Checksum(), "PlaceCheck changed no state");
@@ -302,7 +302,7 @@ namespace Cytocoon.Sim.Tests
         static Spot AutoSpot(Tuning t, Kind k, List<Organelle> placed)
         {
             var g = new Game(t, 1);
-            List<Spot> candidates = g.Candidates(k);
+            List<Spot> candidates = g.Cells[0].Candidates(k);
             Spot first = new Spot(0, 0);
             foreach (Organelle o in placed) if (o.Kind == Kind.Transporter) { first = new Spot(o.X, o.Y); break; }
             Spot best = new Spot(int.MinValue, int.MinValue);
@@ -332,44 +332,44 @@ namespace Cytocoon.Sim.Tests
             var placed = new List<Organelle>();
             for (int i = 0; i < 4; i++)
             {
-                Organelle o = g.Organelles[i];
+                Organelle o = g.Cells[0].Organelles[i];
                 Assert.True(o.Id == i + 1 && o.Kind == starters[i] && o.Starter && o.Built, "starter " + (i + 1) + " is a built " + Kinds.Id(starters[i]));
                 Spot s = AutoSpot(t, o.Kind, placed);
                 Assert.True(o.X == s.X && o.Y == s.Y, "starter " + o.Id + " stands at its auto spot (" + s.X + ", " + s.Y + "), not (" + o.X + ", " + o.Y + ")");
                 placed.Add(o);
             }
-            while (g.Space < t.SpaceMax) g.Step(InputFrame.GrowMembrane);
+            while (g.Cells[0].Space < t.SpaceMax) g.Step(InputFrame.GrowMembrane);
             Kind[] turn = { Kind.Transporter, Kind.Mitochondrion, Kind.Ribosome, Kind.Er };
-            for (int n = 0; g.Organelles.Count < t.SpaceMax; n++)
+            for (int n = 0; g.Cells[0].Organelles.Count < t.SpaceMax; n++)
             {
                 Kind k = turn[n % 4];
-                PlaceResult expect = g.CheckSpotAuto(k);
-                Assert.True(expect.Allowed, "a free auto spot for " + Kinds.Id(k) + " number " + (g.Organelles.Count + 1));
+                PlaceResult expect = g.Cells[0].CheckSpotAuto(k);
+                Assert.True(expect.Allowed, "a free auto spot for " + Kinds.Id(k) + " number " + (g.Cells[0].Organelles.Count + 1));
                 g.Step(new InputFrame(k));
-                Organelle o = g.Organelles[g.Organelles.Count - 1];
+                Organelle o = g.Cells[0].Organelles[g.Cells[0].Organelles.Count - 1];
                 Assert.True(o.Kind == k && o.X == expect.X && o.Y == expect.Y, "code " + (int)k + " places at the auto spot");
             }
-            for (int i = 0; i < g.Organelles.Count; i++)
-                for (int j = i + 1; j < g.Organelles.Count; j++)
+            for (int i = 0; i < g.Cells[0].Organelles.Count; i++)
+                for (int j = i + 1; j < g.Cells[0].Organelles.Count; j++)
                 {
-                    Organelle a = g.Organelles[i], b = g.Organelles[j];
+                    Organelle a = g.Cells[0].Organelles[i], b = g.Cells[0].Organelles[j];
                     Assert.True(Geometry.Distance(a.X, a.Y, b.X, b.Y) >= t.Size[(int)a.Kind] + t.Size[(int)b.Kind] + t.PlaceGap,
                                 "the footprints of " + a.Id + " and " + b.Id + " do not overlap");
                 }
-            Assert.Equal(t.SpaceMax, g.Organelles.Count, "the cell is full");
+            Assert.Equal(t.SpaceMax, g.Cells[0].Organelles.Count, "the cell is full");
         }
 
         [Test]
         public static void NoFreeAutoSpotIsNoSpot()
         {
             Game g = TrackFixtures.Game(Fixtures.Instant + TrackFixtures.Rich + "startLipids = 1000000\nvirusChance = 0\n");
-            while (g.Space < g.Tuning.SpaceMax) g.Step(InputFrame.GrowMembrane);
+            while (g.Cells[0].Space < g.Tuning.SpaceMax) g.Step(InputFrame.GrowMembrane);
             string last = null;
             for (int i = 0; i < 40 && last == null; i++)
             {
                 List<GameEvent> ev = TrackFixtures.StepEvents(g, new InputFrame(Kind.Mitochondrion));
                 GameEvent? b = TrackFixtures.Find(ev, "place-blocked");
-                if (b != null) last = b.Value.Detail;
+                if (b != null) last = b.Value.Text;
             }
             Assert.True(last == "mitochondrion no-spot" || last == "mitochondrion no-room", "auto builds end with no-spot or no-room, got " + last);
         }
@@ -387,18 +387,18 @@ namespace Cytocoon.Sim.Tests
             int cost = Math.Max(1, (int)Math.Ceiling(length * a.Tuning.TrackAminoPerUnit / 100.0));
             List<GameEvent> ev = TrackFixtures.StepEvents(a, InputFrame.LayTrack(1, 2));
             b.Step(InputFrame.None);
-            Assert.Equal("transporter-mitochondrion " + cost, TrackFixtures.Find(ev, "track")?.Detail, "track event with the kinds and the cost");
-            Assert.Equal(1, a.Tracks.Count, "one track");
-            Assert.True(a.Tracks[0].A == 1 && a.Tracks[0].B == 2 && a.Tracks[0].Length == length && a.Tracks[0].Cost == cost, "the track's ids, length and cost");
-            Assert.Equal(b.Amino - cost * Game.Milli, a.Amino, "it paid its cost");
-            Assert.Equal(1, a.TrackCost(1), "a short track still costs 1");
-            Assert.Equal(Math.Max(1, (250 * a.Tuning.TrackAminoPerUnit + 99) / 100), a.TrackCost(250), "the cost rounds up");
+            Assert.Equal("transporter-mitochondrion " + cost, TrackFixtures.Find(ev, "track")?.Text, "track event with the kinds and the cost");
+            Assert.Equal(1, a.Cells[0].Tracks.Count, "one track");
+            Assert.True(a.Cells[0].Tracks[0].A == 1 && a.Cells[0].Tracks[0].B == 2 && a.Cells[0].Tracks[0].Length == length && a.Cells[0].Tracks[0].Cost == cost, "the track's ids, length and cost");
+            Assert.Equal(b.Cells[0].Amino - cost * Game.Milli, a.Cells[0].Amino, "it paid its cost");
+            Assert.Equal(1, a.Cells[0].TrackCost(1), "a short track still costs 1");
+            Assert.Equal(Math.Max(1, (250 * a.Tuning.TrackAminoPerUnit + 99) / 100), a.Cells[0].TrackCost(250), "the cost rounds up");
         }
 
         static void Blocked(Game a, Game b, InputFrame f, string reason)
         {
             List<GameEvent> ev = TrackFixtures.NoChange(a, b, f, reason);
-            Assert.Equal(reason, TrackFixtures.Find(ev, "track-blocked")?.Detail, "track-blocked " + reason);
+            Assert.Equal(reason, TrackFixtures.Find(ev, "track-blocked")?.Text, "track-blocked " + reason);
         }
 
         static Game Laid(string extra, params int[] pairs)
@@ -431,21 +431,21 @@ namespace Cytocoon.Sim.Tests
                 Game g = TrackFixtures.Game(extra);
                 g.Step(InputFrame.PlaceAt(Kind.Ribosome, 0, -250));
                 g.Step(InputFrame.PlaceAt(Kind.Ribosome, -200, -100));
-                for (int a = 1; a <= g.Organelles.Count && g.Tracks.Count < 8; a++)
-                    for (int c = a + 1; c <= g.Organelles.Count && g.Tracks.Count < 8; c++)
+                for (int a = 1; a <= g.Cells[0].Organelles.Count && g.Cells[0].Tracks.Count < 8; a++)
+                    for (int c = a + 1; c <= g.Cells[0].Organelles.Count && g.Cells[0].Tracks.Count < 8; c++)
                     {
                         int len, cost;
-                        if (g.CheckTrack(a, c, out len, out cost) == null) g.Step(InputFrame.LayTrack(a, c));
+                        if (g.Cells[0].CheckTrack(a, c, out len, out cost) == null) g.Step(InputFrame.LayTrack(a, c));
                     }
                 return g;
             };
             Game x = make(), y = make();
-            Assert.Equal(8, x.Tracks.Count, "trackMax tracks laid");
+            Assert.Equal(8, x.Cells[0].Tracks.Count, "trackMax tracks laid");
             int fa = 0, fb = 0;
-            for (int a = 1; a <= x.Organelles.Count && fa == 0; a++)
-                for (int c = a + 1; c <= x.Organelles.Count && fa == 0; c++)
+            for (int a = 1; a <= x.Cells[0].Organelles.Count && fa == 0; a++)
+                for (int c = a + 1; c <= x.Cells[0].Organelles.Count && fa == 0; c++)
                 {
-                    bool joined = x.Tracks.Exists(t => t.Joins(a, c));
+                    bool joined = x.Cells[0].Tracks.Exists(t => t.Joins(a, c));
                     Organelle oa = TrackFixtures.ById(x, a), oc = TrackFixtures.ById(x, c);
                     if (!joined && !Geometry.PassesWithin(oa.X, oa.Y, oc.X, oc.Y, x.Tuning.NucleusRadius)) { fa = a; fb = c; }
                 }
@@ -468,23 +468,23 @@ namespace Cytocoon.Sim.Tests
         public static void RemovingATrackRefunds()
         {
             Game a = Laid("", 1, 2), b = Laid("", 1, 2);
-            int cost = a.Tracks[0].Cost, refund = cost * a.Tuning.TrackRefundPercent / 100;
+            int cost = a.Cells[0].Tracks[0].Cost, refund = cost * a.Tuning.TrackRefundPercent / 100;
             List<GameEvent> ev = TrackFixtures.StepEvents(a, InputFrame.RemoveTrack(2, 1));
             b.Step(InputFrame.None);
-            Assert.Equal(refund.ToString(CultureInfo.InvariantCulture), TrackFixtures.Find(ev, "track-removed")?.Detail, "track-removed with the refund");
-            Assert.Equal(0, a.Tracks.Count, "the track is gone");
-            Assert.Equal(b.Amino + refund * Game.Milli, a.Amino, "the refund went into the store");
-            Assert.Equal(2, a.TrackRefund(5), "floor(5 × 50 / 100)");
+            Assert.Equal(refund.ToString(CultureInfo.InvariantCulture), TrackFixtures.Find(ev, "track-removed")?.Text, "track-removed with the refund");
+            Assert.Equal(0, a.Cells[0].Tracks.Count, "the track is gone");
+            Assert.Equal(b.Cells[0].Amino + refund * Game.Milli, a.Cells[0].Amino, "the refund went into the store");
+            Assert.Equal(2, a.Cells[0].TrackRefund(5), "floor(5 × 50 / 100)");
 
             Game full = Laid("startAmino = 1000000\nimportAmino = 100000\n", 1, 2);
             full.Step(InputFrame.None);
-            Assert.Equal(full.Storage, full.Amino, "the store is full");
+            Assert.Equal(full.Cells[0].Storage, full.Cells[0].Amino, "the store is full");
             full.Step(InputFrame.RemoveTrack(1, 2));
-            Assert.Equal(full.Storage, full.Amino, "the refund is capped at storage");
+            Assert.Equal(full.Cells[0].Storage, full.Cells[0].Amino, "the refund is capped at storage");
 
             Game c = TrackFixtures.Game(), d = TrackFixtures.Game();
             List<GameEvent> missing = TrackFixtures.NoChange(c, d, InputFrame.RemoveTrack(1, 2), "not-found");
-            Assert.Equal("not-found", TrackFixtures.Find(missing, "track-blocked")?.Detail, "track-blocked not-found");
+            Assert.Equal("not-found", TrackFixtures.Find(missing, "track-blocked")?.Text, "track-blocked not-found");
         }
     }
 
@@ -494,7 +494,7 @@ namespace Cytocoon.Sim.Tests
         static int Supply(Game g, Organelle o)
         {
             int s = 100;
-            foreach (Molecule m in Game.Inputs(o.Kind)) s = Math.Min(s, Math.Min(100, g.Tuning.ParcelSteps * 100 / g.RouteTo(g.IndexOf(o.Id), m).Trip));
+            foreach (Molecule m in Cell.Inputs(o.Kind)) s = Math.Min(s, Math.Min(100, g.Tuning.ParcelSteps * 100 / g.Cells[0].RouteTo(g.Cells[0].IndexOf(o.Id), m).Trip));
             return s;
         }
 
@@ -506,43 +506,43 @@ namespace Cytocoon.Sim.Tests
             g.Step(InputFrame.PlaceAt(Kind.Ribosome, 144, -150));
             Organelle r = TrackFixtures.ById(g, 5), t = TrackFixtures.ById(g, 1);
             Assert.Equal(250, Geometry.Distance(t.X, t.Y, r.X, r.Y), "250 rule units apart");
-            Route amino = g.RouteTo(g.IndexOf(5), Molecule.Amino);
+            Route amino = g.Cells[0].RouteTo(g.Cells[0].IndexOf(5), Molecule.Amino);
             int drift = Math.Min(g.Tuning.TripMaxFrames, (250 * g.Tuning.DiffuseFrames + 99) / 100);
             Assert.Equal(drift, amino.Trip, "the drift trip");
             Assert.True(amino.From == 1 && !amino.HasTrack, "from the transporter, no track");
             Assert.Equal(Math.Min(100, g.Tuning.ParcelSteps * 100 / drift), Math.Min(100, g.Tuning.ParcelSteps * 100 / amino.Trip), "the amino acids' supply");
-            Assert.Equal(Supply(g, r), g.Supply(g.IndexOf(5)), "the supply is the lowest over the inputs");
-            Assert.True(g.Supply(g.IndexOf(5)) < 100, "below 100 % by drift");
+            Assert.Equal(Supply(g, r), g.Cells[0].Supply(g.Cells[0].IndexOf(5)), "the supply is the lowest over the inputs");
+            Assert.True(g.Cells[0].Supply(g.Cells[0].IndexOf(5)) < 100, "below 100 % by drift");
             for (int s = 0; s < 1500; s++)
             {
                 g.Step(InputFrame.None);
                 var seen = new HashSet<string>();
-                foreach (Shipment x in g.Shipments)
+                foreach (Shipment x in g.Cells[0].Shipments)
                     Assert.True(seen.Add(x.To + "/" + x.Molecule), "step " + s + ": one shipment per consumer and input");
-                foreach (Organelle o in g.Organelles)
-                    foreach (Molecule m in Game.Inputs(o.Kind))
-                        Assert.True(o.Stock(m) <= 2 * g.Parcel(o.Kind, m), "step " + s + ": the stock of " + o.Id + " is at most two parcels");
+                foreach (Organelle o in g.Cells[0].Organelles)
+                    foreach (Molecule m in Cell.Inputs(o.Kind))
+                        Assert.True(o.Stock(m) <= 2 * g.Cells[0].Parcel(o.Kind, m), "step " + s + ": the stock of " + o.Id + " is at most two parcels");
             }
             g.Step(InputFrame.LayTrack(1, 5));
             g.Step(InputFrame.LayTrack(TrackFixtures.ById(g, 2).Id, 5));
-            amino = g.RouteTo(g.IndexOf(5), Molecule.Amino);
+            amino = g.Cells[0].RouteTo(g.Cells[0].IndexOf(5), Molecule.Amino);
             Assert.Equal((250 * g.Tuning.TrackFrames + 99) / 100, amino.Trip, "the track trip");
             Assert.True(amino.HasTrack, "the route has a track");
-            Assert.Equal(100, g.Supply(g.IndexOf(5)), "full supply on tracks");
+            Assert.Equal(100, g.Cells[0].Supply(g.Cells[0].IndexOf(5)), "full supply on tracks");
         }
 
         [Test]
         public static void NoSupplierMeansTheLongestTrip()
         {
             Game g = TrackFixtures.Game();
-            var o = g.Organelles[0];
+            var o = g.Cells[0].Organelles[0];
             o.BuildLeft = 5;   // the only transporter is not built: no supplier of glucose or amino acids
-            g.Organelles[0] = o;
-            g.Organelles[1] = g.Organelles[1];
+            g.Cells[0].Organelles[0] = o;
+            g.Cells[0].Organelles[1] = g.Cells[0].Organelles[1];
             g.Step(InputFrame.LayTrack(1, 3));   // a layout change, so the routes are worked out again
-            Assert.Equal(g.Tuning.TripMaxFrames, g.RouteTo(g.IndexOf(3), Molecule.Amino).Trip, "the trip is tripMaxFrames");
-            Assert.Equal(0, g.RouteTo(g.IndexOf(3), Molecule.Amino).From, "from the centre");
-            Assert.True(g.Supply(g.IndexOf(3)) >= 25, "never below 25 %");
+            Assert.Equal(g.Tuning.TripMaxFrames, g.Cells[0].RouteTo(g.Cells[0].IndexOf(3), Molecule.Amino).Trip, "the trip is tripMaxFrames");
+            Assert.Equal(0, g.Cells[0].RouteTo(g.Cells[0].IndexOf(3), Molecule.Amino).From, "from the centre");
+            Assert.True(g.Cells[0].Supply(g.Cells[0].IndexOf(3)) >= 25, "never below 25 %");
         }
 
         static int Proteins(bool tracks)
@@ -553,18 +553,18 @@ namespace Cytocoon.Sim.Tests
             {
                 g.Step(InputFrame.LayTrack(1, 5));
                 g.Step(InputFrame.LayTrack(2, 5));
-                Assert.Equal(2, g.Tracks.Count, "both tracks laid");
+                Assert.Equal(2, g.Cells[0].Tracks.Count, "both tracks laid");
             }
             else { g.Step(InputFrame.None); g.Step(InputFrame.None); }
             long made = 0;
-            int before = g.Proteins;
+            int before = g.Cells[0].Proteins;
             for (int s = 0; s < 3600; s++)
             {
                 int divisions = g.Divisions;
                 g.Step(InputFrame.None);
                 if (g.Divisions > divisions) { made += g.Tuning.DivideProteins - before; before = 0; }
             }
-            return (int)(made + g.Proteins - before);
+            return (int)(made + g.Cells[0].Proteins - before);
         }
 
         /// <summary>AC-10: tracks to the ribosome's suppliers pay: at least 1.3 × the proteins in 3600 steps.</summary>
@@ -582,8 +582,8 @@ namespace Cytocoon.Sim.Tests
         /// </summary>
         static void Starve(Game g)
         {
-            typeof(Game).GetProperty("Health").SetValue(g, g.Tuning.StarveDamage);
-            typeof(Game).GetProperty("Atp").SetValue(g, 0);
+            g.Cells[0].Health = g.Tuning.StarveDamage;
+            g.Cells[0].Atp = 0;
         }
 
         /// <summary>AC-11: setbacks break an organelle under construction, then a built one, with their tracks, stocks and shipments; starters stay.</summary>
@@ -601,7 +601,7 @@ namespace Cytocoon.Sim.Tests
             both(InputFrame.PlaceAt(Kind.Mitochondrion, -150, 180));
             Assert.Equal(6, TrackFixtures.Last(a), "the mitochondrion is placed");
             both(InputFrame.LayTrack(4, 6));
-            Assert.Equal(3, a.Tracks.Count, "three tracks");
+            Assert.Equal(3, a.Cells[0].Tracks.Count, "three tracks");
             Assert.True(!TrackFixtures.ById(a, 6).Built, "the mitochondrion is under construction");
             Assert.Equal(a.Checksum(), b.Checksum(), "the twins are equal");
 
@@ -609,46 +609,46 @@ namespace Cytocoon.Sim.Tests
             Starve(b);
             List<GameEvent> ev = TrackFixtures.StepEvents(a, InputFrame.None);
             b.Step(InputFrame.None);
-            Assert.Equal("mitochondrion broke down", TrackFixtures.Find(ev, "setback")?.Detail, "the first setback breaks the one under construction");
-            Assert.Equal(-1, a.IndexOf(6), "the mitochondrion is gone");
-            Assert.True(!a.Tracks.Exists(t => t.A == 6 || t.B == 6) && a.Tracks.Count == 2, "its track went with it, the others stay");
+            Assert.Equal("mitochondrion broke down", TrackFixtures.Find(ev, "setback")?.Text, "the first setback breaks the one under construction");
+            Assert.Equal(-1, a.Cells[0].IndexOf(6), "the mitochondrion is gone");
+            Assert.True(!a.Cells[0].Tracks.Exists(t => t.A == 6 || t.B == 6) && a.Cells[0].Tracks.Count == 2, "its track went with it, the others stay");
 
             // The second setback: in game a only, the built ribosome holds 7 more amino acids and a shipment of 3 more is
             // on its way to it; the store must get both back.
             Starve(a);
             Starve(b);
-            int i5 = a.IndexOf(5);
-            Organelle r = a.Organelles[i5];
+            int i5 = a.Cells[0].IndexOf(5);
+            Organelle r = a.Cells[0].Organelles[i5];
             int extraStock = 7 * Game.Milli, extraShipped = 3 * Game.Milli;
             r.SetStock(Molecule.Amino, r.Stock(Molecule.Amino) + extraStock);
-            a.Organelles[i5] = r;
-            a.Shipments.Add(new Shipment { Id = 999999, To = 5, Molecule = Molecule.Amino, Amount = extraShipped, Route = a.RouteTo(i5, Molecule.Amino) });
-            b.Shipments.Add(new Shipment { Id = 999999, To = 5, Molecule = Molecule.Amino, Amount = 0, Route = b.RouteTo(i5, Molecule.Amino) });
+            a.Cells[0].Organelles[i5] = r;
+            a.Cells[0].Shipments.Add(new Shipment { Id = 999999, To = 5, Molecule = Molecule.Amino, Amount = extraShipped, Route = a.Cells[0].RouteTo(i5, Molecule.Amino) });
+            b.Cells[0].Shipments.Add(new Shipment { Id = 999999, To = 5, Molecule = Molecule.Amino, Amount = 0, Route = b.Cells[0].RouteTo(i5, Molecule.Amino) });
             ev = TrackFixtures.StepEvents(a, InputFrame.None);
             b.Step(InputFrame.None);
-            Assert.Equal("ribosome broke down", TrackFixtures.Find(ev, "setback")?.Detail, "the second setback breaks the built ribosome");
-            Assert.Equal(-1, a.IndexOf(5), "the ribosome is gone");
-            Assert.Equal(0, a.Tracks.Count, "its tracks went with it");
-            foreach (Shipment x in a.Shipments) Assert.True(x.To != 5, "no shipment heads to it any more");
-            Assert.Equal(b.Amino + extraStock + extraShipped, a.Amino, "its stock and the shipment heading to it went back into the store");
+            Assert.Equal("ribosome broke down", TrackFixtures.Find(ev, "setback")?.Text, "the second setback breaks the built ribosome");
+            Assert.Equal(-1, a.Cells[0].IndexOf(5), "the ribosome is gone");
+            Assert.Equal(0, a.Cells[0].Tracks.Count, "its tracks went with it");
+            foreach (Shipment x in a.Cells[0].Shipments) Assert.True(x.To != 5, "no shipment heads to it any more");
+            Assert.Equal(b.Cells[0].Amino + extraStock + extraShipped, a.Cells[0].Amino, "its stock and the shipment heading to it went back into the store");
 
             // Capped: a stock far above storage comes back only up to storage.
-            typeof(Game).GetProperty("Atp").SetValue(a, 100 * Game.Milli);
+            a.Cells[0].Atp = 100 * Game.Milli;
             a.Step(InputFrame.PlaceAt(Kind.Ribosome, 0, -250));
             for (int i = 0; i < 30; i++) a.Step(InputFrame.None);
-            int i7 = a.IndexOf(TrackFixtures.Last(a));
-            Organelle big = a.Organelles[i7];
-            big.SetStock(Molecule.Amino, 10 * a.Storage);
-            a.Organelles[i7] = big;
+            int i7 = a.Cells[0].IndexOf(TrackFixtures.Last(a));
+            Organelle big = a.Cells[0].Organelles[i7];
+            big.SetStock(Molecule.Amino, 10 * a.Cells[0].Storage);
+            a.Cells[0].Organelles[i7] = big;
             Starve(a);
             ev = TrackFixtures.StepEvents(a, InputFrame.None);
             Assert.True(TrackFixtures.Find(ev, "setback") != null, "a third setback");
-            Assert.Equal(a.Storage, a.Amino, "the store is capped at storage");
+            Assert.Equal(a.Cells[0].Storage, a.Cells[0].Amino, "the store is capped at storage");
 
             Starve(a);
             ev = TrackFixtures.StepEvents(a, InputFrame.None);
-            Assert.Equal("the cell recovers", TrackFixtures.Find(ev, "setback")?.Detail, "with only starters left, nothing breaks");
-            for (int id = 1; id <= 4; id++) Assert.True(a.IndexOf(id) >= 0, "starter " + id + " is never broken down");
+            Assert.Equal("the cell recovers", TrackFixtures.Find(ev, "setback")?.Text, "with only starters left, nothing breaks");
+            for (int id = 1; id <= 4; id++) Assert.True(a.Cells[0].IndexOf(id) >= 0, "starter " + id + " is never broken down");
         }
 
         /// <summary>AC-12: the checksum sees spots, timers, tracks, stocks and shipments.</summary>
@@ -667,24 +667,24 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(baseHash, make().Checksum(), "the same scripted run twice");
             var changes = new Dictionary<string, Action<Game>>
             {
-                { "a spot", g => { var o = g.Organelles[4]; o.X += 1; g.Organelles[4] = o; } },
-                { "a construction timer", g => { var o = g.Organelles[4]; o.BuildLeft += 1; g.Organelles[4] = o; } },
-                { "a track", g => g.Tracks.Add(new Track(2, 5, 100, 4)) },
-                { "a stock", g => { var o = g.Organelles[2]; o.SetStock(Molecule.Atp, o.Stock(Molecule.Atp) + 1); g.Organelles[2] = o; } },
-                { "a shipment", g => g.Shipments.Add(new Shipment { Id = 777, To = 3, Molecule = Molecule.Atp, Amount = 1, Route = g.RouteTo(2, Molecule.Atp) }) },
+                { "a spot", g => { var o = g.Cells[0].Organelles[4]; o.X += 1; g.Cells[0].Organelles[4] = o; } },
+                { "a construction timer", g => { var o = g.Cells[0].Organelles[4]; o.BuildLeft += 1; g.Cells[0].Organelles[4] = o; } },
+                { "a track", g => g.Cells[0].Tracks.Add(new Track(2, 5, 100, 4)) },
+                { "a stock", g => { var o = g.Cells[0].Organelles[2]; o.SetStock(Molecule.Atp, o.Stock(Molecule.Atp) + 1); g.Cells[0].Organelles[2] = o; } },
+                { "a shipment", g => g.Cells[0].Shipments.Add(new Shipment { Id = 777, To = 3, Molecule = Molecule.Atp, Amount = 1, Route = g.Cells[0].RouteTo(2, Molecule.Atp) }) },
             };
             foreach (KeyValuePair<string, Action<Game>> c in changes)
             {
                 Game g = make();
-                Assert.True(g.Shipments.Count > 0, "shipments are on their way");
+                Assert.True(g.Cells[0].Shipments.Count > 0, "shipments are on their way");
                 c.Value(g);
                 Assert.True(g.Checksum() != baseHash, "the checksum sees " + c.Key);
                 Assert.True(g.StateHash(false).Hex != make().StateHash(false).Hex, "the play hash sees " + c.Key);
             }
             Game moved = make();
-            var first = moved.Shipments[0];
+            var first = moved.Cells[0].Shipments[0];
             first.Done += 1;   // a shipment's steps done are a timer, like a virus's age: the clock checksum sees them
-            moved.Shipments[0] = first;
+            moved.Cells[0].Shipments[0] = first;
             Assert.True(moved.Checksum() != baseHash, "the checksum sees a shipment's steps");
         }
     }
@@ -754,6 +754,7 @@ namespace Cytocoon.Sim.Tests
             foreach (ulong seed in new ulong[] { 1, 2, 3 })
                 Play("greedy-normal", seed, 30000, (v, f) =>
                 {
+                    v = v.Cell(f.Cell);
                     if (f.Place != Kind.None)
                     {
                         places++;
@@ -828,17 +829,17 @@ namespace Cytocoon.Sim.Tests
             var v = new Observation(g);
             int first = 0;
             Route slow = null;
-            foreach (Organelle o in g.Organelles)
+            foreach (Organelle o in g.Cells[0].Organelles)
             {
-                if (Game.Inputs(o.Kind).Length == 0 || g.Supply(g.IndexOf(o.Id)) >= 100) continue;
+                if (Cell.Inputs(o.Kind).Length == 0 || g.Cells[0].Supply(g.Cells[0].IndexOf(o.Id)) >= 100) continue;
                 Route worst = null;
-                foreach (Molecule m in Game.Inputs(o.Kind))
+                foreach (Molecule m in Cell.Inputs(o.Kind))
                 {
-                    Route r = g.RouteTo(g.IndexOf(o.Id), m);
+                    Route r = g.Cells[0].RouteTo(g.Cells[0].IndexOf(o.Id), m);
                     if (worst == null || r.Trip > worst.Trip) worst = r;
                 }
                 int l, c;
-                if (worst.From == 0 || g.CheckTrack(worst.From, o.Id, out l, out c) != null) continue;
+                if (worst.From == 0 || g.Cells[0].CheckTrack(worst.From, o.Id, out l, out c) != null) continue;
                 first = o.Id;
                 slow = worst;
                 break;
@@ -850,11 +851,11 @@ namespace Cytocoon.Sim.Tests
             Game poor = TrackFixtures.Game(Fixtures.Instant + TrackFixtures.Rich + "virusChance = 0\n");
             poor.Step(InputFrame.PlaceAt(Kind.Ribosome, 0, -250));
             int len, cost;
-            poor.CheckTrack(slow.From, first, out len, out cost);
+            poor.Cells[0].CheckTrack(slow.From, first, out len, out cost);
             int keep = cost + poor.Tuning.CostAmino[(int)Kind.Ribosome] - 1;
-            typeof(Game).GetProperty("Amino").SetValue(poor, keep * Game.Milli);
+            poor.Cells[0].Amino = keep * Game.Milli;
             Assert.True(!GreedyPolicy.TrackToSlowest(new Observation(poor)).IsTrack, "no track when amino acids are short of the track plus a ribosome");
-            typeof(Game).GetProperty("Amino").SetValue(poor, (keep + 1) * Game.Milli);
+            poor.Cells[0].Amino = (keep + 1) * Game.Milli;
             Assert.True(GreedyPolicy.TrackToSlowest(new Observation(poor)).IsTrack, "a track when they just cover both");
         }
 
@@ -1012,8 +1013,8 @@ namespace Cytocoon.Sim.Tests
             string drift = HudText.OrganelleTip(v, r);
             Assert.Equal("Ribosome \u2013 supply " + v.Supply(5) + " %: amino acids drift, ATP drift", drift, "all drift");
             g.Step(InputFrame.LayTrack(1, 5));
-            Assert.True(g.RouteTo(g.IndexOf(5), Molecule.Amino).HasTrack, "amino acids come on the track");
-            string atp = g.RouteTo(g.IndexOf(5), Molecule.Atp).HasTrack ? "on a track" : "drift";
+            Assert.True(g.Cells[0].RouteTo(g.Cells[0].IndexOf(5), Molecule.Amino).HasTrack, "amino acids come on the track");
+            string atp = g.Cells[0].RouteTo(g.Cells[0].IndexOf(5), Molecule.Atp).HasTrack ? "on a track" : "drift";
             Assert.Equal("Ribosome \u2013 supply " + v.Supply(5) + " %: amino acids on a track, ATP " + atp, HudText.OrganelleTip(v, TrackFixtures.ById(g, 5)), "amino acids on a track");
         }
 
@@ -1075,7 +1076,7 @@ namespace Cytocoon.Sim.Tests
                 Assert.Equal(4 - i, q.Count, "one taken per step");
                 List<GameEvent> ev = TrackFixtures.StepEvents(g, q.Take());
                 foreach (GameEvent e in ev)
-                    if (e.Type == "grow" || e.Type == "gene-start" || e.Type == "build") order.Add(e.Type + (e.Type == "build" ? " " + e.Detail : ""));
+                    if (e.Type == "grow" || e.Type == "gene-start" || e.Type == "build") order.Add(e.Type + (e.Type == "build" ? " " + e.Text : ""));
             }
             Assert.Equal("grow, gene-start, build mitochondrion, build ribosome", string.Join(", ", order), "they reach the rules in order on four steps");
             Assert.Equal(0, q.Count, "empty");

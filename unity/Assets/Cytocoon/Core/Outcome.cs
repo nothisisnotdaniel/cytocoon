@@ -19,13 +19,28 @@ namespace Cytocoon.Core
         }
     }
 
-    /// <summary>Something replays check: {frame, type}. Detail is free text, not part of the checksum.</summary>
+    /// <summary>
+    /// Something replays check: {frame, type}. Text is free text and Cell the number of the cell it is about (0 for the
+    /// whole colony, job 068); neither is part of the checksum.
+    /// </summary>
     public struct GameEvent
     {
         public int Frame;
         public string Type;
-        public string Detail;
+        public string Text;
+        public int Cell;
 
-        public GameEvent(int frame, string type, string detail) { Frame = frame; Type = type; Detail = detail; }
+        public GameEvent(int frame, string type, string text, int cell = 0) { Frame = frame; Type = type; Text = text; Cell = cell; }
+
+        /// <summary>The text with the cell at its end: "er, cell 2", or "cell 2" for an event without a text.</summary>
+        public string Detail
+        {
+            get
+            {
+                if (Cell == 0) return Text;
+                string cell = "cell " + Cell.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                return Text == null ? cell : Text + ", " + cell;
+            }
+        }
     }
 }
