@@ -210,6 +210,13 @@ namespace Cytocoon.Game
                 int a = v.IndexAt(Core.Places.PairFirst(p)), b = v.IndexAt(Core.Places.PairSecond(p));
                 int n = 0;
                 if (a >= 0 && b >= 0 && Birth(v, a, alpha) >= 1f && Birth(v, b, alpha) >= 1f) n = flow.Dots(p, clock, Data.CrossingMax, dots);
+                if (n == 0)
+                {
+                    // nothing passes here: hide the pair's molecules without working out their path
+                    for (int i = 0; i < crossing.GetLength(1); i++)
+                        if (crossing[p, i].activeSelf) crossing[p, i].SetActive(false);
+                    continue;
+                }
                 Vec3 touch = Grid.Touch(p), first = Grid.Centre(Core.Places.PairFirst(p)), second = Grid.Centre(Core.Places.PairSecond(p));
                 Vec3 along = (second - first) / Grid.Spacing, side = new Vec3(-along.Z, 0f, along.X);
                 for (int i = 0; i < crossing.GetLength(1); i++)
