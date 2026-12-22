@@ -81,7 +81,8 @@ namespace Cytocoon.Sim.Tests
         public static void OldCodesPackAsToday()
         {
             Assert.Equal(0UL, InputFrame.None.Pack(), "nothing");
-            foreach (Kind k in Kinds.All) Assert.Equal((ulong)(int)k, new InputFrame(k).Pack(), "auto build " + Kinds.Id(k));
+            foreach (Kind k in Kinds.All)
+                Assert.Equal(k == Kind.Peroxisome ? 13UL : (ulong)(int)k, new InputFrame(k).Pack(), "auto build " + Kinds.Id(k) + " (job 070: the peroxisome is code 13, 7 stays grow)");
             Assert.Equal(7UL, InputFrame.GrowMembrane.Pack(), "grow");
             Assert.Equal(8UL, InputFrame.PickGene(Kind.Vacuole).Pack(), "vacuole gene");
             Assert.Equal(9UL, InputFrame.PickGene(Kind.Lysosome).Pack(), "lysosome gene");
@@ -92,9 +93,9 @@ namespace Cytocoon.Sim.Tests
         public static void MalformedInputsAreRefused()
         {
             ulong centre = 32768UL << 16 | 32768UL << 32;
-            Assert.Throws<FormatException>(() => InputFrame.Unpack(13), "code 13");
+            Assert.Throws<FormatException>(() => InputFrame.Unpack(15), "code 15 (job 070: 13 and 14 are the peroxisome's)");
             Assert.Throws<FormatException>(() => InputFrame.Unpack(10UL | centre), "a place with kind 0");
-            Assert.Throws<FormatException>(() => InputFrame.Unpack(10UL | 7UL << 8 | centre), "a place with kind 7");
+            Assert.Throws<FormatException>(() => InputFrame.Unpack(10UL | 8UL << 8 | centre), "a place with kind 8 (job 070: 7 is the peroxisome)");
             Assert.Throws<FormatException>(() => InputFrame.Unpack(11UL | 0UL << 16 | 5UL << 32), "a track with id 0");
             Assert.Throws<FormatException>(() => InputFrame.Unpack(12UL | 5UL << 16 | 0UL << 32), "a remove-track with id 0");
             Assert.Throws<FormatException>(() => InputFrame.Unpack(4UL << 48), "cell 5");
@@ -872,15 +873,17 @@ namespace Cytocoon.Sim.Tests
             var greedy = new List<int>();
             var drift = new List<int>();
             int driftDone = 0;
+            // job 070: without toxin spells, so the comparison measures the tracks only (toxins add noise per seed)
+            GameData data = Fixtures.With("toxinChance = 0");
             for (ulong seed = 1; seed <= 10; seed++)
             {
-                RunResult g = Runs.Bot("greedy-normal", seed, Fixtures.Data, Runs.BotMaxFrames, null, null);
+                RunResult g = Runs.Bot("greedy-normal", seed, data, Runs.BotMaxFrames, null, null);
                 Assert.Equal(Outcome.Complete, g.Outcome, "greedy seed " + seed);
                 greedy.Add(g.Frames);
                 int tracks = 0;
                 foreach (GameEvent e in g.Events) if (e.Type == "track") tracks++;
                 Assert.True(tracks >= 2 && tracks <= 20, "greedy seed " + seed + " laid " + tracks + " tracks");
-                RunResult d = Runs.Bot("drift-normal", seed, Fixtures.Data, Runs.BotMaxFrames, null, null);
+                RunResult d = Runs.Bot("drift-normal", seed, data, Runs.BotMaxFrames, null, null);
                 if (d.Outcome == Outcome.Complete) { driftDone++; drift.Add(d.Frames); }
                 foreach (GameEvent e in d.Events) Assert.True(e.Type != "track", "drift lays no track");
             }
@@ -918,13 +921,13 @@ namespace Cytocoon.Sim.Tests
             Assert.True(HudText.BuildButton(v, Kind.Mitochondrion, "2").Length > 0, "the build buttons keep their texts");
         }
 
-        /// <summary>AC-24: seven buttons, the message box and the sacs fit 1280×720.</summary>
+        /// <summary>AC-24: eight buttons since job 070 (seven before), the message box and the sacs fit 1280×720.</summary>
         [Test]
         public static void TheBuildRowAndSacsFit()
         {
             var l = new HudLayout(1280f, 720f);
             var row = new List<HudRect>(l.Build) { l.Track };
-            Assert.Equal(7, row.Count, "seven buttons");
+            Assert.Equal(8, row.Count, "eight buttons");
             for (int i = 0; i < row.Count; i++)
             {
                 Assert.True(row[i].W >= 150f && row[i].Inside(1280f, 720f), "button " + i + " is at least 150 px and inside");
@@ -956,6 +959,7 @@ namespace Cytocoon.Sim.Tests
             Assert.True(S(Kind.Ribosome) >= Footprints.Ribosome, "ribosomeSize covers " + Footprints.Ribosome);
             Assert.True(S(Kind.Vacuole) >= Footprints.Vacuole, "vacuoleSize covers " + Footprints.Vacuole);
             Assert.True(S(Kind.Lysosome) >= Footprints.Sphere, "lysosomeSize covers " + Footprints.Sphere);
+            Assert.True(S(Kind.Peroxisome) >= Footprints.Peroxisome, "peroxisomeSize covers the drawn sac " + Footprints.Peroxisome + " (job 070)");
             Assert.True(S(Kind.Er) >= ed.Footprint && S(Kind.Er) >= Footprints.ErFallback, "erSize covers the ER " + ed.Footprint);
             TransporterRing ring = TransporterLook.Ring(MembraneFixtures.Model.InnerRadius, 0f, td.MachineRadius, td);
             Assert.True(Math.Abs(t.WallRadius / 100f - ring.Radius) <= 0.05f, "wallRadius " + t.WallRadius + " is within 0.05 of the ring " + ring.Radius);

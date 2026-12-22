@@ -37,8 +37,8 @@ namespace Cytocoon.Look
     /// <summary>
     /// Where the placeholder HUD puts its parts in a window (job 065), in plain C# so the .NET host can test it:
     /// the status box top left (six molecule rows with an icon each, then the text lines), the Grow button under it,
-    /// pause and speed top right and the build row along the bottom: six build buttons and, since job 067, the
-    /// Track button, with a message box above it. Everything scales with the window's
+    /// pause and speed top right and the build row along the bottom: one build button per kind (seven since job
+    /// 070) and, since job 067, the Track button, with a message box above it. Everything scales with the window's
     /// height (720 = 1) and the build buttons shrink to fit a narrow window. <c>Hud.cs</c> only draws it.
     /// </summary>
     public sealed class HudLayout
@@ -46,8 +46,8 @@ namespace Cytocoon.Look
         /// <summary>The lines of the status box above the molecule rows (job 068): the cell and the colony.</summary>
         public const int TitleLines = 1;
 
-        /// <summary>The text lines of the status box under the molecule rows: growth, the DNA copy, health and viruses, outside, room, storage.</summary>
-        public const int TextLines = 6;
+        /// <summary>The text lines of the status box under the molecule rows: growth, the DNA copy, health and viruses, outside, toxins (job 070), room, storage.</summary>
+        public const int TextLines = 7;
 
         /// <summary>The kinds with a gene, in <see cref="Kinds.All"/> order: one gene button each in the nucleus panel.</summary>
         public static readonly Kind[] GeneKinds = Array.FindAll(Kinds.All, Kinds.HasGene);
@@ -112,10 +112,10 @@ namespace Cytocoon.Look
             Message = new HudRect((width - messageW) / 2f, Track.Y - gap - messageH, messageW, messageH);
         }
 
-        /// <summary>The buttons of the build row: the six kinds and the Track button (job 067).</summary>
+        /// <summary>The buttons of the build row: the seven kinds (job 070) and the Track button (job 067).</summary>
         public const int BuildRow = Kinds.Count + 1;
 
-        /// <summary>The Track button, the seventh of the build row (job 067).</summary>
+        /// <summary>The Track button, the last of the build row (job 067; the eighth since job 070).</summary>
         public readonly HudRect Track;
 
         /// <summary>The message box above the build row: a queued placement refused, a full queue (job 067).</summary>

@@ -412,7 +412,7 @@ namespace Cytocoon.Sim.Tests
             foreach (Molecule m in Molecules.All) all.Add(Explain.Of(m));
             foreach (Kind k in Kinds.All) all.Add(Explain.Of(k));
             all.Add(Explain.Grow);
-            Assert.Equal(13, all.Count, "6 molecules, 6 kinds and Grow");
+            Assert.Equal(14, all.Count, "6 molecules, 7 kinds (job 070: the peroxisome) and Grow");
             foreach (string s in all)
             {
                 Assert.True(!string.IsNullOrWhiteSpace(s), "an explanation is not empty");

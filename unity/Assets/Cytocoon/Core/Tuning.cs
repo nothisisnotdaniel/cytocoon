@@ -60,6 +60,22 @@ namespace Cytocoon.Core
         /// <summary>A cell gives only what it holds above this share of its storage.</summary>
         public readonly int ShareKeepPercent;
 
+        // Toxins and the peroxisome (job 070). Toxin amounts are milli-toxins per step unless the key says whole.
+        /// <summary>Steps before the first spell roll, steps between rolls, and the percent chance a roll brings a spell.</summary>
+        public readonly int ToxinGraceFrames, ToxinCheckFrames, ToxinChance;
+        /// <summary>Steps a spell is coming (the haze gathers), then steps it seeps.</summary>
+        public readonly int ToxinWarnFrames, ToxinSpellFrames;
+        /// <summary>Milli-toxins per step that seep into every cell while seeping, and that a cell clears on its own.</summary>
+        public readonly int ToxinSeep, ToxinDecay;
+        /// <summary>Whole toxins: the most a cell holds, where slowing starts, and where harm starts.</summary>
+        public readonly int ToxinMax, ToxinSlowFrom, ToxinHarmFrom;
+        /// <summary>Percent of slow per whole toxin above <see cref="ToxinSlowFrom"/>, and the most slow.</summary>
+        public readonly int ToxinSlowPerToxin, ToxinSlowMax;
+        /// <summary>Health lost per step while poisoned.</summary>
+        public readonly int ToxinDamage;
+        /// <summary>The most milli-toxins one peroxisome breaks down per step, and the milli-oxygen it uses at that rate.</summary>
+        public readonly int PeroxisomeToxin, PeroxisomeOxygen;
+
         /// <summary>The nearest distance from the centre a kind other than the transporter may stand at: nucleusRadius + size + placeGap.</summary>
         public int NearestRadius(Kind k) { return NucleusRadius + Size[(int)k] + PlaceGap; }
 
@@ -185,6 +201,26 @@ namespace Cytocoon.Core
             Size[(int)Kind.Vacuole] = ranged("vacuoleSize", 30, 80);
             Size[(int)Kind.Lysosome] = ranged("lysosomeSize", 20, 60);
             Size[(int)Kind.Er] = ranged("erSize", 40, 95);
+            Size[(int)Kind.Peroxisome] = ranged("peroxisomeSize", 20, 60);
+            ranged("peroxisomeAtp", 20, 120);
+            ranged("peroxisomeAmino", 5, 60);
+            ranged("peroxisomeGene", 5, 80);
+            ToxinGraceFrames = ranged("toxinGraceFrames", 0, 36000);
+            ToxinCheckFrames = ranged("toxinCheckFrames", 60, 3600);
+            ToxinChance = ranged("toxinChance", 0, 100);
+            ToxinWarnFrames = ranged("toxinWarnFrames", 0, 1800);
+            ToxinSpellFrames = ranged("toxinSpellFrames", 300, 7200);
+            ToxinSeep = ranged("toxinSeep", 0, 200);
+            ToxinDecay = ranged("toxinDecay", 1, 100);
+            ToxinMax = ranged("toxinMax", 20, 400);
+            ToxinHarmFrom = get("toxinHarmFrom");
+            ToxinSlowFrom = ranged("toxinSlowFrom", 0, ToxinHarmFrom);
+            ToxinHarmFrom = ranged("toxinHarmFrom", ToxinSlowFrom, ToxinMax);
+            ToxinSlowPerToxin = ranged("toxinSlowPerToxin", 1, 10);
+            ToxinSlowMax = ranged("toxinSlowMax", 0, 90);
+            ToxinDamage = ranged("toxinDamage", 0, 10);
+            PeroxisomeToxin = ranged("peroxisomeToxin", 10, 300);
+            PeroxisomeOxygen = ranged("peroxisomeOxygen", 1, 100);
             BuildFrames = ranged("buildFrames", 0, 1800);
             ParcelSteps = ranged("parcelSteps", 30, 600);
             DiffuseFrames = ranged("diffuseFrames", 40, 400);

@@ -240,14 +240,14 @@ namespace Cytocoon.Sim.Tests
         /// <summary>
         /// AC-19: at 1280×720 the build buttons, the Grow button and the status box are inside the window and none
         /// overlaps another. Job 067 changed this on purpose: the build row has seven buttons (the six kinds and Track),
-        /// each at least 150 px wide (job 067 AC-24), not 170.
+        /// each at least 150 px wide (job 067 AC-24), not 170; job 070 made it eight (the peroxisome).
         /// </summary>
         [Test]
         public static void LayoutFitsAt1280x720()
         {
             var l = new HudLayout(1280f, 720f);
-            Assert.Equal(6, l.Build.Length, "build buttons");
-            Assert.Equal(7, HudLayout.BuildRow, "the build row holds the six kinds and Track");
+            Assert.Equal(7, l.Build.Length, "build buttons");
+            Assert.Equal(8, HudLayout.BuildRow, "the build row holds the seven kinds and Track (job 070)");
             InsideAndApart(l);
             foreach (HudRect b in l.Build) Assert.True(b.W >= 150f, "a build button is " + b.W + " px wide");
             Assert.True(l.Track.W >= 150f, "the Track button is " + l.Track.W + " px wide");

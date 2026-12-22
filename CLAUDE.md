@@ -9,12 +9,14 @@ behind the adapter section is `docs/adapter.md` in the factory root.
 - **Engine:** Unity 6000.3.29f1. **Language:** C# (Unity, and a .NET 10 host for the rules), Python 3 runner.
 - **Layout:** `unity/` is the Unity project. `unity/Assets/Cytocoon/Core/` holds the rules (plain C#, namespace
   `Cytocoon.Core`: `Game`, `Rng`, `Hash`, `InputFrame`, `Session`, `Replay`, `Bots`, `Runs`, `Tuning`,
-  `Observation`, and since job 068 `Cell` and `Sharing` for the colony of up to four cells);
+  `Observation`, since job 068 `Cell` and `Sharing` for the colony of up to four cells, and since job 070
+  `ToxinSpell` in `Toxins.cs`, the colony's toxin spells);
   `unity/Assets/Cytocoon/Game/` the MonoBehaviours and views (`GameLoop`, `PlatformInput`, `ColonyView`, `CellView`,
-  `CellWall`, `Hud`); `unity/Assets/Cytocoon/Look/` the engine-free view maths and words the .NET host tests; `unity/Assets/Cytocoon/Editor/` the batchmode entry points (`Commands.Build`, `Commands.Shot`,
+  `CellWall`, `Hud`, and `ToxinView` for the haze, the toxin shards and the peroxisome's steam, job 070); `unity/Assets/Cytocoon/Look/` the engine-free view maths and words the .NET host tests; `unity/Assets/Cytocoon/Editor/` the batchmode entry points (`Commands.Build`, `Commands.Shot`,
   `ProjectSetup.Apply`); `unity/Assets/Scenes/Main.unity` the one scene. `sim/` is the .NET 10 host that compiles
   Core without Unity (`sim/Program.cs`; tests in `sim/Tests/`). Tuning is `unity/Assets/StreamingAssets/data/tuning.txt`
-  (the colony's goal, settling and sharing too); `data/colony.txt` holds the colony's view-only values;
+  (the colony's goal, settling and sharing too); `data/colony.txt` holds the colony's view-only values and `data/toxins.txt` the toxin look's (job 070: the
+  haze, the shards, the dim of slowed machines and the steam);
   art goes to `unity/Assets/Art/`. `adapter.py` is the runner; `playtest/` the bot config and replays.
 - **Style:** C# 9 in Core (the .NET host builds with `LangVersion` 9, Unity's level); four-space indent, PascalCase
   types and members, camelCase locals and private fields. No NuGet packages and no Unity packages beyond
@@ -67,23 +69,26 @@ reference-profile: this Mac (Apple silicon), headless .NET 10 host: frameMs is t
   and `ghost` (that run on the first step a non-starter is under construction). Scene `colony` (job 068); moments
   `two` (the greedy seed-1 run once its second cell's birth picture has ended), `birth` (that run half way through
   the birth) and `four-trouble` (the first random-hard run of seeds 1-40 with four cells, all births ended, and a
-  cell in trouble). The camera frames the selected cell (cell 1) as in the game; the trouble sacs are in shots,
+  cell in trouble). Scene `toxins` (job 070); moments `haze` (the first greedy-hard run of seeds 1-40 on the step
+  its cell 1 holds at least `toxinSlowFrom` toxins while they seep in) and `peroxisome` (the first such run in which, after
+  that step, a built peroxisome of cell 1 breaks toxins down, on that first step). The camera frames the selected cell (cell 1) as in the game; the trouble sacs are in shots,
   the OnGUI HUD is not.
 - `run` starts `build/macos/Cytocoon.app` (`build/windows/Cytocoon.exe` on Windows), building it first if missing.
-- In the game: keys 1-6 (or the build buttons) choose a kind to place (transporter, mitochondrion, ribosome,
-  vacuole, lysosome, ER; the same key again drops it), and a left click on the floor places it there; T chooses
+- In the game: keys 1-7 (or the build buttons) choose a kind to place (transporter, mitochondrion, ribosome,
+  vacuole, lysosome, ER, peroxisome; the same key again drops it), and a left click on the floor places it there; T chooses
   the track tool, and a press on an organelle dragged to another lays a track; a right click (Ctrl + click on
   macOS), X or Delete on a track removes it; Esc drops the choice. G grows the membrane by one room, Space pauses,
   Tab changes speed (1x, 2x, 3x). The mouse over a molecule row, a button, an organelle or a track shows its
   one-line explanation. N opens and closes the nucleus panel (so does a click on the nucleus tag); V picks the
-  vacuole gene and L the lysosome gene, also with the panel closed. A vacuole or a lysosome can only be built after
-  the nucleus has read its gene. Player actions wait in a queue (up to 32) and reach the rules one per step. With
+  vacuole gene, L the lysosome gene and P the peroxisome gene (job 070), also with the panel closed. A vacuole, a
+  lysosome or a peroxisome can only be built after the nucleus has read its gene. Player actions wait in a queue (up to 32) and reach the rules one per step. With
   two or more cells (job 068) a left click on another cell, its sac in the colony strip, or C (the next cell)
   selects it; every action goes to the cell selected when it was given, and the camera glides to that cell.
 - An input is 64 bits, one action per step. Bits 0 to 7 hold the code: 0 nothing, 1 to 6 build that organelle at
   its auto spot, 7 grow, 8 pick the vacuole gene, 9 pick the lysosome gene, 10 place (kind in bits 8 to 15, x +
   32768 and y + 32768 in rule units in bits 16 to 31 and 32 to 47), 11 lay a track and 12 remove one (the two
-  organelle ids in bits 16 to 31 and 32 to 47). Bits 48 to 55 hold the cell the action is for (0 to 3, job 068;
+  organelle ids in bits 16 to 31 and 32 to 47), 13 build a peroxisome at its auto spot and 14 pick the peroxisome
+  gene (job 070; place kinds 1 to 7, 7 the peroxisome; a code above 14 is a format error). Bits 48 to 55 hold the cell the action is for (0 to 3, job 068;
   0 in files from before). Replays are `cytocoon-replay 2` (each token `count*hex`);
   version 1 files (one-byte codes 0 to 9) still play. Rule units are world units × 100 on the floor. Replays of
   human games go to the player's `persistentDataPath/replays`.

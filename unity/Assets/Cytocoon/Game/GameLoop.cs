@@ -28,6 +28,8 @@ namespace Cytocoon.Game
         /// <summary>The cell that died, from its "death" event (its number; 0 while none has).</summary>
         int died;
         bool toldShare;
+        /// <summary>Whether this run has told of a toxin spell yet: the first message is the full one (job 070).</summary>
+        bool toldSpell;
         double accumulator;
         bool saved;
 
@@ -79,6 +81,7 @@ namespace Cytocoon.Game
             NucleusPanelOpen = false;
             died = 0;
             toldShare = false;
+            toldSpell = false;
             input.Hand.Reset();
             input.Messages.Clear();
             if (colony != null) colony.Free();
@@ -115,7 +118,11 @@ namespace Cytocoon.Game
                 }
                 string refused = HudText.Refused(v, ev, input.Selected);
                 if (refused != null) input.Say(refused);
-                else input.Tell(HudText.News(v, ev));
+                else
+                {
+                    input.Tell(HudText.News(v, events, e, !toldSpell));
+                    if (ev.Type == ToxinSpell.ComingEvent) toldSpell = true;
+                }
             }
         }
 

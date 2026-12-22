@@ -18,6 +18,11 @@ namespace Cytocoon.Core
         public int BuildLeft;
         /// <summary>The consumer's stocks, in milli-molecules.</summary>
         public int StockGlucose, StockAmino, StockAtp;
+        /// <summary>
+        /// A peroxisome's milli-toxins broken down in the last step (job 070), for the view: set anew every step from
+        /// the step's work, so no rule reads it; in the checksum with the clock only, like the timers.
+        /// </summary>
+        public int Broken;
 
         public Organelle(int id, Kind kind, bool starter) : this(id, kind, starter, 0, 0, 0) { }
 
@@ -25,6 +30,7 @@ namespace Cytocoon.Core
         {
             Id = id; Kind = kind; Starter = starter; X = x; Y = y; BuildLeft = buildLeft;
             StockGlucose = 0; StockAmino = 0; StockAtp = 0;
+            Broken = 0;
         }
 
         public bool Built { get { return BuildLeft == 0; } }
@@ -106,6 +112,10 @@ namespace Cytocoon.Core
         public bool Starving { get; internal set; }
         /// <summary>Setbacks this cell suffered (easy and normal).</summary>
         public int Setbacks { get; internal set; }
+        /// <summary>Toxins in the cell, in milli-toxins, 0..toxinMax x 1000 (job 070). Not a molecule: never shared, shipped or stored.</summary>
+        public int Toxins { get; internal set; }
+        /// <summary>The slow counter (job 070, rule 7): adds the slow every step; at 100 the machines skip a step.</summary>
+        public int SlowCounter { get; internal set; }
 
         /// <summary>In build order; the order is part of the state.</summary>
         public readonly List<Organelle> Organelles = new List<Organelle>();
@@ -214,6 +224,22 @@ namespace Cytocoon.Core
             }
         }
 
+        /// <summary>Whole toxins in the cell (job 070).</summary>
+        public int WholeToxins { get { return Toxins / Milli; } }
+
+        /// <summary>Rule 7's slow at a number of whole toxins: min(toxinSlowMax, (toxins − toxinSlowFrom) × toxinSlowPerToxin), 0 at or below toxinSlowFrom.</summary>
+        public static int SlowAt(Tuning t, int wholeToxins)
+        {
+            if (wholeToxins <= t.ToxinSlowFrom) return 0;
+            return (int)Math.Min(t.ToxinSlowMax, (long)(wholeToxins - t.ToxinSlowFrom) * t.ToxinSlowPerToxin);
+        }
+
+        /// <summary>The slow of the cell's machines now, in percent (job 070).</summary>
+        public int Slow { get { return SlowAt(Tuning, WholeToxins); } }
+
+        /// <summary>True while the cell holds at least toxinHarmFrom whole toxins (job 070, rule 8).</summary>
+        public bool Poisoned { get { return WholeToxins >= Tuning.ToxinHarmFrom; } }
+
         public bool CanBuild(Kind k)
         {
             if (k == Kind.None || Colony.End != Outcome.None || !Unlocked(k)) return false;
@@ -265,6 +291,7 @@ namespace Cytocoon.Core
         internal void Run(int placed)
         {
             waitedForDna = WaitingForDna;
+            int toxinsBefore = Toxins;
             // Transport and machines, in a fixed order: imports, shipments, construction, new shipments, mitochondria,
             // upkeep, ERs, ribosomes, nucleus (job 067, rule 14). A machine does nothing in a step where an input in its
             // stock is short; the run stops while its product is full (ATP and lipids at storage, proteins at
@@ -275,6 +302,11 @@ namespace Cytocoon.Core
             Amino += transporters * Tuning.ImportAmino * Colony.Food / 100;
             Nucleotides += transporters * Tuning.ImportNucleotide * Colony.Food / 100;
             Oxygen += Tuning.OxygenInflow * Colony.OxygenOutside / 100;
+            // Toxins (job 070, rules 5 and 7): the seep next to the imports, then the slow once per step.
+            if (Colony.Toxins.Phase == ToxinPhase.Seeping) Toxins = Math.Min(Tuning.ToxinMax * Milli, Toxins + Tuning.ToxinSeep);
+            SlowCounter += Slow;
+            bool skip = SlowCounter >= 100;
+            if (skip) SlowCounter -= 100;
             MoveShipments();
             StepConstruction(placed);
             cap = Storage;
@@ -285,7 +317,7 @@ namespace Cytocoon.Core
                 Organelle o = Organelles[i];
                 if (!o.Built) continue;
                 upkeep += Tuning.UpkeepAtp;
-                if (o.Kind != Kind.Mitochondrion) continue;
+                if (o.Kind != Kind.Mitochondrion || skip) continue;
                 if (Atp >= cap) continue;
                 if (o.StockGlucose < Tuning.MitoGlucose || Oxygen < Tuning.MitoOxygen) continue;
                 o.StockGlucose -= Tuning.MitoGlucose;
@@ -293,6 +325,7 @@ namespace Cytocoon.Core
                 Atp += Tuning.MitoAtp;
                 Organelles[i] = o;
             }
+            StepPeroxisomes();
             if (Atp >= upkeep)
             {
                 Atp -= upkeep;
@@ -310,7 +343,7 @@ namespace Cytocoon.Core
             {
                 Organelle o = Organelles[i];
                 if (!o.Built || o.Kind != Kind.Er) continue;
-                if (Lipids >= cap) break;
+                if (Lipids >= cap || skip) break;
                 if (o.StockGlucose < Tuning.ErUseGlucose || o.StockAtp < Tuning.ErUseAtp) continue;
                 o.StockGlucose -= Tuning.ErUseGlucose;
                 o.StockAtp -= Tuning.ErUseAtp;
@@ -321,7 +354,7 @@ namespace Cytocoon.Core
             {
                 Organelle o = Organelles[i];
                 if (!o.Built || o.Kind != Kind.Ribosome) continue;
-                if (Finished || Proteins >= Tuning.DivideProteins) break;   // a finished cell's ribosomes rest
+                if (Finished || Proteins >= Tuning.DivideProteins || skip) break;   // a finished cell's ribosomes rest
                 if (o.StockAmino < Tuning.RiboAmino || o.StockAtp < Tuning.RiboAtp) continue;
                 o.StockAmino -= Tuning.RiboAmino;
                 o.StockAtp -= Tuning.RiboAtp;
@@ -329,6 +362,7 @@ namespace Cytocoon.Core
                 Organelles[i] = o;
             }
             StepNucleus();
+            Toxins = Math.Max(0, Toxins - Tuning.ToxinDecay);   // job 070, rule 6: the way out without a peroxisome
             Glucose = Math.Min(Glucose, cap);
             Oxygen = Math.Min(Oxygen, cap);
             Atp = Math.Min(Atp, cap);
@@ -338,6 +372,42 @@ namespace Cytocoon.Core
 
             StepViruses();
             StepHealth();
+            StepToxinEvents(toxinsBefore);
+        }
+
+        /// <summary>
+        /// Rule 13: each built peroxisome, in list order, breaks down min(peroxisomeToxin, toxins, oxygen ×
+        /// peroxisomeToxin / peroxisomeOxygen) milli-toxins and uses ceil(broken × peroxisomeOxygen / peroxisomeToxin)
+        /// milli-oxygen, never more than the store holds. Never slowed.
+        /// </summary>
+        void StepPeroxisomes()
+        {
+            if (Count(Kind.Peroxisome) == 0) return;
+            int rate = Tuning.PeroxisomeToxin, oxygen = Tuning.PeroxisomeOxygen;
+            for (int i = 0; i < Organelles.Count; i++)
+            {
+                Organelle o = Organelles[i];
+                if (o.Kind != Kind.Peroxisome) continue;
+                int broken = 0;
+                if (o.Built && Toxins > 0 && Oxygen > 0)
+                {
+                    broken = (int)Math.Min(Math.Min(rate, Toxins), (long)Oxygen * rate / oxygen);
+                    Toxins -= broken;
+                    Oxygen -= (int)(((long)broken * oxygen + rate - 1) / rate);
+                }
+                if (o.Broken == broken) continue;
+                o.Broken = broken;
+                Organelles[i] = o;
+            }
+        }
+
+        /// <summary>Rule 10: toxin-slow, toxin-harm and toxin-clean at the end of the step, once per crossing.</summary>
+        void StepToxinEvents(int before)
+        {
+            int was = before / Milli, now = WholeToxins;
+            if (was <= Tuning.ToxinSlowFrom && now > Tuning.ToxinSlowFrom) Emit("toxin-slow", Slow + "%");
+            if (was < Tuning.ToxinHarmFrom && now >= Tuning.ToxinHarmFrom) Emit("toxin-harm");
+            if (before > 0 && Toxins == 0) Emit("toxin-clean");
         }
 
         /// <summary>True when the cell divides on this step: a division left and everything it takes.</summary>
@@ -435,9 +505,15 @@ namespace Cytocoon.Core
             }
         }
 
+        /// <summary>
+        /// Rule 8 (job 070): loss = (starving ? starveDamage : 0) + (poisoned ? toxinDamage : 0); a starving or poisoned
+        /// cell doesn't heal. Poisoned is checked after the peroxisomes and the decay of the step.
+        /// </summary>
         void StepHealth()
         {
-            if (Starving) Health = Math.Max(0, Health - Tuning.StarveDamage);
+            bool poisoned = Poisoned;
+            if (Starving || poisoned)
+                Health = Math.Max(0, Health - ((Starving ? Tuning.StarveDamage : 0) + (poisoned ? Tuning.ToxinDamage : 0)));
             else Health = Math.Min(FullHealth, Health + Tuning.Heal);
             if (Health > 0) return;
             if (Tuning.CanDie)
@@ -448,16 +524,28 @@ namespace Cytocoon.Core
                 return;
             }
             Setbacks++;
-            for (int i = Organelles.Count - 1; i >= 0; i--)
+            // Job 070, rule 9: the setback clears the toxins and the slow counter, and spares the peroxisomes while
+            // another non-starter is left.
+            Toxins = 0;
+            SlowCounter = 0;
+            Health = Tuning.SetbackHealth;
+            int i = NewestNonStarter(false);
+            if (i < 0) i = NewestNonStarter(true);
+            if (i < 0)
             {
-                if (Organelles[i].Starter) continue;
-                Emit("setback", Kinds.Id(Organelles[i].Kind) + " broke down");
-                BreakDown(i);
-                Health = Tuning.SetbackHealth;
+                Emit("setback", "the cell recovers");
                 return;
             }
-            Emit("setback", "the cell recovers");
-            Health = Tuning.SetbackHealth;
+            Emit("setback", Kinds.Id(Organelles[i].Kind) + " broke down");
+            BreakDown(i);
+        }
+
+        /// <summary>The index of the newest non-starter that is (peroxisome true) or is not a peroxisome, or -1.</summary>
+        int NewestNonStarter(bool peroxisome)
+        {
+            for (int i = Organelles.Count - 1; i >= 0; i--)
+                if (!Organelles[i].Starter && (Organelles[i].Kind == Kind.Peroxisome) == peroxisome) return i;
+            return -1;
         }
 
         /// <summary>A starter: at its auto spot, already built (rule 6).</summary>
@@ -947,6 +1035,8 @@ namespace Cytocoon.Core
             h.Add(Health);
             h.Add(Starving);
             h.Add(Setbacks);
+            h.Add(Toxins);
+            if (withClock) h.Add(SlowCounter);
             h.Add(Organelles.Count);
             foreach (Organelle o in Organelles)
             {
@@ -959,6 +1049,7 @@ namespace Cytocoon.Core
                 h.Add(o.StockGlucose);
                 h.Add(o.StockAmino);
                 h.Add(o.StockAtp);
+                if (withClock) h.Add(o.Broken);
             }
             h.Add(Tracks.Count);
             foreach (Track t in Tracks)

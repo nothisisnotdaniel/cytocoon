@@ -264,10 +264,10 @@ namespace Cytocoon.Look
     /// The floor radius of the view's placeholder shapes, world units (job 062's constants, moved here in job 067 so the
     /// .NET host can check them against the rules' sizes): the ribosome at the top of its pulse, the vacuole, the
     /// lysosome (and any other sphere placeholder), the capsule fallback of the mitochondrion, the cylinder fallback of
-    /// the transporter, the plum-stack fallback of the ER and the virus cube.
+    /// the transporter, the plum-stack fallback of the ER, the virus cube and the peroxisome's sac (job 070).
     /// </summary>
     public static class Footprints
     {
-        public const float Ribosome = 0.22f, Vacuole = 0.475f, Sphere = 0.3f, Capsule = 0.7f, Cylinder = 0.225f, ErFallback = 0.5f, Virus = 0.35f;
+        public const float Ribosome = 0.22f, Vacuole = 0.475f, Sphere = 0.3f, Capsule = 0.7f, Cylinder = 0.225f, ErFallback = 0.5f, Virus = 0.35f, Peroxisome = 0.3f;
     }
 }

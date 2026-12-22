@@ -98,6 +98,28 @@ namespace Cytocoon.Core
         public int OxygenPercent { get { return colony.OxygenOutside; } }
 
         public int Viruses { get { return c.Viruses.Count; } }
+
+        // Toxins and the peroxisome (job 070).
+        /// <summary>The colony's toxin spell phase, and the steps left in it (0 while clear).</summary>
+        public ToxinPhase ToxinPhase { get { return colony.Toxins.Phase; } }
+        public int ToxinPhaseLeft { get { return colony.Toxins.Left; } }
+        /// <summary>Steps a spell is coming before it seeps, for the haze that thickens over them.</summary>
+        public int ToxinWarnFrames { get { return colony.Tuning.ToxinWarnFrames; } }
+        /// <summary>This cell's toxins: whole, and in milli-toxins.</summary>
+        public int Toxins { get { return c.WholeToxins; } }
+        public int MilliToxins { get { return c.Toxins; } }
+        /// <summary>The slow of this cell's machines now, in percent, and whether it is poisoned.</summary>
+        public int Slow { get { return c.Slow; } }
+        public bool Poisoned { get { return c.Poisoned; } }
+        /// <summary>Whole toxins where the slow starts, where harm starts, and the most a cell holds.</summary>
+        public int ToxinSlowFrom { get { return colony.Tuning.ToxinSlowFrom; } }
+        public int ToxinHarmFrom { get { return colony.Tuning.ToxinHarmFrom; } }
+        public int ToxinMax { get { return colony.Tuning.ToxinMax; } }
+        /// <summary>The most slow, in percent.</summary>
+        public int ToxinSlowMax { get { return colony.Tuning.ToxinSlowMax; } }
+        /// <summary>The most milli-toxins one peroxisome breaks down per step, and the milli-oxygen it uses at that rate.</summary>
+        public int PeroxisomeToxin { get { return colony.Tuning.PeroxisomeToxin; } }
+        public int PeroxisomeOxygen { get { return colony.Tuning.PeroxisomeOxygen; } }
         public int Count(Kind k) { return c.Count(k); }
         public int Organelles { get { return c.Organelles.Count; } }
         /// <summary>The room: how many organelles the cell holds now, and the most the membrane can grow to.</summary>
@@ -204,7 +226,8 @@ namespace Cytocoon.Core
         /// <summary>Mitochondria plus ERs.</summary>
         public int GlucoseUse { get { return c.Count(Kind.Mitochondrion) * colony.Tuning.MitoGlucose + c.Count(Kind.Er) * colony.Tuning.ErUseGlucose; } }
         public int OxygenIn { get { return colony.Tuning.OxygenInflow * colony.OxygenOutside / 100; } }
-        public int OxygenUse { get { return c.Count(Kind.Mitochondrion) * colony.Tuning.MitoOxygen; } }
+        /// <summary>Mitochondria, plus built peroxisomes at their full rate (job 070).</summary>
+        public int OxygenUse { get { return c.Count(Kind.Mitochondrion) * colony.Tuning.MitoOxygen + c.Built(Kind.Peroxisome) * colony.Tuning.PeroxisomeOxygen; } }
         public int AminoIn { get { return c.Count(Kind.Transporter) * colony.Tuning.ImportAmino * colony.Food / 100; } }
         /// <summary>Ribosomes that work: none in a cell that finished dividing.</summary>
         int Ribosomes { get { return c.Finished ? 0 : c.Count(Kind.Ribosome); } }

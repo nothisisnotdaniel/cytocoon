@@ -39,8 +39,8 @@ namespace Cytocoon.Core
     }
 
     /// <summary>
-    /// Random input: every half second one of thirteen choices from its own Rng: one of the ten one-byte codes (nothing,
-    /// an auto build, grow, a gene pick), a place of a random kind at a random spot in the square ±400, a track between
+    /// Random input: every half second one of fifteen choices from its own Rng: one of the twelve one-byte codes 0 to 9,
+    /// 13 and 14 (nothing, an auto build, grow, a gene pick; job 070), a place of a random kind at a random spot in the square ±400, a track between
     /// two random organelles of the list, or the removal of a random track (nothing when there is none), in one of the
     /// cells there are (job 068).
     /// </summary>
@@ -62,8 +62,8 @@ namespace Cytocoon.Core
 
         InputFrame Choose(Observation view)
         {
-            int choice = rng.Range(InputFrame.RemoveTrackCode + 1);
-            if (choice <= InputFrame.MaxCode) return InputFrame.Unpack((ulong)choice);
+            int choice = rng.Range(InputFrame.LastCode + 1);
+            if (choice <= InputFrame.MaxCode || choice >= InputFrame.PeroxisomeCode) return InputFrame.Unpack((ulong)choice);
             if (choice == InputFrame.PlaceCode)
             {
                 Kind k = Kinds.All[rng.Range(Kinds.Count)];
@@ -121,10 +121,15 @@ namespace Cytocoon.Core
     }
 
     /// <summary>
-    /// Grows by the simplest rule, every half second. First the lysosome gene (job 066): while the lysosome is
-    /// locked and the nucleus reads no gene, it picks that gene as soon as viruses are in or the nucleus is idle
-    /// (the DNA copy is full); it never picks the vacuole gene, because it never builds vacuoles. Else it builds:
-    /// a lysosome once viruses are in (only while the lysosome is unlocked), else fix the first
+    /// Grows by the simplest rule, every half second. First a gene (jobs 066 and 070), each only while that gene is
+    /// locked and the nucleus reads no gene, in this order: the lysosome gene when viruses are in; the peroxisome gene
+    /// when a toxin spell is coming or seeping or the cell holds toxins; the lysosome gene when the nucleus is idle
+    /// (the DNA copy is full); the peroxisome gene when the nucleus is idle. It never picks the vacuole gene, because
+    /// it never builds vacuoles. Else it builds: a lysosome once viruses are in (only while the lysosome is unlocked),
+    /// else a peroxisome when the cell has none, it is unlocked, and a spell is coming or seeping or the cell holds at
+    /// least toxinSlowFrom toxins (job 070; at the spot nearest a transporter; while such a spell is on and the peroxisome
+    /// gene is read or being read, it builds nothing else that would leave less ATP or amino acids than a peroxisome
+    /// costs), else fix the first
     /// shortage the info windows show (glucose in below its use by mitochondria and ERs, or amino acids in below
     /// 1.25 times their use, so some are left to build with: a transporter; ATP made below 1.2 times its use: a
     /// mitochondrion), else an ER while the cell waits for lipids and has fewer ERs than ribosomes, else a ribosome
@@ -135,7 +140,7 @@ namespace Cytocoon.Core
     /// to the nearest transporter and the nearest mitochondrion; a transporter: the first free candidate). Whenever
     /// it wants a ribosome or an ER, and whenever it can neither build nor grow, it lays one track per decision: to the first consumer below 100 % supply, from the supplier of its slowest input, when that track
     /// is allowed and amino acids cover it and a ribosome.
-    /// The drift variant (job 067) builds at auto spots (input codes 1 to 6) and never lays a track.
+    /// The drift variant (job 067) builds at auto spots (input codes 1 to 6 and 13) and never lays a track.
     /// In a colony (job 068) it decides for one cell per half second, in order of number and round again. A cell that
     /// finished dividing gets no more ribosomes: it only keeps what it supplies and its defence going.
     /// It reads only the <see cref="Observation"/>.
@@ -157,9 +162,10 @@ namespace Cytocoon.Core
 
         InputFrame Choose(Observation v)
         {
-            if (!v.Unlocked(Kind.Lysosome) && v.Reading == Kind.None && (v.Viruses > 0 || v.NucleusIdle))
-                return InputFrame.PickGene(Kind.Lysosome);
+            Kind gene = Gene(v);
+            if (gene != Kind.None) return InputFrame.PickGene(gene);
             Kind want = Want(v);
+            if (want != Kind.None && SavesFor(v, want)) want = Kind.None;
             if (want == Kind.None) return Drift ? InputFrame.None : TrackToSlowest(v);
             if (!Drift && (want == Kind.Ribosome || want == Kind.Er))
             {
@@ -177,9 +183,36 @@ namespace Cytocoon.Core
             return TrackToSlowest(v);   // nothing to build this decision: a track instead, when one is allowed
         }
 
+        /// <summary>The gene greedy picks now (the four rules of the class summary, in order), or None.</summary>
+        public static Kind Gene(Observation v)
+        {
+            if (v.Reading != Kind.None) return Kind.None;
+            bool lysosome = !v.Unlocked(Kind.Lysosome), peroxisome = !v.Unlocked(Kind.Peroxisome);
+            if (lysosome && v.Viruses > 0) return Kind.Lysosome;
+            if (peroxisome && (Toxic(v) || v.MilliToxins > 0)) return Kind.Peroxisome;
+            if (lysosome && v.NucleusIdle) return Kind.Lysosome;
+            if (peroxisome && v.NucleusIdle) return Kind.Peroxisome;
+            return Kind.None;
+        }
+
+        /// <summary>
+        /// True when building want now would leave too little ATP or amino acids for the peroxisome the cell still
+        /// lacks while a spell is coming or seeping and its gene is read or being read (job 070): greedy saves for it.
+        /// </summary>
+        static bool SavesFor(Observation v, Kind want)
+        {
+            if (want == Kind.Peroxisome || !Toxic(v) || v.Count(Kind.Peroxisome) > 0) return false;
+            if (v.Reading != Kind.Peroxisome && !v.Unlocked(Kind.Peroxisome)) return false;
+            return v.Atp - v.CostAtp(want) < v.CostAtp(Kind.Peroxisome) || v.Amino - v.CostAmino(want) < v.CostAmino(Kind.Peroxisome);
+        }
+
+        /// <summary>True while a toxin spell is coming or seeping.</summary>
+        static bool Toxic(Observation v) { return v.ToxinPhase != ToxinPhase.Clear; }
+
         public static Kind Want(Observation v)
         {
             if (v.Viruses > 0 && v.Count(Kind.Lysosome) == 0 && v.Unlocked(Kind.Lysosome)) return Kind.Lysosome;
+            if (v.Count(Kind.Peroxisome) == 0 && v.Unlocked(Kind.Peroxisome) && (Toxic(v) || v.Toxins >= v.ToxinSlowFrom)) return Kind.Peroxisome;
             if (v.GlucoseIn < v.GlucoseUse || v.AminoIn * 4 < v.AminoUse * 5) return Kind.Transporter;
             if (v.AtpMade * 10 < v.AtpUse * 12) return Kind.Mitochondrion;
             if (v.WaitingForLipids && v.Count(Kind.Er) < v.Count(Kind.Ribosome)) return Kind.Er;

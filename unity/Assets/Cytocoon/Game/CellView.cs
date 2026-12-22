@@ -16,7 +16,8 @@ namespace Cytocoon.Game
     /// rest. An organelle under construction is its translucent ghost (the ghost material, no painting). The hover
     /// preview of the chosen kind, the placements waiting in the input queue, the ghost track of a drag, the tracks
     /// and the molecules on the move (<see cref="CytoskeletonView"/>) come from job 067. Viruses are dark cubes inside
-    /// the transporter ring. Since job 068 a cell view draws one cell of the colony (<see cref="ColonyView"/> holds
+    /// the transporter ring. Since job 070 the peroxisome is a plum sac with a crystal core, and <see cref="ToxinView"/>
+    /// draws the toxin haze outside the wall, the shards inside, the dimming of slowed machines and the peroxisome's steam. Since job 068 a cell view draws one cell of the colony (<see cref="ColonyView"/> holds
     /// four): <see cref="Body"/> stands at the cell's place and holds the wall (<see cref="CellWall"/>, which also bends
     /// during a birth and draws the selected cell's rim) and the nucleus; <see cref="Root"/>, inside it, holds the
     /// organelles, tracks, molecules and viruses and grows in with a daughter. Only the selected cell shows the hover
@@ -51,6 +52,10 @@ namespace Cytocoon.Game
         long organelleKey = -1, virusKey = -1;
         readonly CytoskeletonView cyto;
         readonly Material ghost, hatched;
+        /// <summary>The peroxisome's translucent plum sac (job 070), a copy of the ghost look in plum.</summary>
+        readonly Material peroxisomeSac;
+        /// <summary>The haze, shards, veils and steam of toxins in this cell (job 070).</summary>
+        readonly ToxinView toxins;
         Vec3 firstTransporter;
         readonly GameObject[] previews = new GameObject[Kinds.Count + 1];
         readonly Vector3[] previewBase = new Vector3[Kinds.Count + 1];
@@ -120,6 +125,11 @@ namespace Cytocoon.Game
             cyto = new CytoskeletonView(Root.transform, Mat, FloorTop, shared != null ? shared.cyto : null);
             ghost = cyto.Ghost(false);
             hatched = cyto.Ghost(true);
+            peroxisomeSac = new Material(ghost) { name = "peroxisome sac" };
+            peroxisomeSac.SetColor("_Color", Plum);
+            if (peroxisomeSac.HasProperty("_Alpha")) peroxisomeSac.SetFloat("_Alpha", SacAlpha);
+            float wallInner = membrane != null ? membrane.InnerRadius : CellRadius - BeadSize / 2f;
+            toxins = new ToxinView(Body.transform, Root.transform, Mat, ghost, OuterRadius, ShardInner, wallInner - 0.25f, FloorTop);
             foreach (Kind k in Kinds.All)
             {
                 GameObject g = MakeShape(k, 0, 0f, 0f, true);
@@ -439,9 +449,40 @@ namespace Cytocoon.Game
                     break;
                 case Kind.Ribosome: go = Shape(PrimitiveType.Sphere, Rose, new Vector3(p.X, 0.35f, p.Z), Vector3.one * 0.4f); break;
                 case Kind.Vacuole: go = Shape(PrimitiveType.Sphere, Water, new Vector3(p.X, 0.35f, p.Z), Vector3.one * 0.95f); break;
+                case Kind.Peroxisome: go = Peroxisome(new Vector3(p.X, 0f, p.Z)); break;
                 default: go = Shape(PrimitiveType.Sphere, Plum, new Vector3(p.X, 0.35f, p.Z), Vector3.one * 0.6f); break;
             }
             if (asGhost) Ghosted(go, ghost);
+            return go;
+        }
+
+        /// <summary>The peroxisome's sac: about as wide as a ribosome cluster, its centre this high, and how see-through it is.</summary>
+        const float SacSize = Footprints.Peroxisome * 2f, SacLift = 0.35f, SacAlpha = 0.55f;
+
+        /// <summary>Where the shards drift in to: just outside the nucleus.</summary>
+        const float ShardInner = 1.15f;
+
+        /// <summary>
+        /// The peroxisome (job 070) standing at floor point slot: a glossy translucent plum sac with a large pale
+        /// faceted crystal core seen through its skin, as in the binding mockup. Made in code, no file.
+        /// </summary>
+        GameObject Peroxisome(Vector3 slot)
+        {
+            var go = new GameObject();
+            go.transform.SetParent(Root.transform, false);
+            go.transform.localPosition = new Vector3(slot.x, SacLift, slot.z);
+            var core = new GameObject("crystal core");
+            core.transform.SetParent(go.transform, false);
+            core.transform.localScale = Vector3.one * SacSize * 0.32f;
+            core.transform.localRotation = Quaternion.Euler(0f, 30f, 12f);
+            core.AddComponent<MeshFilter>().sharedMesh = ToxinView.CrystalMesh;
+            core.AddComponent<MeshRenderer>().sharedMaterial = Mat(Hex(0xEDE6F2));
+            var sac = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Kill(sac.GetComponent<Collider>());
+            sac.name = "sac";
+            sac.transform.SetParent(go.transform, false);
+            sac.transform.localScale = new Vector3(SacSize, SacSize * 0.85f, SacSize);
+            sac.GetComponent<Renderer>().sharedMaterial = peroxisomeSac;
             return go;
         }
 
@@ -498,6 +539,7 @@ namespace Cytocoon.Game
                     organelles.Add(go);
                     organelleKinds.Add(o.Built ? o.Kind : Kind.None);
                 }
+                toxins.Organelles(v, mitos);
             }
             DrawPlayer(v, input, selected);
             bool hover = selected && input != null && input.HoverTrack;
@@ -524,6 +566,7 @@ namespace Cytocoon.Game
             // Mitochondria never turn (job 049): only their glow breathes.
             double clock = (v.Frame + alpha) / Core.Game.StepsPerSecond;
             float t = (float)clock;
+            toxins.Draw(v, clock);   // before the glow: it sets how far toxins dim the mitochondria
             foreach (MitoProjector p in mitos) p.Breathe(clock);
             for (int i = 0; i < organelles.Count; i++)
             {
@@ -533,6 +576,11 @@ namespace Cytocoon.Game
         }
 
         /// <summary>Frees the meshes this cell made beyond its objects (its wall's).</summary>
-        public void Free() { wall.Free(); }
+        public void Free()
+        {
+            wall.Free();
+            toxins.Free();
+            Kill(peroxisomeSac);
+        }
     }
 }

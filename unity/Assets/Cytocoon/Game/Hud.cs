@@ -11,21 +11,24 @@ namespace Cytocoon.Game
     /// that tells what the nucleus does, and a panel beside it (opened with the tag or N) with the DNA copy and one
     /// button per gene (job 066). Where things go comes from <see cref="HudLayout"/>, the icon shapes from
     /// <see cref="MoleculeIcons"/>, the nucleus's words from <see cref="HudText"/> and the explanations from
-    /// <see cref="Explain"/>. Since job 067 the build row has a seventh button, Track; a build button chooses the kind
+    /// <see cref="Explain"/>. Since job 067 the build row has a Track button after the kinds (job 070: seven kinds, key 7 the peroxisome, and Track); a build button chooses the kind
     /// to place, and the HUD draws the place preview's sac, the track sac, the track and organelle tooltips (supply),
     /// the construction percentages, the "waiting" placements and the message box. It reads the
     /// <see cref="Observation"/> and sends grows and gene picks through <see cref="PlatformInput"/>, never into the
     /// rules directly. Since job 068 it shows the selected cell of the colony: the status box starts with the cell and
     /// the count of cells, a strip under Pause and Speed lists every cell with its status (a click selects it), the
     /// touch points between cells have a tooltip of what passes, and the message box takes the colony's news in turn.
-    /// The UI jobs replace it (ART.md, living frames).
+    /// Since job 070 the status box has a toxin line, the outside line counts down a toxin spell, and hovering either
+    /// explains the haze or toxins. The UI jobs replace it (ART.md, living frames).
     /// </summary>
     public static class Hud
     {
         static GUIStyle box, label, button, tip, panel;
         static Texture2D[] icons;
         static Texture2D tipBack, barBack, barFill;
-        static readonly string[] Keys = { "1", "2", "3", "4", "5", "6" };
+        /// <summary>The status box's outside line and toxin line (job 070), counted from 0.</summary>
+        const int OutsideLine = 3, ToxinLine = 4;
+        static readonly string[] Keys = { "1", "2", "3", "4", "5", "6", "7" };
 
         static Color32 Hex(int rgb) { return new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255); }
 
@@ -206,13 +209,22 @@ namespace Cytocoon.Game
             {
                 HudText.Growth(v),
                 HudText.Dna(v),
-                "Health " + v.Health / 10 + " %" + (v.Starving ? "  starving" : "") + "  ·  Viruses " + v.Viruses,
-                "Outside: food " + v.FoodPercent + " %, oxygen " + v.OxygenPercent + " %",
+                HudText.Health(v),
+                HudText.Outside(v),
+                HudText.ToxinLine(v),
                 "Room " + v.Organelles + " / " + v.Space + " (most " + v.SpaceMax + ")",
                 "Storage " + v.Storage + " of each molecule",
             };
             float lineH = l.Text.H / HudLayout.TextLines;
-            for (int i = 0; i < lines.Length; i++) GUI.Label(new Rect(l.Text.X, l.Text.Y + i * lineH, l.Text.W, lineH), lines[i], label);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                var line = new HudRect(l.Text.X, l.Text.Y + i * lineH, l.Text.W, lineH);
+                GUI.Label(R(line), lines[i], label);
+                if (!input.HasPointer || !line.Contains(input.PointerX, input.PointerY)) continue;
+                // the outside line explains the haze while a spell is on; the toxin line explains toxins (job 070)
+                if (i == OutsideLine && v.ToxinPhase != ToxinPhase.Clear) explain = Explain.Haze;
+                if (i == ToxinLine) explain = Explain.Toxins;
+            }
 
             GUI.enabled = v.CanGrow;
             if (GUI.Button(R(l.Grow), "G  Grow +1 room / " + v.GrowCost + " lipids", button)) input.QueueGrow();

@@ -1,0 +1,11 @@
+# Cytocoon toxins look (job 070; view only: the rules never read this file).
+# "key = value" lines; '#' starts a comment; decimals use a dot. The tunables have the ranges below and are
+# checked on load; on any error the game logs one warning and uses its built-in start values.
+
+hazeSeconds = 1.5     # fade-out of the haze after a spell, seconds of game time (0.0..5.0)
+hazeAlpha = 0.45      # opacity of the haze at its thickest (0.1..0.8)
+toxinsPerShard = 4    # whole toxins per drawn shard, whole (1..20)
+shardMax = 20         # most shards drawn in one cell, whole (4..40)
+shardDrift = 0.15     # shard drift speed, world units per second of game time (0.0..1.0)
+dimMax = 0.5          # how far slowed machines dim toward grey at toxinSlowMax (0.0..0.8)
+steamMax = 6          # most steam puffs drawn above one working peroxisome, whole (0..12)

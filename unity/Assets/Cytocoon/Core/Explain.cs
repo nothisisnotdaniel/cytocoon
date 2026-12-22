@@ -28,7 +28,7 @@ namespace Cytocoon.Core
 
     /// <summary>
     /// The one-line explanations of GAME.md's audience rule (job 065): one for every molecule, every organelle kind,
-    /// the Grow action, the nucleus, its DNA copy and its genes (job 066), the Track button and drift (job 067). They live with the rules so every view shows the same text and a test can check them.
+    /// the Grow action, the nucleus, its DNA copy and its genes (job 066), the Track button and drift (job 067), toxins and the haze (job 070). They live with the rules so every view shows the same text and a test can check them.
     /// </summary>
     public static class Explain
     {
@@ -39,6 +39,10 @@ namespace Cytocoon.Core
         public const string Track = "Cytoskeleton track. Motor proteins carry molecules along it, fast, between two organelles.";
         /// <summary>Drift (job 067): how molecules move without a track.</summary>
         public const string Drift = "Drift. Without a track molecules wander slowly; far machines get less and work slower.";
+        /// <summary>Toxins in a cell (job 070).</summary>
+        public const string Toxins = "Toxins. Seep in from outside; they slow machines and, in large amounts, harm the cell.";
+        /// <summary>The toxin haze outside (job 070).</summary>
+        public const string Haze = "Toxin haze. Toxins seep in through the membrane while it lasts.";
 
         /// <summary>The explanation of the gene of a kind; empty for a kind without a gene.</summary>
         public static string OfGene(Kind k)
@@ -47,6 +51,7 @@ namespace Cytocoon.Core
             {
                 case Kind.Vacuole: return "Vacuole gene. The nucleus reads it from nucleotides; then you can build vacuoles.";
                 case Kind.Lysosome: return "Lysosome gene. The nucleus reads it from nucleotides; then you can build lysosomes.";
+                case Kind.Peroxisome: return "Peroxisome gene. The nucleus reads it from nucleotides; then you can build peroxisomes.";
                 default: return "";
             }
         }
@@ -74,6 +79,7 @@ namespace Cytocoon.Core
                 case Kind.Vacuole: return "Vacuole. Stores more of every molecule.";
                 case Kind.Lysosome: return "Lysosome. Digests viruses that got in.";
                 case Kind.Er: return "Endoplasmic reticulum. Turns glucose and ATP into lipids.";
+                case Kind.Peroxisome: return "Peroxisome. Breaks down toxins, using oxygen.";
                 default: return "";
             }
         }
