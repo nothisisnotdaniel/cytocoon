@@ -1,0 +1,48 @@
+# Cytocoon ribosome look (view only: the rules never read this file).
+# "key = value" lines; '#' starts a comment; decimals use a dot. The tunables have the ranges of the spec of job 071
+# and are checked on load; on any error the game logs one warning and draws the old rose sphere instead.
+#
+# Fit (job 071): the painted pod (skirt to cap) is 1275 x 991 px. The start profile (a dome 0.28 high on a round
+# skirt) gave x and y scales 15 % apart. depthRatio 0.75 (the painted skirt is flatter than a circle) and a lower,
+# rounder dome (apex 0.256, a groove at 0.18-0.19 under the cap) give 3202.5 and 3208.4 px per world unit (0.2 %
+# apart); drawn at one scale the box misses the painting by 0.9 px at the top and the bottom.
+
+# --- Tunables
+depthRatio = 0.75          # depth into the screen of each ring as a part of its radius across it; below 1 makes an oval (0.4..1.0). Fitted (start 1.0): the
+#                            painted skirt is a flatter ellipse than a circle under the game camera.
+sides = 24                 # sides of the lathe around its axis, whole (8..64)
+lift = 0.02                # height of the proxy's bottom above the floor's top, world units (0.0..0.05), as the ER's
+pulse = 0.1                # depth of the slow swell, scale 1 ± pulse (0.0..0.15); today's ball pulses by 0.1
+footprintMax = 0.22        # largest horizontal reach at the top of the pulse, world units (0.1..0.22: ribosomeSize 22 in tuning.txt / 100)
+heightMax = 0.4            # largest height of the proxy above its base, world units (0.1..0.6)
+growPx = 3                 # how far the proxy reaches beyond the painted box, painting px (0..12)
+bleedPx = 12               # how far paint is extended into the background, painting px (0..32)
+keyTolerance = 0.08        # colour distance per channel (0..1) from #2A1A1D that counts as background (0.0..0.3)
+fitTolerancePx = 8         # allowed fit gap at one uniform scale between the projected proxy box (before growPx) and the painted box, painting px (1..24)
+scaleTolerance = 0.1       # allowed difference between the painting's x and y scale, as a part of one (0.0..0.3)
+shadeAmount = 0.3          # strength of the toon cel tones over the painting (0.0..1.0)
+outlinePx = 1.5            # ink outline width in screen pixels (0.0..4.0)
+closeUpSize = 0.5          # orthographic size of the `organelles ribosome` shot (0.3..3.0)
+
+# --- The proxy's profile, from the floor up (world units; not measured on the painting, shaped to it)
+# ring.<n> = radius height   (radius across the screen, height above the floor). 2..24 rings; ring.1 at height 0;
+# heights strictly increase; only the last ring may have radius 0 (an apex).
+ring.1 = 0.2 0             # the foot of the flared plum skirt
+ring.2 = 0.19 0.02
+ring.3 = 0.18 0.045        # the skirt meets the rose body
+ring.4 = 0.175 0.09
+ring.5 = 0.16 0.14
+ring.6 = 0.135 0.18        # the groove round the dome
+ring.7 = 0.12 0.19         # the cap
+ring.8 = 0.09 0.225
+ring.9 = 0.05 0.248
+ring.10 = 0 0.256          # the apex
+
+# --- Fit data, measured on the painting Ribosome/Resources/ribosome-iso-v1.jpg (painting px, y down; not tuned).
+# The painting is the owner's Gemini painting mock/gemini/ribosome-iso-v1.jpg (prompt T7, 2576 x 1449: asked for 1:1, Gemini
+# returned 16:9), shipped as an unchanged copy (ASSETS.md). The box is the whole painted organelle with its ink line:
+# the outermost rows and columns with at least 10 pixels further than 0.08 per channel from #2A1A1D (60 px margin
+# against the image edge). The game works in parts of paintW and paintH, so the size Unity imports it at does not matter.
+paintW = 2576
+paintH = 1449
+box = 650 235 1925 1226

@@ -67,7 +67,10 @@ reference-profile: this Mac (Apple silicon), headless .NET 10 host: frameMs is t
   and `ghost` (that run on the first step a non-starter is under construction). Scene `colony` (job 068); moments
   `two` (the greedy seed-1 run once its second cell's birth picture has ended), `birth` (that run half way through
   the birth) and `four-trouble` (the first random-hard run of seeds 1-40 with four cells, all births ended, and a
-  cell in trouble). The camera frames the selected cell (cell 1) as in the game; the trouble sacs are in shots,
+  cell in trouble). Scene `organelles` (job 071); moments `whole`, `ribosome`, `vacuole` and `lysosome` (a
+  scripted normal seed-1 run that reads the vacuole and lysosome genes and builds one of each in cell 1, on the first
+  step cell 1 has a built ribosome, vacuole and lysosome; `whole` is the game's camera, the other three close on
+  that kind's first built one). The camera frames the selected cell (cell 1) as in the game; the trouble sacs are in shots,
   the OnGUI HUD is not.
 - `run` starts `build/macos/Cytocoon.app` (`build/windows/Cytocoon.exe` on Windows), building it first if missing.
 - In the game: keys 1-6 (or the build buttons) choose a kind to place (transporter, mitochondrion, ribosome,
