@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using Cytocoon.Core;
 using Cytocoon.Game;
+using Cytocoon.Look;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
@@ -103,7 +104,7 @@ namespace Cytocoon.EditorTools
             File.WriteAllText(outFile, sb.Append("}\n").ToString());
         }
 
-        /// <summary>-cytocoonScene start (moment first-frame|grown|virus), mito (moment whole|close), membrane (moment close), nucleus (moment close), transporter (moment close), er (moment close), tracks (moment laid|ghost) or colony (moment two|four-trouble|birth, job 068) -cytocoonOut FILE.png</summary>
+        /// <summary>-cytocoonScene start (moment first-frame|grown|virus), mito (moment whole|close), membrane (moment close), nucleus (moment close), transporter (moment close), er (moment close), tracks (moment laid|ghost), colony (moment two|four-trouble|birth, job 068) or organelles (moment whole|ribosome|vacuole|lysosome, job 071) -cytocoonOut FILE.png</summary>
         public static void Shot()
         {
             try
@@ -121,19 +122,21 @@ namespace Cytocoon.EditorTools
                     case "er": moments = new[] { "close" }; break;
                     case "tracks": moments = new[] { "laid", "ghost" }; break;
                     case "colony": moments = new[] { "two", "four-trouble", "birth" }; break;
-                    default: Done(2, "unknown scene '" + scene + "' (start, mito, membrane, nucleus, transporter, er, tracks, colony)"); return;
+                    case "organelles": moments = new[] { "whole", "ribosome", "vacuole", "lysosome" }; break;
+                    default: Done(2, "unknown scene '" + scene + "' (start, mito, membrane, nucleus, transporter, er, tracks, colony, organelles)"); return;
                 }
                 if (Array.IndexOf(moments, moment) < 0) { Done(2, "unknown moment '" + moment + "' for scene " + scene + " (" + string.Join(", ", moments) + ")"); return; }
                 EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
                 var loop = UnityEngine.Object.FindFirstObjectByType<GameLoop>();
                 if (loop == null) { Done(1, MainScene + " has no GameLoop"); return; }
                 var cam = loop.viewCamera != null ? loop.viewCamera : Camera.main;
-                if (scene == "tracks") loop.difficulty = Difficulty.Normal;   // the greedy normal run
+                if (scene == "tracks" || scene == "organelles") loop.difficulty = Difficulty.Normal;   // the greedy normal run, the organelles run
                 if (scene == "colony" && moment == "four-trouble")
                 {
                     string missing = FourInTrouble(loop);
                     if (missing != null) { Done(1, missing); return; }
                 }
+                else if (scene == "organelles") loop.Begin(OrganelleShot.Seed);
                 else loop.Begin(1);
                 int birthSteps = (int)Math.Round(loop.Colony.Data.DivideSeconds * Cytocoon.Core.Game.StepsPerSecond);
                 // first-frame, membrane close, nucleus close, transporter close and er close: the first-frame state.
@@ -153,6 +156,18 @@ namespace Cytocoon.EditorTools
                         else foreach (Organelle o in v.OrganelleList()) if (!o.Starter && !o.Built) found = true;
                     }
                     if (!found) { Done(1, "tracks " + moment + ": the greedy normal seed-1 run never got there"); return; }
+                }
+                else if (scene == "organelles")
+                {
+                    // every moment: the scripted normal seed-1 run (job 071) on the first step cell 1 has a built
+                    // ribosome, vacuole and lysosome
+                    bool found = OrganelleShot.Reached(loop.Session.View);
+                    for (int i = 0; i < OrganelleShot.MaxSteps && !loop.Session.Done && !found; i++)
+                    {
+                        loop.Tick(OrganelleShot.Next(loop.Session.View));
+                        found = OrganelleShot.Reached(loop.Session.View);
+                    }
+                    if (!found) { Done(1, "organelles " + moment + ": the scripted seed-1 run has no built ribosome, vacuole and lysosome in cell 1 after " + OrganelleShot.MaxSteps + " steps"); return; }
                 }
                 else if (scene == "colony" && moment != "four-trouble")
                 {
@@ -213,6 +228,15 @@ namespace Cytocoon.EditorTools
                     if (!loop.View.HasEr) { Done(1, "er close: the first frame has no ER"); return; }
                     cam.transform.position = loop.View.ErCloseUpPoint - cam.transform.forward * 40f;
                     cam.orthographicSize = loop.View.ErCloseUpSize;
+                }
+                else if (scene == "organelles" && moment != "whole")
+                {
+                    // the axis of cell 1's first built organelle of the kind, half its height above its base, at closeUpSize of its file
+                    Kind k = moment == "ribosome" ? Kind.Ribosome : moment == "vacuole" ? Kind.Vacuole : Kind.Lysosome;
+                    if (!loop.View.PaintedLatheOn(k)) { Done(1, "organelles " + moment + ": the painted " + moment + " is off (see the warning above)"); return; }
+                    if (!loop.View.HasBuilt(k)) { Done(1, "organelles " + moment + ": cell 1 has no built " + moment); return; }
+                    cam.transform.position = loop.View.LatheCloseUpPoint(k) - cam.transform.forward * 40f;
+                    cam.orthographicSize = loop.View.LatheCloseUpSize(k);
                 }
                 else if (moment == "close")
                 {
