@@ -15,6 +15,9 @@ namespace Cytocoon.Look
     {
         public const string File = "toxins.txt";
 
+        /// <summary>The most bytes the loader reads of toxins.txt (and the most characters Parse takes); a longer file is refused.</summary>
+        public const int MaxBytes = 16384;
+
         /// <summary>The tunables, with their ranges.</summary>
         public static readonly MitoData.Tunable[] Tunables =
         {
@@ -66,6 +69,7 @@ namespace Cytocoon.Look
         public static ToxinsData Parse(string text)
         {
             if (text == null) throw new FormatException(File + " is missing");
+            if (text.Length > MaxBytes) throw new FormatException(File + " is longer than " + MaxBytes + " bytes");
             var d = new ToxinsData();
             var known = new HashSet<string>(StringComparer.Ordinal);
             foreach (MitoData.Tunable t in Tunables) known.Add(t.Name);

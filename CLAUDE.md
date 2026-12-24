@@ -47,8 +47,10 @@ reference-profile: this Mac (Apple silicon), headless .NET 10 host: frameMs is t
   `build/logs/`. `CYTOCOON_UNITY` and `CYTOCOON_DOTNET` override where the runner finds Unity and `dotnet`.
 - `test`, `replay` and `bots` run the rules in the .NET host (`sim/`), without Unity. Bot policies: `random`
   and `greedy` (both on normal), `random-<difficulty>`, `greedy-easy`, `greedy-normal`, `greedy-hard`, and `drift`,
-  `drift-easy`, `drift-normal`, `drift-hard` (greedy that builds only at auto spots and never lays a track). Bot runs
-  stop at 30 minutes of game time (`timeout`). Each run also reports its `checksum`.
+  `drift-easy`, `drift-normal`, `drift-hard` (greedy that builds only at auto spots and never lays a track). While a
+  toxin spell is coming or seeping and a cell has no peroxisome but its gene is read or being read, greedy (and drift)
+  saves for it (job 070): it builds nothing else that would leave the cell less ATP or amino acids than a peroxisome
+  costs. Bot runs stop at 30 minutes of game time (`timeout`). Each run also reports its `checksum`.
 - `record --seed <s> --policy <p> [--script F:HEX,...] --out <file>` (a runner command, not a factory one) records a
   bot run as a replay; `--script` replaces the bot's input on the listed frames with packed inputs (hex, see
   below). `001-smoke.replay` is `record --seed 5 --policy greedy --out playtest/replays/001-smoke.replay`

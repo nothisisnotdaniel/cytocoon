@@ -57,7 +57,10 @@ namespace Cytocoon.Game
                 if (data != null) return data;
                 try
                 {
-                    data = ToxinsData.Parse(File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "data", ToxinsData.File)));
+                    string path = Path.Combine(Application.streamingAssetsPath, "data", ToxinsData.File);
+                    // the size cap comes before the read: a file over MaxBytes is never read whole
+                    if (new FileInfo(path).Length > ToxinsData.MaxBytes) throw new FormatException(ToxinsData.File + " is longer than " + ToxinsData.MaxBytes + " bytes");
+                    data = ToxinsData.Parse(File.ReadAllText(path));
                 }
                 catch (Exception e)
                 {

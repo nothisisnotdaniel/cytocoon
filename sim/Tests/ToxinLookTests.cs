@@ -193,6 +193,10 @@ namespace Cytocoon.Sim.Tests
             Refused(ok.Replace("toxinsPerShard = 4", "toxinsPerShard = 4.5"), "toxinsPerShard");
             Refused(ok.Replace("shardMax = 20", ""), "shardMax");
             Refused(ok + "\nwobble = 1", "wobble");
+            // review nit (PR #10): the file is capped before parsing; comments that push it past MaxBytes are refused
+            Assert.True(new FileInfo(path).Length <= ToxinsData.MaxBytes, "toxins.txt is within MaxBytes");
+            Refused(ok + "\n#" + new string('x', ToxinsData.MaxBytes), "longer than " + ToxinsData.MaxBytes);
+            Assert.Equal(4, ToxinsData.Parse(ok + "\n#" + new string('x', ToxinsData.MaxBytes - ok.Length - 2)).ToxinsPerShard, "a file of exactly MaxBytes still loads");
         }
 
         static void Refused(string text, string names)
