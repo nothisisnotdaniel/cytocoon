@@ -51,9 +51,82 @@ namespace Cytocoon.Look
                 case "divide": return "Cell " + v.Cells + " was born beside cell " + e.Cell + ". Click it or press C.";
                 case "virus": return cell + ": a virus got in.";
                 case "setback": return cell + ": " + e.Text + ".";
+                case ToxinSpell.ComingEvent: return ToxinComing(v, false);
+                case "toxin-slow": return cell + ": toxins slow its machines.";
+                case "toxin-harm": return cell + ": toxins harm it. Build a peroxisome.";
+                case "toxin-clean": return cell + " is clean of toxins.";
+                case "gene": return e.Text == Kinds.Id(Kind.Peroxisome) + " unlocked" ? "Peroxisome gene read: you can build peroxisomes." : null;
                 default: return null;
             }
         }
+
+        // Toxins and the peroxisome (job 070).
+
+        /// <summary>
+        /// The message of a toxin spell that is coming: in full the first time in a run ("A toxin haze is gathering.
+        /// Toxins seep in in 10 s; peroxisomes break them down."), else only its first sentence.
+        /// </summary>
+        public static string ToxinComing(Observation v, bool first)
+        {
+            const string gathering = "A toxin haze is gathering.";
+            if (!first) return gathering;
+            int seconds = (v.ToxinPhaseLeft + Game.StepsPerSecond - 1) / Game.StepsPerSecond;
+            return gathering + " Toxins seep in in " + seconds + " s; peroxisomes break them down.";
+        }
+
+        /// <summary>
+        /// The message of the event at index i of a run's events, with the toxin rules of the Feedback (job 070): the
+        /// first <c>toxin-coming</c> of a run in full, and no message for a <c>toxin-clean</c> that follows a setback of
+        /// the same cell in the same step (the player reads the setback only).
+        /// </summary>
+        public static string News(Observation v, System.Collections.Generic.IReadOnlyList<GameEvent> events, int i, bool firstSpell)
+        {
+            GameEvent e = events[i];
+            if (e.Type == ToxinSpell.ComingEvent) return ToxinComing(v, firstSpell);
+            if (e.Type == "toxin-clean")
+                for (int j = i - 1; j >= 0 && events[j].Frame == e.Frame; j--)
+                    if (events[j].Type == "setback" && events[j].Cell == e.Cell) return null;
+            return News(v, e);
+        }
+
+        /// <summary>The outside line of the status box: "Outside: food 90 %, oxygen 80 %", with " · toxins in 0:08" while a spell is coming and " · toxins seeping 0:21" while it seeps.</summary>
+        public static string Outside(Observation v)
+        {
+            string line = "Outside: food " + v.FoodPercent + " %, oxygen " + v.OxygenPercent + " %";
+            if (v.ToxinPhase == ToxinPhase.Coming) return line + "  \u00b7  toxins in " + Clock(v.ToxinPhaseLeft);
+            if (v.ToxinPhase == ToxinPhase.Seeping) return line + "  \u00b7  toxins seeping " + Clock(v.ToxinPhaseLeft);
+            return line;
+        }
+
+        /// <summary>The toxin line of the status box: "Toxins 23 / 100 · machines slowed 13 %", "Toxins 5 / 100" below the slow, "Toxins 0" with none.</summary>
+        public static string ToxinLine(Observation v)
+        {
+            if (v.MilliToxins == 0) return "Toxins 0";
+            string line = "Toxins " + v.Toxins + " / " + v.ToxinMax;
+            return v.Slow > 0 ? line + "  \u00b7  machines slowed " + v.Slow + " %" : line;
+        }
+
+        /// <summary>The health line of the status box: "Health 80 %  starving  poisoned  ·  Viruses 2".</summary>
+        public static string Health(Observation v)
+        {
+            return "Health " + v.Health / 10 + " %" + (v.Starving ? "  starving" : "") + (v.Poisoned ? "  poisoned" : "") + "  \u00b7  Viruses " + v.Viruses;
+        }
+
+        /// <summary>A rate per step in milli units as whole units per second with one decimal: 60 gives "3.6".</summary>
+        public static string PerSecond(int milliPerStep)
+        {
+            return (milliPerStep * Game.StepsPerSecond / 1000.0).ToString("0.0", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>The tooltip of a built peroxisome: "Peroxisome · breaks down up to 3.6 toxins/s · uses up to 1.2 oxygen/s", plus " · idle: no toxins" while its cell holds none.</summary>
+        public static string PeroxisomeTip(Observation v)
+        {
+            string tip = "Peroxisome  \u00b7  breaks down up to " + PerSecond(v.PeroxisomeToxin) + " toxins/s  \u00b7  uses up to " + PerSecond(v.PeroxisomeOxygen) + " oxygen/s";
+            return v.MilliToxins == 0 ? tip + "  \u00b7  idle: no toxins" : tip;
+        }
+
+        /// <summary>Whether toxins slow a kind: mitochondria, ERs and ribosomes (rule 7).</summary>
+        public static bool Slowed(Kind k) { return k == Kind.Mitochondrion || k == Kind.Er || k == Kind.Ribosome; }
 
         /// <summary>
         /// The message of a placement the rules refused, in today's words, for the cell it was meant for; its number goes
@@ -84,8 +157,8 @@ namespace Cytocoon.Look
             return to.Length == 0 && back.Length == 0 ? null : to.Length > 0 && back.Length > 0 ? to + "; " + char.ToLowerInvariant(back[0]) + back.Substring(1) : to + back;
         }
 
-        /// <summary>The key that picks the gene of a kind: V the vacuole's, L the lysosome's.</summary>
-        public static string GeneKey(Kind k) { return k == Kind.Vacuole ? "V" : k == Kind.Lysosome ? "L" : ""; }
+        /// <summary>The key that picks the gene of a kind: V the vacuole's, L the lysosome's, P the peroxisome's (job 070).</summary>
+        public static string GeneKey(Kind k) { return k == Kind.Vacuole ? "V" : k == Kind.Lysosome ? "L" : k == Kind.Peroxisome ? "P" : ""; }
 
         /// <summary>"Vacuole gene", "Lysosome gene".</summary>
         public static string GeneName(Kind k)
@@ -241,7 +314,9 @@ namespace Cytocoon.Look
         {
             string name = Name(o.Kind);
             if (!o.Built) return name + " \u2013 being built, " + Construction(v.BuildPercent(o));
-            if (o.Kind == Kind.Ribosome && v.Finished) return name + " \u2013 rests: this cell has finished dividing";
+            if (o.Kind == Kind.Peroxisome) return PeroxisomeTip(v);
+            string slowed = Slowed(o.Kind) && v.Slow > 0 ? "  \u00b7  slowed " + v.Slow + " % by toxins" : "";
+            if (o.Kind == Kind.Ribosome && v.Finished) return name + " \u2013 rests: this cell has finished dividing" + slowed;
             Molecule[] inputs = v.Inputs(o.Kind);
             if (inputs.Length == 0) return Explain.Of(o.Kind);
             var parts = new System.Text.StringBuilder();
@@ -251,7 +326,7 @@ namespace Cytocoon.Look
                 if (parts.Length > 0) parts.Append(", ");
                 parts.Append(Lower(m)).Append(r != null && r.HasTrack ? " on a track" : " drift");
             }
-            return name + " \u2013 supply " + v.Supply(o.Id) + " %: " + parts;
+            return name + " \u2013 supply " + v.Supply(o.Id) + " %: " + parts + slowed;
         }
 
         /// <summary>The kind with this id ("mitochondrion", "er"), or None.</summary>

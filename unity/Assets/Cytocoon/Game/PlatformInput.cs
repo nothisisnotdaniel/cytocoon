@@ -10,9 +10,10 @@ namespace Cytocoon.Game
     /// The only place that reads devices. It turns keys, clicks and HUD taps into actions in the hand's
     /// <see cref="InputQueue"/> (job 067: first in, first out, one per fixed step, up to 32), which go through
     /// <see cref="Session.Tick"/> like replay and bot input; each action carries the cell selected when it was given
-    /// (job 068, <see cref="CellHand"/>). Keys: 1-6 choose a kind to place (transporter, mitochondrion, ribosome,
-    /// vacuole, lysosome, ER; the same key again drops it), T chooses the track tool, G grows the membrane by one room,
-    /// V and L pick the vacuole and the lysosome gene for the nucleus (job 066), N opens or closes the nucleus panel,
+    /// (job 068, <see cref="CellHand"/>). Keys: 1-7 choose a kind to place (transporter, mitochondrion, ribosome,
+    /// vacuole, lysosome, ER, peroxisome (job 070); the same key again drops it), T chooses the track tool, G grows the
+    /// membrane by one room, V, L and P pick the vacuole, the lysosome (job 066) and the peroxisome gene (job 070) for
+    /// the nucleus, N opens or closes the nucleus panel,
     /// C selects the next cell (job 068), Space pauses, Tab changes the speed (1x, 2x, 3x), Esc drops the choice or
     /// cancels a drag, X or Delete removes the track under the pointer. Mouse: a left click on another cell selects it
     /// and does nothing else; in the selected cell a left click with a kind chosen places it there, and a left press
@@ -143,10 +144,12 @@ namespace Cytocoon.Game
                 if (kb.digit4Key.wasPressedThisFrame) Choose(Kind.Vacuole);
                 if (kb.digit5Key.wasPressedThisFrame) Choose(Kind.Lysosome);
                 if (kb.digit6Key.wasPressedThisFrame) Choose(Kind.Er);
+                if (kb.digit7Key.wasPressedThisFrame) Choose(Kind.Peroxisome);
                 if (kb.tKey.wasPressedThisFrame) ChooseTrack();
                 if (kb.gKey.wasPressedThisFrame) QueueGrow();
                 if (kb.vKey.wasPressedThisFrame) QueueGene(Kind.Vacuole);
                 if (kb.lKey.wasPressedThisFrame) QueueGene(Kind.Lysosome);
+                if (kb.pKey.wasPressedThisFrame) QueueGene(Kind.Peroxisome);
                 if (kb.cKey.wasPressedThisFrame) Hand.Next(v.Cells);
                 if (kb.escapeKey.wasPressedThisFrame) Hand.Escape();
                 if (kb.xKey.wasPressedThisFrame || kb.deleteKey.wasPressedThisFrame) Answer(Hand.RemoveTrack(Target));

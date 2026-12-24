@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Cytocoon.Core;
@@ -672,7 +673,7 @@ namespace Cytocoon.Sim.Tests
             for (int i = 0; i < 60; i++) open.Step(i == 0 ? PickLysosome : InputFrame.None);
             view = new Observation(open);
             Assert.True(view.Unlocked(Kind.Lysosome) && view.Viruses > 0 && view.NucleusIdle, "unlocked, viruses in, the nucleus idle");
-            Assert.Equal(Kind.None, greedy.Decide(view).Gene, "no gene pick once the lysosome is unlocked");
+            Assert.True(greedy.Decide(view).Gene != Kind.Lysosome, "no lysosome gene pick once the lysosome is unlocked (job 070: the idle nucleus now reads the peroxisome gene)");
             Assert.Equal(Kind.Lysosome, GreedyPolicy.Want(view), "now it wants a lysosome");
 
             // off its half-second beat it sends nothing; and over whole runs it never sends code 8 and code 9 at most once
@@ -683,7 +684,9 @@ namespace Cytocoon.Sim.Tests
                 {
                     RunResult r = Runs.Bot(policy, seed, Fixtures.Data, Runs.BotMaxFrames, null, null);
                     Assert.True(!r.Replay.Inputs.Contains(8), policy + " seed " + seed + ": never the vacuole gene");
-                    Assert.True(Events(r, "gene-start") <= 1, policy + " seed " + seed + ": the lysosome gene at most once");
+                    Assert.True(r.Events.Count(e => e.Type == "gene-start" && e.Text == "lysosome") <= 1, policy + " seed " + seed + ": the lysosome gene at most once");
+                    foreach (int cell in r.Events.Select(e => e.Cell).Distinct())
+                        Assert.True(r.Events.Count(e => e.Type == "gene-start" && e.Text == "peroxisome" && e.Cell == cell) <= 1, policy + " seed " + seed + ": the peroxisome gene at most once per cell (job 070)");
                     bool locked = true;
                     foreach (GameEvent e in r.Events)
                     {
@@ -693,12 +696,12 @@ namespace Cytocoon.Sim.Tests
                 }
         }
 
-        /// <summary>AC-16 for the other bot: random uses all input codes (job 067: thirteen, with place, track and remove-track).</summary>
+        /// <summary>AC-16 for the other bot: random uses all input codes (job 067: thirteen, with place, track and remove-track; job 070: fifteen).</summary>
         [Test]
         public static void RandomUsesTenCodes()
         {
             RunResult r = Runs.Bot("random", 1, Fixtures.Data, 30000, null, null);
-            var seen = new bool[InputFrame.RemoveTrackCode + 1];
+            var seen = new bool[InputFrame.LastCode + 1];
             foreach (ulong input in r.Replay.Inputs) seen[(int)(input & 0xFF)] = true;
             for (int b = 0; b < seen.Length; b++) Assert.True(seen[b], "the random bot sends code " + b);
         }
@@ -720,7 +723,7 @@ namespace Cytocoon.Sim.Tests
                 if (Kinds.HasGene(k)) all.Add(Explain.OfGene(k));
                 else Assert.Equal("", Explain.OfGene(k), "no gene text for " + Kinds.Id(k));
             }
-            Assert.Equal(17, all.Count, "6 molecules, 6 kinds, Grow, the nucleus, the DNA copy and 2 genes");
+            Assert.Equal(19, all.Count, "6 molecules, 7 kinds, Grow, the nucleus, the DNA copy and 3 genes (job 070)");
             foreach (string s in all)
             {
                 Assert.True(!string.IsNullOrWhiteSpace(s), "an explanation is not empty");
@@ -753,8 +756,8 @@ namespace Cytocoon.Sim.Tests
                 Assert.True(!n.Tag.Overlaps(p.Value), "the tag does not overlap " + p.Key);
                 Assert.True(!n.Panel.Overlaps(p.Value), "the panel does not overlap " + p.Key);
             }
-            Assert.Equal(2, n.Gene.Length, "one button per gene");
-            Assert.Equal("Vacuole, Lysosome", string.Join(", ", HudLayout.GeneKinds), "in Kinds.All order");
+            Assert.Equal(3, n.Gene.Length, "one button per gene (job 070: three)");
+            Assert.Equal("Vacuole, Lysosome, Peroxisome", string.Join(", ", HudLayout.GeneKinds), "in Kinds.All order");
             var inside = new List<HudRect> { n.Title, n.CopyLine, n.Bar, n.Note };
             inside.AddRange(n.Gene);
             for (int i = 0; i < inside.Count; i++)
@@ -784,9 +787,9 @@ namespace Cytocoon.Sim.Tests
                 }
             }
 
-            // the status box with its six text lines
-            Assert.Equal(6, HudLayout.TextLines, "six text lines");
-            Assert.True(l.Text.H >= 6 * l.FontPx, "the six lines fit their rectangle");
+            // the status box with its seven text lines (job 070: the toxin line)
+            Assert.Equal(7, HudLayout.TextLines, "seven text lines");
+            Assert.True(l.Text.H >= 7 * l.FontPx, "the seven lines fit their rectangle");
             Assert.True(l.Text.Bottom <= l.Status.Bottom && l.Status.Inside(1280f, 720f), "the text lines are in the status box");
             Assert.True(!l.Status.Overlaps(l.Grow), "the status box does not overlap the Grow button");
             foreach (HudRect b in l.Build)

@@ -40,6 +40,10 @@ makes these paintings; the factory never generates or downloads one.
 | unity/Assets/Art/Cytoskeleton/Resources/Ghost.shader.meta | code-drawn (Unity import settings) | own | asset-maker | 204 |
 | unity/Assets/Art/Cytoskeleton/Resources/Glow.shader | code-drawn (shader text) | own | asset-maker | 1512 |
 | unity/Assets/Art/Cytoskeleton/Resources/Glow.shader.meta | code-drawn (Unity import settings) | own | asset-maker | 204 |
+| unity/Assets/Art/Toxins.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Toxins/Resources.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Toxins/Resources/Haze.shader | code-drawn (shader text) | own | asset-maker | 2412 |
+| unity/Assets/Art/Toxins/Resources/Haze.shader.meta | code-drawn (Unity import settings) | own | asset-maker | 204 |
 | unity/Assets/Art/Ribosome/Resources/ribosome-iso-v1.jpg | copy of mock/gemini/ribosome-iso-v1.jpg (Gemini, prompt T7) | own | owner (Gemini) | 171298 |
 | unity/Assets/Art/Ribosome.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
 | unity/Assets/Art/Ribosome/Resources.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |

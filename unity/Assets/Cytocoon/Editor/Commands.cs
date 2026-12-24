@@ -104,7 +104,7 @@ namespace Cytocoon.EditorTools
             File.WriteAllText(outFile, sb.Append("}\n").ToString());
         }
 
-        /// <summary>-cytocoonScene start (moment first-frame|grown|virus), mito (moment whole|close), membrane (moment close), nucleus (moment close), transporter (moment close), er (moment close), tracks (moment laid|ghost), colony (moment two|four-trouble|birth, job 068) or organelles (moment whole|ribosome|vacuole|lysosome, job 071) -cytocoonOut FILE.png</summary>
+        /// <summary>-cytocoonScene start (moment first-frame|grown|virus), mito (moment whole|close), membrane (moment close), nucleus (moment close), transporter (moment close), er (moment close), tracks (moment laid|ghost), colony (moment two|four-trouble|birth, job 068), toxins (moment haze|peroxisome, job 070) or organelles (moment whole|ribosome|vacuole|lysosome, job 071) -cytocoonOut FILE.png</summary>
         public static void Shot()
         {
             try
@@ -122,8 +122,9 @@ namespace Cytocoon.EditorTools
                     case "er": moments = new[] { "close" }; break;
                     case "tracks": moments = new[] { "laid", "ghost" }; break;
                     case "colony": moments = new[] { "two", "four-trouble", "birth" }; break;
+                    case "toxins": moments = new[] { "haze", "peroxisome" }; break;
                     case "organelles": moments = new[] { "whole", "ribosome", "vacuole", "lysosome" }; break;
-                    default: Done(2, "unknown scene '" + scene + "' (start, mito, membrane, nucleus, transporter, er, tracks, colony, organelles)"); return;
+                    default: Done(2, "unknown scene '" + scene + "' (start, mito, membrane, nucleus, transporter, er, tracks, colony, toxins, organelles)"); return;
                 }
                 if (Array.IndexOf(moments, moment) < 0) { Done(2, "unknown moment '" + moment + "' for scene " + scene + " (" + string.Join(", ", moments) + ")"); return; }
                 EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
@@ -134,6 +135,11 @@ namespace Cytocoon.EditorTools
                 if (scene == "colony" && moment == "four-trouble")
                 {
                     string missing = FourInTrouble(loop);
+                    if (missing != null) { Done(1, missing); return; }
+                }
+                else if (scene == "toxins")
+                {
+                    string missing = ToxinMoment(loop, moment);
                     if (missing != null) { Done(1, missing); return; }
                 }
                 else if (scene == "organelles") loop.Begin(OrganelleShot.Seed);
@@ -157,6 +163,7 @@ namespace Cytocoon.EditorTools
                     }
                     if (!found) { Done(1, "tracks " + moment + ": the greedy normal seed-1 run never got there"); return; }
                 }
+                else if (scene == "toxins") { }   // ToxinMoment stopped on the step
                 else if (scene == "organelles")
                 {
                     // every moment: the scripted normal seed-1 run (job 071) on the first step cell 1 has a built
@@ -280,6 +287,39 @@ namespace Cytocoon.EditorTools
                 }
             }
             return "colony four-trouble: no random-hard run of seeds 1-40 reached four cells with a cell in trouble";
+        }
+
+        /// <summary>
+        /// The toxin moments (job 070), stopped on their step: haze, the first greedy-hard run of seeds 1-40 on the first
+        /// step its cell 1 holds at least toxinSlowFrom toxins while toxins seep in; peroxisome, the first such run with,
+        /// after that step, a built peroxisome of cell 1 at work, on its first step. Null when found, else why not.
+        /// </summary>
+        static string ToxinMoment(GameLoop loop, string moment)
+        {
+            loop.difficulty = Difficulty.Hard;
+            for (ulong seed = 1; seed <= 40; seed++)
+            {
+                Difficulty d;
+                IPolicy bot = Policies.Create("greedy-hard", seed, out d);
+                loop.Begin(seed);
+                bool haze = false;
+                for (int i = 0; i < 120000 && !loop.Session.Done; i++)
+                {
+                    loop.Tick(bot.Decide(loop.Session.View));
+                    Observation one = loop.Session.View.Cell(0);
+                    if (!haze && one.ToxinPhase == ToxinPhase.Seeping && one.Toxins >= one.ToxinSlowFrom)
+                    {
+                        haze = true;
+                        if (moment == "haze") return null;
+                    }
+                    if (!haze) continue;
+                    foreach (Organelle o in one.OrganelleList())
+                        if (o.Kind == Kind.Peroxisome && o.Built && o.Broken > 0) return null;
+                }
+                // peroxisome: a run whose cell 1 had no room for one goes on to the next seed
+            }
+            if (moment == "peroxisome") return "toxins peroxisome: no greedy-hard run of seeds 1-40 had a peroxisome of cell 1 at work after the haze";
+            return "toxins " + moment + ": no greedy-hard run of seeds 1-40 had cell 1 at toxinSlowFrom toxins while they seep in";
         }
 
         /// <summary>Renders the camera into a 1280×720 PNG at file.</summary>

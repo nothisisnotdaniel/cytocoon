@@ -41,11 +41,14 @@ namespace Cytocoon.Game
             Breathe(0.0);
         }
 
-        /// <summary>Sets the glow for the cosmetic clock t (seconds of game time, (Frame + alpha) / 60).</summary>
+        /// <summary>How far toxins dim this mitochondrion (job 070, 0..dimMax): its glow fades by that share.</summary>
+        public float Dim { get; set; }
+
+        /// <summary>Sets the glow for the cosmetic clock t (seconds of game time, (Frame + alpha) / 60), faded by <see cref="Dim"/>.</summary>
         public void Breathe(double t)
         {
             if (target == null) return;
-            float g = MitoLook.Glow(data, t, Id);
+            float g = MitoLook.Glow(data, t, Id) * (1f - Dim);
             if (g == lastGlow) return;   // paused: nothing to send
             lastGlow = g;
             block.SetVector(PaintU, u);

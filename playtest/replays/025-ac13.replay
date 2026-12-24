@@ -1,7 +1,7 @@
-; Story 025 (job 065), AC-13: a player who only builds ribosomes: input code 3 every 600 frames, nothing else.
+; Story 025 (job 065), AC-13: a player who only builds ribosomes: input code 3 every 600 frames, nothing else. Job 070: seed 23 became seed 1, because with toxin spells seed 23 no longer runs short of lipids.
 cytocoon-replay 2
 difficulty normal
-seed 23
+seed 1
 frames 42000
 input 1*3 599*0 1*3 599*0 1*3 599*0 1*3 599*0 1*3 599*0 1*3 599*0 1*3 599*0 1*3 599*0
 input 1*3 599*0 1*3 599*0 1*3 599*0 1*3 599*0 1*3 599*0 1*3 599*0 1*3 599*0 1*3 599*0

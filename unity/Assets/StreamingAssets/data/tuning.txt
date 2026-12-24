@@ -1,4 +1,4 @@
-# Cytocoon rules tuning: six molecules, two chains (job 065) and the nucleus (job 066).
+# Cytocoon rules tuning: six molecules, two chains (job 065), the nucleus (job 066) and toxins (job 070).
 # "key = whole number"; "easy.key", "normal.key", "hard.key" override a key on one difficulty.
 # Amounts are milli-molecules (1000 = one molecule) and rates are per fixed step (60 steps per second),
 # except costs and storage sizes, which are whole molecules. Percentages are whole percent.
@@ -50,6 +50,7 @@ nucleusRate = 12             # the most nucleotides the nucleus takes per step, 
 divideNucleotides = 20       # nucleotides one DNA copy takes, one copy per division (5..100)
 vacuoleGene = 15             # nucleotides to read the vacuole gene (5..80)
 lysosomeGene = 20            # nucleotides to read the lysosome gene (5..80)
+peroxisomeGene = 20          # nucleotides to read the peroxisome gene (5..80)
 
 # Health (0..1000): lost while the cell cannot pay its upkeep, regained otherwise
 starveDamage = 2
@@ -90,6 +91,8 @@ lysosomeAtp = 50
 lysosomeAmino = 20
 erAtp = 50                   # (20..120)
 erAmino = 20                 # (5..60)
+peroxisomeAtp = 40           # (20..120)
+peroxisomeAmino = 15         # (5..60)
 
 # Placement, tracks and logistics (job 067). Spots and sizes are rule units: hundredths of a world unit from the
 # cell's centre (the cell's radius is 400). Every key is checked on load against the range in brackets.
@@ -103,6 +106,7 @@ ribosomeSize = 22            # (15..50)
 vacuoleSize = 48             # (30..80)
 lysosomeSize = 30            # (20..60)
 erSize = 60                  # (40..95); the view's ER is 0.595 (erScale 0.85)
+peroxisomeSize = 35          # (20..60)
 buildFrames = 240            # steps an organelle is under construction (0..1800)
 parcelSteps = 120            # one shipment carries this many runs' worth of an input (30..600)
 diffuseFrames = 100          # steps per world unit of drift; above trackFrames (40..400)
@@ -115,3 +119,29 @@ trackMax = 40                # the most tracks a cell can have (8..80)
 # The colony (job 068): cells whose walls touch share what they have too much of, from the fuller to the emptier cell.
 shareRate = 300              # the most of one molecule that passes a wall per step; 0 = no sharing (0..2000)
 shareKeepPercent = 60        # a cell gives only what it holds above this share of its storage (0..100)
+
+# Toxins and the peroxisome (job 070). A toxin spell is shared by the colony: none before toxinGraceFrames; then,
+# while the outside is clear, a roll every toxinCheckFrames steps with toxinChance percent. A hit is "coming" for
+# toxinWarnFrames steps, then "seeping" for toxinSpellFrames steps. Toxin amounts are milli-toxins (1000 = one toxin)
+# unless the key says whole. Every key is checked on load against the range in brackets.
+toxinGraceFrames = 5400      # steps before the first roll (0..36000)
+easy.toxinGraceFrames = 7200
+hard.toxinGraceFrames = 3600
+toxinCheckFrames = 600       # steps between two rolls while clear (60..3600)
+toxinChance = 8              # percent chance per roll (0..100)
+easy.toxinChance = 4
+hard.toxinChance = 14
+toxinWarnFrames = 600        # steps the haze gathers before toxins seep in (0..1800)
+toxinSpellFrames = 1800      # steps toxins seep in per spell (300..7200)
+toxinSeep = 50               # milli-toxins per step into every cell while seeping (0..200)
+easy.toxinSeep = 35
+hard.toxinSeep = 50          # as normal: at 54 greedy-hard died in 11 of 20 runs (virus-drained cells starve while poisoned and die in one spell), at 50 in 6 of 20
+toxinDecay = 20              # milli-toxins per step a cell clears on its own (1..100)
+toxinMax = 100               # most whole toxins a cell holds (20..400)
+toxinSlowFrom = 10           # whole toxins before the machines slow (0..toxinHarmFrom)
+toxinSlowPerToxin = 1        # percent of slow per whole toxin above toxinSlowFrom (1..10)
+toxinSlowMax = 60            # most slow, percent; machines never stop for good (0..90)
+toxinHarmFrom = 50           # whole toxins at which a cell is poisoned (toxinSlowFrom..toxinMax)
+toxinDamage = 1              # health lost per step while poisoned (0..10)
+peroxisomeToxin = 60         # most milli-toxins one peroxisome breaks down per step (10..300)
+peroxisomeOxygen = 20        # milli-oxygen one peroxisome uses per step at its full rate (1..100)

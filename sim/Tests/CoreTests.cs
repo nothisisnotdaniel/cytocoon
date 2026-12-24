@@ -168,7 +168,7 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(GoldenValue, g.Checksum(), "checksum after 6000 scripted frames on hard, seed 9");
         }
 
-        public const string GoldenValue = "cf5a917d03d205fb";
+        public const string GoldenValue = "771e035f2ef7221a";   // job 070: toxin spells and the peroxisome change the rules on purpose
     }
 
     public static class ReplayTests

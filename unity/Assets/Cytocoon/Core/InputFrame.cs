@@ -15,13 +15,15 @@ namespace Cytocoon.Core
         /// <summary>Digests viruses that got in.</summary>
         Lysosome = 5,
         /// <summary>The endoplasmic reticulum: turns glucose and ATP into lipids (job 065).</summary>
-        Er = 6
+        Er = 6,
+        /// <summary>Breaks toxins down, using oxygen (job 070). Its auto-spot build is input code 13, not 7 (7 is grow).</summary>
+        Peroxisome = 7
     }
 
     public static class Kinds
     {
-        public const int Count = 6;
-        public static readonly Kind[] All = { Kind.Transporter, Kind.Mitochondrion, Kind.Ribosome, Kind.Vacuole, Kind.Lysosome, Kind.Er };
+        public const int Count = 7;
+        public static readonly Kind[] All = { Kind.Transporter, Kind.Mitochondrion, Kind.Ribosome, Kind.Vacuole, Kind.Lysosome, Kind.Er, Kind.Peroxisome };
 
         public static string Id(Kind k)
         {
@@ -33,6 +35,7 @@ namespace Cytocoon.Core
                 case Kind.Vacuole: return "vacuole";
                 case Kind.Lysosome: return "lysosome";
                 case Kind.Er: return "er";
+                case Kind.Peroxisome: return "peroxisome";
                 default: return "none";
             }
         }
@@ -42,12 +45,19 @@ namespace Cytocoon.Core
 
         /// <summary>
         /// True for the kinds the nucleus has to read a gene for before they can be built (job 066): the vacuole and
-        /// the lysosome. Which kinds have a gene is a rule; what a gene costs is data ("&lt;kind id&gt;Gene").
+        /// the lysosome, and the peroxisome (job 070). Which kinds have a gene is a rule; what a gene costs is data
+        /// ("&lt;kind id&gt;Gene").
         /// </summary>
-        public static bool HasGene(Kind k) { return k == Kind.Vacuole || k == Kind.Lysosome; }
+        public static bool HasGene(Kind k) { return k == Kind.Vacuole || k == Kind.Lysosome || k == Kind.Peroxisome; }
 
-        /// <summary>The input code that picks the gene of a kind: 8 the vacuole's, 9 the lysosome's; 0 for a kind without a gene.</summary>
-        public static byte GeneCode(Kind k) { return k == Kind.Vacuole ? (byte)8 : k == Kind.Lysosome ? (byte)9 : (byte)0; }
+        /// <summary>The input code that picks the gene of a kind: 8 the vacuole's, 9 the lysosome's, 14 the peroxisome's; 0 for a kind without a gene.</summary>
+        public static byte GeneCode(Kind k)
+        {
+            return k == Kind.Vacuole ? (byte)8 : k == Kind.Lysosome ? (byte)9 : k == Kind.Peroxisome ? InputFrame.PeroxisomeGeneCode : (byte)0;
+        }
+
+        /// <summary>The input code that builds a kind at its auto spot: the kind's number, but 13 for the peroxisome (job 070).</summary>
+        public static byte BuildCode(Kind k) { return k == Kind.Peroxisome ? InputFrame.PeroxisomeCode : (byte)(int)k; }
     }
 
     /// <summary>
@@ -57,7 +67,8 @@ namespace Cytocoon.Core
     /// replay, a bot) produces these and nothing else reaches the rules. Pause and game speed are not input: they
     /// only decide how many steps the host runs per rendered frame.
     /// Packs into 64 bits for replays. Bits 0 to 7 hold the code: 0 nothing, 1 to 6 the <see cref="Kind"/> to build
-    /// at its auto spot, 7 grow, 8 the vacuole gene, 9 the lysosome gene, 10 place, 11 track, 12 remove-track. A place
+    /// at its auto spot, 7 grow, 8 the vacuole gene, 9 the lysosome gene, 10 place, 11 track, 12 remove-track, 13 build
+    /// a peroxisome at its auto spot, 14 the peroxisome gene (job 070). A place
     /// holds its kind in bits 8 to 15 and x + 32768, y + 32768 (rule units) in bits 16 to 31 and 32 to 47; a track or
     /// a remove-track holds its two organelle ids (1 to 65535) there. Bits 48 to 55 hold the cell the action is for
     /// (job 068): 0 is cell 1, 3 is cell 4, so older replays are actions for cell 1. All other bits are 0.
@@ -66,6 +77,8 @@ namespace Cytocoon.Core
     {
         /// <summary>The input code of "grow the membrane", the lysosome gene (the last of the one-byte codes), and the job 067 codes.</summary>
         public const byte GrowCode = 7, MaxCode = 9, PlaceCode = 10, TrackCode = 11, RemoveTrackCode = 12;
+        /// <summary>The job 070 one-byte codes: build a peroxisome at its auto spot, pick the peroxisome gene; the last code.</summary>
+        public const byte PeroxisomeCode = 13, PeroxisomeGeneCode = 14, LastCode = 14;
         /// <summary>The offset of a packed spot: x and y in -32768..32767 pack as x + 32768.</summary>
         public const int SpotOffset = 32768;
         /// <summary>Where the cell starts in the packed input.</summary>
@@ -74,7 +87,7 @@ namespace Cytocoon.Core
         /// <summary>The cell the action is for, counted from 0: its number minus 1.</summary>
         public int Cell;
 
-        /// <summary>The kind to build at its auto spot (codes 1 to 6), or None.</summary>
+        /// <summary>The kind to build at its auto spot (codes 1 to 6, and 13 for the peroxisome), or None.</summary>
         public Kind Build;
         /// <summary>Grow the membrane by one room.</summary>
         public bool Grow;
@@ -146,7 +159,7 @@ namespace Cytocoon.Core
             if (Grow) return GrowCode;
             if (Gene != Kind.None) return Kinds.GeneCode(Gene);
             if ((int)Build < 0 || (int)Build > Kinds.Count) throw new System.FormatException("bad build kind " + (int)Build);
-            return (ulong)(int)Build;
+            return Kinds.BuildCode(Build);
         }
 
         static int Coordinate(int v)
@@ -175,6 +188,11 @@ namespace Cytocoon.Core
                 foreach (Kind k in Kinds.All)
                     if (Kinds.HasGene(k) && Kinds.GeneCode(k) == code) return PickGene(k);
                 return new InputFrame((Kind)code);
+            }
+            if (code == PeroxisomeCode || code == PeroxisomeGeneCode)
+            {
+                if (p >> 8 != 0) throw new System.FormatException("bad input " + p.ToString("x", System.Globalization.CultureInfo.InvariantCulture) + ": codes 13 and 14 have no other bits");
+                return code == PeroxisomeCode ? new InputFrame(Kind.Peroxisome) : PickGene(Kind.Peroxisome);
             }
             if (code == PlaceCode)
             {

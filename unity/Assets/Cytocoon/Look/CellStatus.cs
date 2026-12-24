@@ -3,12 +3,13 @@ using Cytocoon.Core;
 
 namespace Cytocoon.Look
 {
-    /// <summary>What the colony strip says about a cell (job 068), the first that applies in this order.</summary>
-    public enum CellState { None, LowHealth, Virus, Starving, NeedsLipids, NeedsDna, Growing, Supplier }
+    /// <summary>What the colony strip says about a cell (job 068), the first that applies in this order (job 070: Toxins and Slowed).</summary>
+    public enum CellState { None, LowHealth, Virus, Toxins, Starving, Slowed, NeedsLipids, NeedsDna, Growing, Supplier }
 
     /// <summary>
-    /// The status of a cell in the colony strip (job 068): one state with its words. The first three are trouble; a cell
-    /// in trouble also gets a sac above it. Engine-free, so the .NET host tests it.
+    /// The status of a cell in the colony strip (job 068): one state with its words. The first four are trouble (job 070:
+    /// "Toxins harm it" after "Virus inside"); a cell in trouble also gets a sac above it. "Slowed n %" (job 070) is not
+    /// trouble. Engine-free, so the .NET host tests it.
     /// </summary>
     public readonly struct CellStatus
     {
@@ -19,14 +20,16 @@ namespace Cytocoon.Look
 
         public bool Trouble { get { return IsTrouble(State); } }
 
-        public static bool IsTrouble(CellState s) { return s == CellState.LowHealth || s == CellState.Virus || s == CellState.Starving; }
+        public static bool IsTrouble(CellState s) { return s == CellState.LowHealth || s == CellState.Virus || s == CellState.Toxins || s == CellState.Starving; }
 
         /// <summary>The status of a cell: the first row of the strip's table that applies.</summary>
         public static CellStatus Of(Observation v, int troubleHealthPercent)
         {
             if (v.Health < troubleHealthPercent * 10) return new CellStatus(CellState.LowHealth, "Low health " + v.Health / 10 + " %");
             if (v.Viruses > 0) return new CellStatus(CellState.Virus, "Virus inside");
+            if (v.Poisoned) return new CellStatus(CellState.Toxins, "Toxins harm it");
             if (v.Starving) return new CellStatus(CellState.Starving, "Starving");
+            if (v.Slow > 0) return new CellStatus(CellState.Slowed, "Slowed " + v.Slow + " %");
             // the rules' wait for lipids lasts until the division; once they are there only the DNA copy is missing
             if (v.WaitingForLipids && v.Lipids < v.DivideLipids) return new CellStatus(CellState.NeedsLipids, "Needs lipids");
             if (v.WaitingForDna) return new CellStatus(CellState.NeedsDna, "Needs DNA copy");
@@ -58,8 +61,8 @@ namespace Cytocoon.Look
 
     /// <summary>
     /// The shapes of the status icons (job 068), Size × Size masks like <see cref="MoleculeIcons"/>: a broken heart, a
-    /// spiky virus, an empty hexagon, the lipid and nucleotide icons, an arrow up and two hands-out arrows. Every state
-    /// has its own shape, so no signal rests on colour.
+    /// spiky virus, a jagged shard (toxins, job 070), an empty hexagon, an hourglass (slowed, job 070), the lipid and
+    /// nucleotide icons, an arrow up and two hands-out arrows. Every state has its own shape, so no signal rests on colour.
     /// </summary>
     public static class StatusIcons
     {
@@ -103,6 +106,21 @@ namespace Cytocoon.Look
                     // an empty glucose hexagon
                     float hex = Math.Max(Math.Abs(y), Math.Abs(y) * 0.5f + Math.Abs(x) * 0.866f);
                     return hex <= 13f && hex >= 9f;
+                }
+                case CellState.Toxins:
+                {
+                    // a jagged crystal shard: a tall leaning diamond with a notch bitten from each side
+                    float u = x * 0.94f + y * 0.34f, w = -x * 0.34f + y * 0.94f;   // turned about 20 degrees
+                    bool diamond = Math.Abs(u) / 7.5f + Math.Abs(w) / 14.5f <= 1f;
+                    bool notch = (u - 4f) * (u - 4f) + (w + 3f) * (w + 3f) < 6f || (u + 4.5f) * (u + 4.5f) + (w - 4f) * (w - 4f) < 5f;
+                    return diamond && !notch;
+                }
+                case CellState.Slowed:
+                {
+                    // an hourglass: two bars and two triangles that meet in the middle
+                    float ay = Math.Abs(y);
+                    if (ay >= 11f && ay <= 14f) return Math.Abs(x) <= 11f;
+                    return ay < 11f && Math.Abs(x) <= 1.2f + ay * 0.85f;
                 }
                 case CellState.Growing:
                     return y >= -13f && y <= 0f && Math.Abs(x) <= (y + 13f) * 0.85f || y > 0f && y <= 13f && Math.Abs(x) <= 4f;

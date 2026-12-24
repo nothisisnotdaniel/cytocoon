@@ -717,7 +717,7 @@ namespace Cytocoon.Sim.Tests
                 Changes(g, c.Viruses, "virus" + where);
                 string before = g.Checksum();
                 var genes = (bool[])typeof(Cell).GetField("geneRead", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(c);
-                foreach (Kind k in new[] { Kind.Vacuole, Kind.Lysosome })
+                foreach (Kind k in new[] { Kind.Vacuole, Kind.Lysosome, Kind.Peroxisome })
                 {
                     genes[(int)k] = !genes[(int)k];
                     Assert.True(g.Checksum() != before, "the " + k + " gene" + where);
@@ -758,7 +758,8 @@ namespace Cytocoon.Sim.Tests
         {
             foreach (string policy in new[] { "greedy-normal", "random-hard" })
             {
-                RunResult a = Runs.Bot(policy, 7, Fixtures.Data, 60000, null, null), b = Runs.Replay(a.Replay, Fixtures.Data);
+                ulong seed = policy == "random-hard" ? 4UL : 7UL;   // job 070: random-hard seed 7 now dies before a division (toxins)
+                RunResult a = Runs.Bot(policy, seed, Fixtures.Data, 60000, null, null), b = Runs.Replay(a.Replay, Fixtures.Data);
                 Assert.Equal(a.Checksum, b.Checksum, policy + ": a replay gives the same checksum");
                 Assert.True(a.Events.Any(e => e.Type == "divide"), policy + ": with more than one cell");
             }

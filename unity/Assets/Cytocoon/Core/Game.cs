@@ -7,7 +7,7 @@ namespace Cytocoon.Core
     /// The rules of Cytocoon: a colony that grows from one cell to <see cref="Tuning.GoalCells"/> (job 068). Pure C#, no
     /// engine, no clock, no floats: everything is whole numbers stepped by <see cref="Step"/>, one fixed update of
     /// 1/60 s. The only randomness is <see cref="Random"/>. Each step runs the one input in the cell it names, the
-    /// environment, every cell in order of birth (<see cref="Cell"/>), the divisions, the sharing through touching
+    /// environment and the toxin spell (job 070), every cell in order of birth (<see cref="Cell"/>), the divisions, the sharing through touching
     /// walls (<see cref="Sharing"/>) and the goal check. Once the last cell is born (event "goal") the colony settles
     /// for <see cref="Tuning.SettleFrames"/> steps and the run is complete. The rules don't know which cell the player
     /// has selected: that belongs to the view.
@@ -41,6 +41,10 @@ namespace Cytocoon.Core
         public int Food { get; private set; }
         public int OxygenOutside { get; private set; }
 
+        /// <summary>The colony's toxin spell (job 070): clear, coming or seeping, shared by every cell.</summary>
+        public readonly ToxinSpell Toxins;
+        readonly List<string> spellEvents = new List<string>(2);
+
         /// <summary>
         /// What passed across each touching pair in the last step, in milli-molecules, indexed pair × 6 + molecule in HUD
         /// order: above 0 from the pair's first place to its second, below 0 the other way. For the view; no rule reads it.
@@ -58,6 +62,7 @@ namespace Cytocoon.Core
             Tuning = tuning;
             Seed = seed;
             Random = new Rng(seed);
+            Toxins = new ToxinSpell(tuning);
             Cells.Add(new Cell(this, 1, Places.First, null));
             NewEnvironment();
             Emit("start");
@@ -144,6 +149,8 @@ namespace Cytocoon.Core
                 NewEnvironment();
                 Emit("environment", "food " + Food + "%, oxygen " + OxygenOutside + "%");
             }
+            Toxins.Step(Tuning, Random, spellEvents);
+            EmitSpellEvents();
 
             for (int i = 0; i < Cells.Count && End == Outcome.None; i++) Cells[i].Run(i == input.Cell ? placed : -1);
             if (End == Outcome.None)
@@ -153,6 +160,22 @@ namespace Cytocoon.Core
                 StepGoal();
             }
             Frame++;
+        }
+
+        void EmitSpellEvents()
+        {
+            foreach (string e in spellEvents) Emit(e);
+            spellEvents.Clear();
+        }
+
+        /// <summary>
+        /// Starts a toxin spell now (coming), as a hit of the roll does, with its event: for tests and bot start
+        /// states only (job 070). Does nothing unless the outside is clear.
+        /// </summary>
+        public void ForceToxinSpell()
+        {
+            Toxins.Force(Tuning, spellEvents);
+            EmitSpellEvents();
         }
 
         /// <summary>Every cell that is ready divides, in order of birth, while the colony has room for a cell.</summary>
@@ -244,6 +267,7 @@ namespace Cytocoon.Core
             h.Add(SettleLeft);
             h.Add(Food);
             h.Add(OxygenOutside);
+            Toxins.AddTo(ref h, withClock);
             h.Add(shared);
             h.Add(Cells.Count);
             foreach (Cell c in Cells) c.AddTo(ref h, withClock);
