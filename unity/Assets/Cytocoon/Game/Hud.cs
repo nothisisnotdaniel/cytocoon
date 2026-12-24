@@ -170,10 +170,7 @@ namespace Cytocoon.Game
         /// </summary>
         static void Ending(GameLoop loop, Observation v, PlatformInput input)
         {
-            ColonyData data = loop.Colony.Data;
-            double since = loop.OverSince < 0.0 ? 0.0 : Time.unscaledTimeAsDouble - loop.OverSince;
-            float shown = (float)(since - data.EndWindowDelaySeconds);
-            float fade = data.EndWindowFadeSeconds <= 0f ? (shown >= 0f ? 1f : 0f) : Mathf.Clamp01(shown / data.EndWindowFadeSeconds);
+            float fade = loop.EndWindowShown;
             input.HudRects.Clear();
             if (fade <= 0f) return;
             var e = new EndingLayout(Screen.width, Screen.height);

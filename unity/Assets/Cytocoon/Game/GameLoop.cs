@@ -183,11 +183,23 @@ namespace Cytocoon.Game
             Render();
             if (session.Done && !saved) SaveReplay();
             if (session.View.Over && OverSince < 0.0) OverSince = Time.unscaledTimeAsDouble;
-            if (session.View.Over && input.TitlePressed) ToTitle();
+            if (session.View.Over && input.TitlePressed && EndWindowShown >= 1f) ToTitle();   // only once the window is fully in
         }
 
         /// <summary>The real time the ending screen began (job 076), or −1 while the run goes on; the HUD fades its window in from it.</summary>
         public double OverSince { get; private set; } = -1.0;
+
+        /// <summary>How far the ending window has faded in, 0 to 1: after endWindowDelaySeconds of real time, over endWindowFadeSeconds.</summary>
+        public float EndWindowShown
+        {
+            get
+            {
+                if (OverSince < 0.0 || colony == null) return 0f;
+                float shown = (float)(Time.unscaledTimeAsDouble - OverSince - colony.Data.EndWindowDelaySeconds);
+                float fade = colony.Data.EndWindowFadeSeconds;
+                return fade <= 0f ? (shown >= 0f ? 1f : 0f) : Mathf.Clamp01(shown / fade);
+            }
+        }
 
         /// <summary>
         /// Leaves the ending screen (job 076). There is no title screen yet (story #37 points this at it): until then it
