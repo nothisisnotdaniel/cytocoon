@@ -108,7 +108,7 @@ namespace Cytocoon.Game
         /// </summary>
         public void Poll(Camera cam, ColonyView colony, Observation v)
         {
-            PausePressed = SpeedPressed = NucleusPressed = false;
+            PausePressed = SpeedPressed = NucleusPressed = TitlePressed = false;
             var mouse = Mouse.current;
             var kb = Keyboard.current;
             HasPointer = mouse != null;
@@ -134,6 +134,14 @@ namespace Cytocoon.Game
                         target = PointerTarget.At(colony.Grid, v, Selected, false, hit.X, hit.Z);
                     }
                 }
+            }
+            if (v.Over)
+            {
+                // job 076: on the ending screen only Return, Enter or keypad Enter acts (back to the title); the
+                // game keys and the presses into the world do nothing
+                Target = new PointerTarget { Cell = -1, Over = target.Over == Over.Hud ? Over.Hud : Over.Nothing };
+                TitlePressed = kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame);
+                return;
             }
             Target = target;
             if (kb != null)
@@ -176,6 +184,9 @@ namespace Cytocoon.Game
             }
             if (DragFrom != 0 && mouse.leftButton.wasReleasedThisFrame) Answer(Hand.Release(Target));
         }
+
+        /// <summary>True on the frame Return, Enter or keypad Enter was pressed on the ending screen (job 076).</summary>
+        public bool TitlePressed { get; private set; }
 
         /// <summary>The input of one fixed step: the oldest waiting action.</summary>
         public InputFrame Read() { return Queue.Take(); }

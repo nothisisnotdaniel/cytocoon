@@ -171,6 +171,31 @@ namespace Cytocoon.Core
         /// <summary>True when the cell will not divide again: its divisions are used up, or the colony is full. It makes no more proteins and no DNA copy.</summary>
         public bool Finished { get { return DivisionsLeft <= 0 || Colony.Full; } }
 
+        /// <summary>
+        /// Job 076, rule 3: a cell of a gluing colony with at least one of its seams not yet glued. Its ribosomes make
+        /// adhesion proteins and get shipments again.
+        /// </summary>
+        public bool Gluing { get { return Colony.Gluing && Colony.GlueTarget(Place) >= 0; } }
+
+        /// <summary>True once every seam of this cell is glued (a cell of a colony past its goal).</summary>
+        public bool Glued { get { return Colony.GoalReached && Colony.GlueTarget(Place) < 0; } }
+
+        /// <summary>The glue of this cell's own seams in percent of their total need, rounded down.</summary>
+        public int SeamPercent
+        {
+            get
+            {
+                long have = 0, need = 0;
+                for (int pair = 0; pair < Places.PairCount; pair++)
+                {
+                    if (!Game.PairHas(pair, Place) || !Colony.IsSeam(pair)) continue;
+                    have += Colony.Glue(pair);
+                    need += Colony.SeamNeed;
+                }
+                return need == 0 ? 0 : (int)(have * 100 / need);
+            }
+        }
+
         /// <summary>Organelles of a kind, built or under construction.</summary>
         public int Count(Kind k) { return counts[(int)k]; }
 
@@ -350,10 +375,24 @@ namespace Cytocoon.Core
                 Lipids += Tuning.ErMakeLipid;
                 Organelles[i] = o;
             }
+            bool gluing = Gluing;
             for (int i = 0; i < Organelles.Count; i++)
             {
                 Organelle o = Organelles[i];
                 if (!o.Built || o.Kind != Kind.Ribosome) continue;
+                if (gluing)
+                {
+                    // Job 076, rule 4: adhesion proteins for the least glued unglued seam of this cell.
+                    if (skip) break;
+                    int target = Colony.GlueTarget(Place);
+                    if (target < 0) break;   // every seam of this cell is glued: the rest rest
+                    if (o.StockAmino < Tuning.GlueAmino || o.StockAtp < Tuning.GlueAtp) continue;
+                    o.StockAmino -= Tuning.GlueAmino;
+                    o.StockAtp -= Tuning.GlueAtp;
+                    Organelles[i] = o;
+                    Colony.AddGlue(target, Tuning.GlueMake);
+                    continue;
+                }
                 if (Finished || Proteins >= Tuning.DivideProteins || skip) break;   // a finished cell's ribosomes rest
                 if (o.StockAmino < Tuning.RiboAmino || o.StockAtp < Tuning.RiboAtp) continue;
                 o.StockAmino -= Tuning.RiboAmino;
@@ -842,7 +881,12 @@ namespace Cytocoon.Core
         {
             if (k == Kind.Mitochondrion) return m == Molecule.Glucose ? Tuning.MitoGlucose : 0;
             if (k == Kind.Er) return m == Molecule.Glucose ? Tuning.ErUseGlucose : m == Molecule.Atp ? Tuning.ErUseAtp : 0;
-            if (k == Kind.Ribosome) return m == Molecule.Amino ? Tuning.RiboAmino : m == Molecule.Atp ? Tuning.RiboAtp : 0;
+            if (k == Kind.Ribosome)
+            {
+                bool gluing = Gluing;
+                if (m == Molecule.Amino) return gluing ? Tuning.GlueAmino : Tuning.RiboAmino;
+                return m == Molecule.Atp ? gluing ? Tuning.GlueAtp : Tuning.RiboAtp : 0;
+            }
             return 0;
         }
 
@@ -984,11 +1028,13 @@ namespace Cytocoon.Core
         /// <summary>Rule 12, second half: built consumers whose stock is down to one parcel get a new shipment from the store.</summary>
         void SendShipments()
         {
+            bool gluing = Gluing;
             for (int i = 0; i < Organelles.Count; i++)
             {
                 Organelle o = Organelles[i];
                 // A finished cell's ribosomes rest: nothing more is sent to them, so they use nothing beyond their upkeep.
-                if (!o.Built || (Finished && o.Kind == Kind.Ribosome)) continue;
+                // Job 076: a gluing cell's ribosomes are fed again.
+                if (!o.Built || (Finished && !gluing && o.Kind == Kind.Ribosome)) continue;
                 foreach (Molecule m in Inputs(o.Kind))
                 {
                     int use = Use(o.Kind, m), parcel = Parcel(o.Kind, m), store = Store(m);

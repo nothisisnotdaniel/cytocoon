@@ -228,43 +228,7 @@ namespace Cytocoon.Sim.Tests
 
         // ---- The goal (AC-10) and trouble (AC-11) ----
 
-        [Test]
-        public static void GoalSettlesThenCompletes()
-        {
-            foreach (int cells in new[] { 2, 3, 4 })
-                foreach (int settle in new[] { 0, 50 })
-                {
-                    string where = cells + " cells, settleFrames " + settle;
-                    Game g = New(Quiet + QuickDivisions + "goalCells = " + cells + "\nsettleFrames = " + settle + "\n");
-                    int steps = 0;
-                    while (g.Cells.Count < cells && steps++ < 5000)
-                    {
-                        Assert.True(g.End == Outcome.None && g.Progress < 1, where + ": open before the goal");
-                        g.Step(InputFrame.None);
-                    }
-                    Assert.Equal((cells == 2 ? "two" : cells == 3 ? "three" : "four") + " cells", string.Join("|", Events(g, "goal").Select(e => e.Detail)), where + ": goal fires on the last birth");
-                    for (int i = 0; i < settle; i++)
-                    {
-                        Assert.True(g.End == Outcome.None && g.Settling, where + ": open at settle step " + i);
-                        Assert.True(g.Progress < 1, where + ": progress below 1 while settling");
-                        g.Step(i == 5 ? new InputFrame(Kind.Ribosome).In(cells - 1) : InputFrame.None);
-                    }
-                    Assert.Equal(Outcome.Complete, g.End, where + ": complete");
-                    Assert.Equal(1.0, g.Progress, where + ": progress 1");
-                    Assert.Equal(1, Events(g, "goal").Count, where + ": goal once");
-                    Assert.Equal(cells, g.Cells.Count, where + ": cells");
-                }
-        }
-
-        [Test]
-        public static void ASettlingColonyIsNoSoftlock()
-        {
-            var s = new Session(New(Quiet + QuickDivisions + "goalCells = 2\nsettleFrames = 3000\nimportGlucose = 20\n"), 0);
-            for (int i = 0; i < 20000 && !s.Done; i++) s.Tick(InputFrame.None);
-            Assert.Equal(Outcome.Complete, s.Outcome, "the countdown is progress");
-        }
-
-        /// <summary>AC-11: zero health in cell 2 stays in cell 2 on normal and ends the run on hard, also while settling.</summary>
+        /// <summary>AC-11: zero health in cell 2 stays in cell 2 on normal and ends the run on hard, also while gluing.</summary>
         [Test]
         public static void ZeroHealthInCellTwo()
         {
@@ -287,7 +251,7 @@ namespace Cytocoon.Sim.Tests
             foreach (int[] places in new[] { new[] { B }, new[] { B, C, D } })
             {
                 Game hard = Colony(Quiet + NoSharing, places, Difficulty.Hard);
-                Assert.Equal(places.Length == 3, hard.Settling, "four cells settle");
+                Assert.Equal(places.Length == 3, hard.GoalReached, "four cells glue");
                 Starve(hard.Cells[1]);
                 hard.Step(InputFrame.None);
                 Assert.Equal(Outcome.Fail, hard.End, "a death ends the run on hard");
@@ -794,14 +758,14 @@ namespace Cytocoon.Sim.Tests
         [Test]
         public static void ColonyTuningRanges()
         {
-            foreach (string bad in new[] { "goalCells = 1", "goalCells = 5", "settleFrames = -1", "settleFrames = 18001", "shareRate = -1", "shareRate = 2001", "shareKeepPercent = -1", "shareKeepPercent = 101" })
+            foreach (string bad in new[] { "goalCells = 1", "goalCells = 5", "shareRate = -1", "shareRate = 2001", "shareKeepPercent = -1", "shareKeepPercent = 101" })
             {
                 string message = "";
                 try { New(bad + "\n"); }
                 catch (FormatException e) { message = e.Message; }
                 Assert.True(message.Contains(bad.Split(' ')[0]), bad + " is refused by name, got '" + message + "'");
             }
-            foreach (string good in new[] { "goalCells = 2", "settleFrames = 18000", "shareRate = 0", "shareRate = 2000", "shareKeepPercent = 0", "shareKeepPercent = 100" }) New(good + "\n");
+            foreach (string good in new[] { "goalCells = 2", "shareRate = 0", "shareRate = 2000", "shareKeepPercent = 0", "shareKeepPercent = 100" }) New(good + "\n");
         }
     }
 }

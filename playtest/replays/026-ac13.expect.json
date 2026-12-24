@@ -1,1 +1,1 @@
-{"outcome": "complete", "events": ["gene-start", "gene", "dna-copied", "divide", "goal"]}
+{"outcome": "complete", "events": ["gene-start", "gene", "dna-copied", "divide", "goal", "seam", "organism"]}

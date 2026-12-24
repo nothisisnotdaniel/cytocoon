@@ -104,7 +104,7 @@ namespace Cytocoon.EditorTools
             File.WriteAllText(outFile, sb.Append("}\n").ToString());
         }
 
-        /// <summary>-cytocoonScene start (moment first-frame|grown|virus), mito (moment whole|close), membrane (moment close), nucleus (moment close), transporter (moment close), er (moment close), tracks (moment laid|ghost), colony (moment two|four-trouble|birth, job 068), toxins (moment haze|peroxisome, job 070) or organelles (moment whole|ribosome|vacuole|lysosome, job 071) -cytocoonOut FILE.png</summary>
+        /// <summary>-cytocoonScene start (moment first-frame|grown|virus), mito (moment whole|close), membrane (moment close), nucleus (moment close), transporter (moment close), er (moment close), tracks (moment laid|ghost), colony (moment two|four-trouble|birth, job 068), toxins (moment haze|peroxisome, job 070) or organelles (moment whole|ribosome|vacuole|lysosome, job 071) or finale (moment gluing|organism, job 076) -cytocoonOut FILE.png</summary>
         public static void Shot()
         {
             try
@@ -124,6 +124,7 @@ namespace Cytocoon.EditorTools
                     case "colony": moments = new[] { "two", "four-trouble", "birth" }; break;
                     case "toxins": moments = new[] { "haze", "peroxisome" }; break;
                     case "organelles": moments = new[] { "whole", "ribosome", "vacuole", "lysosome" }; break;
+                    case "finale": moments = new[] { "gluing", "organism" }; break;
                     default: Done(2, "unknown scene '" + scene + "' (start, mito, membrane, nucleus, transporter, er, tracks, colony, toxins, organelles)"); return;
                 }
                 if (Array.IndexOf(moments, moment) < 0) { Done(2, "unknown moment '" + moment + "' for scene " + scene + " (" + string.Join(", ", moments) + ")"); return; }
@@ -131,7 +132,7 @@ namespace Cytocoon.EditorTools
                 var loop = UnityEngine.Object.FindFirstObjectByType<GameLoop>();
                 if (loop == null) { Done(1, MainScene + " has no GameLoop"); return; }
                 var cam = loop.viewCamera != null ? loop.viewCamera : Camera.main;
-                if (scene == "tracks" || scene == "organelles") loop.difficulty = Difficulty.Normal;   // the greedy normal run, the organelles run
+                if (scene == "tracks" || scene == "organelles" || scene == "finale") loop.difficulty = Difficulty.Normal;   // the greedy normal run, the organelles run
                 if (scene == "colony" && moment == "four-trouble")
                 {
                     string missing = FourInTrouble(loop);
@@ -175,6 +176,24 @@ namespace Cytocoon.EditorTools
                         found = OrganelleShot.Reached(loop.Session.View);
                     }
                     if (!found) { Done(1, "organelles " + moment + ": the scripted seed-1 run has no built ribosome, vacuole and lysosome in cell 1 after " + OrganelleShot.MaxSteps + " steps"); return; }
+                }
+                else if (scene == "finale")
+                {
+                    // the greedy normal seed-1 run (job 076): gluing on the first step a seam is at least half glued,
+                    // framed as the game frames cell 1; organism once the run is complete (the jump below settles the
+                    // ending camera; the OnGUI window is not in shots)
+                    Difficulty d;
+                    IPolicy bot = Policies.Create("greedy", 1, out d);
+                    bool found = false;
+                    for (int i = 0; i < 120000 && !loop.Session.Done && !found; i++)
+                    {
+                        loop.Tick(bot.Decide(loop.Session.View));
+                        Observation v = loop.Session.View;
+                        if (moment == "gluing")
+                            for (int p = 0; p < Cytocoon.Core.Places.PairCount; p++) found |= v.IsSeam(p) && v.SeamPercent(p) >= 50;
+                    }
+                    if (moment == "organism") found = loop.Session.Done && loop.Session.Outcome == Outcome.Complete;
+                    if (!found) { Done(1, "finale " + moment + ": the greedy normal seed-1 run never got there"); return; }
                 }
                 else if (scene == "colony" && moment != "four-trouble")
                 {

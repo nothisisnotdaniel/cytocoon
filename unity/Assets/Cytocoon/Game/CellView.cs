@@ -398,6 +398,9 @@ namespace Cytocoon.Game
             return go;
         }
 
+        /// <summary>A lit material of one colour, shared by everything this cell draws in it (job 076: the seam's teeth).</summary>
+        public Material Colour(Color c) { return Mat(c); }
+
         Material Mat(Color c)
         {
             Material m;

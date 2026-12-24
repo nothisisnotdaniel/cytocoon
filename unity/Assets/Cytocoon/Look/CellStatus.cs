@@ -3,13 +3,13 @@ using Cytocoon.Core;
 
 namespace Cytocoon.Look
 {
-    /// <summary>What the colony strip says about a cell (job 068), the first that applies in this order (job 070: Toxins and Slowed).</summary>
-    public enum CellState { None, LowHealth, Virus, Toxins, Starving, Slowed, NeedsLipids, NeedsDna, Growing, Supplier }
+    /// <summary>What the colony strip says about a cell (job 068), the first that applies in this order (job 070: Toxins and Slowed; job 076: Gluing and Glued).</summary>
+    public enum CellState { None, LowHealth, Virus, Toxins, Starving, Slowed, NeedsLipids, NeedsDna, Growing, Supplier, Gluing, Glued }
 
     /// <summary>
     /// The status of a cell in the colony strip (job 068): one state with its words. The first four are trouble (job 070:
     /// "Toxins harm it" after "Virus inside"); a cell in trouble also gets a sac above it. "Slowed n %" (job 070) is not
-    /// trouble. Engine-free, so the .NET host tests it.
+    /// trouble, nor are "Gluing n %" and "Glued" (job 076). Engine-free, so the .NET host tests it.
     /// </summary>
     public readonly struct CellStatus
     {
@@ -30,6 +30,8 @@ namespace Cytocoon.Look
             if (v.Poisoned) return new CellStatus(CellState.Toxins, "Toxins harm it");
             if (v.Starving) return new CellStatus(CellState.Starving, "Starving");
             if (v.Slow > 0) return new CellStatus(CellState.Slowed, "Slowed " + v.Slow + " %");
+            if (v.CellGluing) return new CellStatus(CellState.Gluing, "Gluing " + v.CellSeamPercent + " %");
+            if (v.CellGlued) return new CellStatus(CellState.Glued, "Glued");
             // the rules' wait for lipids lasts until the division; once they are there only the DNA copy is missing
             if (v.WaitingForLipids && v.Lipids < v.DivideLipids) return new CellStatus(CellState.NeedsLipids, "Needs lipids");
             if (v.WaitingForDna) return new CellStatus(CellState.NeedsDna, "Needs DNA copy");
@@ -62,7 +64,7 @@ namespace Cytocoon.Look
     /// <summary>
     /// The shapes of the status icons (job 068), Size × Size masks like <see cref="MoleculeIcons"/>: a broken heart, a
     /// spiky virus, a jagged shard (toxins, job 070), an empty hexagon, an hourglass (slowed, job 070), the lipid and
-    /// nucleotide icons, an arrow up and two hands-out arrows. Every state has its own shape, so no signal rests on colour.
+    /// nucleotide icons, an arrow up, two hands-out arrows, a zipper half open (gluing, job 076) and a closed zipper (glued). Every state has its own shape, so no signal rests on colour.
     /// </summary>
     public static class StatusIcons
     {
@@ -129,6 +131,23 @@ namespace Cytocoon.Look
                     // two arrows away from the middle
                     float ax = Math.Abs(x);
                     return ax >= 7f && ax <= 15f && Math.Abs(y) <= (15f - ax) * 1.1f || ax < 7f && ax >= 1.5f && Math.Abs(y) <= 3f;
+                }
+                case CellState.Gluing:
+                {
+                    // a zipper half open: two rails that close towards the top, teeth only where they have met
+                    float rail = y < 0f ? 3f : 3f + y * 0.7f;
+                    float ax = Math.Abs(x), ay = Math.Abs(y);
+                    if (ay > 14f) return false;
+                    if (ax >= rail && ax <= rail + 3f) return true;
+                    return y < 0f && ax < rail && ((int)Math.Floor((y + 14f) / 3.5f) % 2 == 0) == (x < 0f);
+                }
+                case CellState.Glued:
+                {
+                    // a closed zipper: two straight rails with teeth all along, clasped across the middle
+                    float ax = Math.Abs(x), ay = Math.Abs(y);
+                    if (ay > 14f) return false;
+                    if (ax >= 6f && ax <= 9f) return true;
+                    return ax < 6f && ((int)Math.Floor((y + 14f) / 3.5f) % 2 == 0) == (x < 0f) || ax < 1.5f;
                 }
                 default: return false;
             }

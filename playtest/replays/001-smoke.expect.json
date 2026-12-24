@@ -1,1 +1,1 @@
-{"outcome": "complete", "events": ["start", "build", "environment", "virus", "virus-cleared", "divide", "goal"]}
+{"outcome": "complete", "events": ["start", "build", "environment", "virus", "virus-cleared", "divide", "goal", "seam", "organism"]}

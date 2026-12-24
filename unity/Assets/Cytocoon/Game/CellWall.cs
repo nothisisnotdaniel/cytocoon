@@ -12,7 +12,8 @@ namespace Cytocoon.Game
     /// paint stays in place because the shader projects the painting from where each point was before it moved (uv0,
     /// <see cref="MitoShader.PaintFromUv"/>). The rim is one mesh of three rings around the wall's foot, raised to the
     /// wall's top where the wall hides it, drawn additive in cream; its outer ring faces away from the camera, so the
-    /// glow fades out. View only.
+    /// glow fades out. Since job 076 the same copy also flattens the wall along a glued seam (<see cref="Press"/>):
+    /// every point beyond a seam's flat face is moved onto it. View only.
     /// </summary>
     public sealed class CellWall
     {
@@ -34,6 +35,10 @@ namespace Cytocoon.Game
         readonly Vector3[] rimVerts, rimNorms;
         readonly int steps;
         bool rimBent = true;
+        /// <summary>True while the copy has the model's own triangles (no split), as <see cref="Press"/> needs.</summary>
+        bool plainTriangles;
+        /// <summary>The flat faces last pressed: towards +x, −x, +z and −z.</summary>
+        readonly float[] pressed = { -1f, -1f, -1f, -1f };
 
         /// <summary>
         /// The wall of a cell under body: the painted membrane when model is not null (else the caller draws the bead
@@ -148,6 +153,61 @@ namespace Cytocoon.Game
             }
         }
 
+        /// <summary>
+        /// Flattens the wall along its glued seams (job 076): planes holds the distance from the cell's centre to the
+        /// flat face towards +x, −x, +z and −z (<see cref="SeamLook.Plane"/>), or infinity where there is no pressed
+        /// seam. Every point of the wall beyond a face is moved onto it and faces along the seam's axis.
+        /// </summary>
+        public void Press(float[] planes)
+        {
+            if (model == null) return;
+            if (bending && plainTriangles && Same(planes)) return;
+            for (int k = 0; k < 4; k++) pressed[k] = planes[k];
+            if (bent == null) MakeBent();
+            if (!plainTriangles)
+            {
+                bent.vertices = rest;
+                bent.SetUVs(0, rest);   // where each point was: the shader paints from here
+                bent.SetTriangles(model.Triangles, 0);
+                plainTriangles = true;
+                bentAxis = -1;
+            }
+            int n = model.Vertices.Count;
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 p = rest[i];
+                Vec3 n0 = model.Normals[i];
+                Vector3 normal = new Vector3(n0.X, n0.Y, n0.Z);
+                if (p.x > planes[0]) { p.x = planes[0]; normal = Vector3.right; }
+                if (p.x < -planes[1]) { p.x = -planes[1]; normal = Vector3.left; }
+                if (p.z > planes[2]) { p.z = planes[2]; normal = Vector3.forward; }
+                if (p.z < -planes[3]) { p.z = -planes[3]; normal = Vector3.back; }
+                verts[i] = p;
+                norms[i] = normal;
+            }
+            for (int i = n; i < verts.Length; i++)
+            {
+                verts[i] = rest[i];
+                norms[i] = Vector3.up;
+            }
+            bent.vertices = verts;
+            bent.normals = norms;
+            bent.RecalculateBounds();
+            if (rimBent) ShapeRim(0f, 0f, 1f, 0f);
+            if (!bending)
+            {
+                bending = true;
+                wallFilter.sharedMesh = bent;
+                SetPaintFromUv(1f);
+            }
+        }
+
+        bool Same(float[] planes)
+        {
+            for (int k = 0; k < 4; k++) if (Math.Abs(planes[k] - pressed[k]) > 1e-5f) return false;
+            return true;
+        }
+
         /// <summary>The copy of the shared wall that bends: the model's points, plus the ring and floor point at the neck twice.</summary>
         void MakeBent()
         {
@@ -168,6 +228,7 @@ namespace Cytocoon.Game
         void Split(int axis)
         {
             bentAxis = axis;
+            plainTriangles = false;
             int n = model.Vertices.Count, profile = model.ProfileCount, wallCount = model.WallVertexCount;
             for (int j = 0; j < profile; j++) rest[n + j] = rest[model.WallIndex(axis, j)];
             rest[n + profile] = rest[wallCount + 1 + axis];

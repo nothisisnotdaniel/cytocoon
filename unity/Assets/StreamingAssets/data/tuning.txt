@@ -3,9 +3,12 @@
 # Amounts are milli-molecules (1000 = one molecule) and rates are per fixed step (60 steps per second),
 # except costs and storage sizes, which are whole molecules. Percentages are whole percent.
 
-# The goal: the cells divide until goalCells live together, then the colony settles for settleFrames steps.
+# The goal: the cells divide until goalCells live together, then their ribosomes glue the touching walls (job 076).
 goalCells = 4                # cells the colony grows to (2..4)
-settleFrames = 3600          # steps the run stays open after the last birth; 0 ends it at once (0..18000)
+glueSeam = 90                # whole adhesion proteins one seam needs to be glued: the length of the finale (20..400)
+glueAmino = 20               # milli-amino acids one ribosome step of gluing uses (5..60)
+glueAtp = 100                # milli-ATP one ribosome step of gluing uses (20..300)
+glueMake = 20                # milli-adhesion proteins one ribosome step adds to its target seam (5..60)
 divideProteins = 150000      # proteins per division (60000..600000)
 divideLipids = 60            # lipids per division, whole molecules; never above storageBase (10..80)
 spaceBase = 10               # organelles the cell holds before any growth (6..12)
@@ -23,7 +26,7 @@ startLipids = 20000          # (0..100000)
 startNucleotides = 0         # a head start for the first DNA copy or gene (0..100000)
 startTransporters = 1        # at least 1: the starter transporter always brings in nucleotides
 startMitochondria = 1
-startRibosomes = 1
+startRibosomes = 1           # at least 1: every cell can glue in the finale (1..3)
 startErs = 1                 # at least 1: the starter ER always makes lipids (1..2)
 
 # Machines (per organelle and step)
