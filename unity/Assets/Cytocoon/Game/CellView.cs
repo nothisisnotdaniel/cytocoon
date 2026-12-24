@@ -48,6 +48,10 @@ namespace Cytocoon.Game
         readonly TransporterModel transporter;
         readonly ErModel er;
         GameObject firstEr;
+        // the painted ribosome, vacuole and lysosome (job 071), each null when its look is off; the first built one of each
+        readonly LatheModel ribosome, vacuole, lysosome;
+        readonly GameObject[] firstLathe = new GameObject[3];
+        readonly List<bool> organellePainted = new List<bool>();
         readonly TransporterRing ring;
         long organelleKey = -1, virusKey = -1;
         readonly CytoskeletonView cyto;
@@ -114,6 +118,10 @@ namespace Cytocoon.Game
             look = PaintedMito.Load();
             er = PaintedEr.Load();   // the painted ER (job 065): mesh, painting and material, made once
             transporter = PaintedTransporter.Load();   // the painted transporter (job 060): mesh, painting and material, made once
+            // the painted ribosome, vacuole and lysosome (job 071): mesh, painting and material per kind, made once
+            ribosome = PaintedLathe.Load(Kind.Ribosome);
+            vacuole = PaintedLathe.Load(Kind.Vacuole);
+            lysosome = PaintedLathe.Load(Kind.Lysosome);
             // The transporter ring (job 062), made once: the inner face and the floor's top of the membrane in use, the
             // widest radius of the shape drawn, and the placement values of transporter.txt (PaintedTransporter.Data is
             // null only when that file cannot be parsed; the ring then uses its built-in fallback values).
@@ -325,6 +333,32 @@ namespace Cytocoon.Game
         /// <summary>The orthographic size of the `er close` shot: closeUpSize of er.txt.</summary>
         public float ErCloseUpSize { get { return er != null ? er.Data.CloseUpSize : 0f; } }
 
+        /// <summary>The painted look of a lathe kind (job 071), or null when it is off (or the kind is not one).</summary>
+        LatheModel Lathe(Kind k)
+        {
+            return k == Kind.Ribosome ? ribosome : k == Kind.Vacuole ? vacuole : k == Kind.Lysosome ? lysosome : null;
+        }
+
+        static int LatheSlot(Kind k) { return k == Kind.Ribosome ? 0 : k == Kind.Vacuole ? 1 : k == Kind.Lysosome ? 2 : -1; }
+
+        /// <summary>True when the painted ribosome, vacuole or lysosome (job 071) is drawn, false when its sphere stands in.</summary>
+        public bool PaintedLatheOn(Kind k) { return Lathe(k) != null; }
+
+        /// <summary>True when the cell drawn last has a built organelle of that lathe kind.</summary>
+        public bool HasBuilt(Kind k) { int s = LatheSlot(k); return s >= 0 && firstLathe[s] != null; }
+
+        /// <summary>What the `organelles` close shots look at: the axis of the first built one of the kind, half way up it.</summary>
+        public Vector3 LatheCloseUpPoint(Kind k)
+        {
+            LatheModel m = Lathe(k);
+            GameObject go = firstLathe[LatheSlot(k)];
+            float h = m != null ? m.Top / 2f : 0f;
+            return go.transform.position + Vector3.up * h;
+        }
+
+        /// <summary>The orthographic size of the kind's `organelles` close shot: closeUpSize of its data file.</summary>
+        public float LatheCloseUpSize(Kind k) { LatheModel m = Lathe(k); return m != null ? m.Data.CloseUpSize : 0f; }
+
         /// <summary>The fallback ER: three flat plum cylinders, each narrower than the one below; its floor radius and its height.</summary>
         const float ErFallbackFootprint = Footprints.ErFallback, ErFallbackHeight = 0.36f;
 
@@ -447,8 +481,19 @@ namespace Cytocoon.Game
                 case Kind.Er:
                     go = er != null ? PaintedEr.Create(Root.transform, p.X, p.Z) : ErFallback(new Vector3(p.X, 0f, p.Z));
                     break;
-                case Kind.Ribosome: go = Shape(PrimitiveType.Sphere, Rose, new Vector3(p.X, 0.35f, p.Z), Vector3.one * 0.4f); break;
-                case Kind.Vacuole: go = Shape(PrimitiveType.Sphere, Water, new Vector3(p.X, 0.35f, p.Z), Vector3.one * 0.95f); break;
+                // the painted dome, crater and sac (job 071), each with today's sphere when its look is off
+                case Kind.Ribosome:
+                    if (ribosome != null) go = PaintedLathe.Create(Kind.Ribosome, Root.transform, p.X, p.Z, FloorTop);
+                    else go = Shape(PrimitiveType.Sphere, Rose, new Vector3(p.X, 0.35f, p.Z), Vector3.one * 0.4f);
+                    break;
+                case Kind.Vacuole:
+                    if (vacuole != null) go = PaintedLathe.Create(Kind.Vacuole, Root.transform, p.X, p.Z, FloorTop);
+                    else go = Shape(PrimitiveType.Sphere, Water, new Vector3(p.X, 0.35f, p.Z), Vector3.one * 0.95f);
+                    break;
+                case Kind.Lysosome:
+                    if (lysosome != null) go = PaintedLathe.Create(Kind.Lysosome, Root.transform, p.X, p.Z, FloorTop);
+                    else go = Shape(PrimitiveType.Sphere, Plum, new Vector3(p.X, 0.35f, p.Z), Vector3.one * 0.6f);
+                    break;
                 case Kind.Peroxisome: go = Peroxisome(new Vector3(p.X, 0f, p.Z)); break;
                 default: go = Shape(PrimitiveType.Sphere, Plum, new Vector3(p.X, 0.35f, p.Z), Vector3.one * 0.6f); break;
             }
@@ -523,7 +568,9 @@ namespace Cytocoon.Game
                 organelles.Clear();
                 mitos.Clear();
                 organelleKinds.Clear();
+                organellePainted.Clear();
                 firstEr = null;
+                for (int s = 0; s < firstLathe.Length; s++) firstLathe[s] = null;
                 bool anyTransporter = false;
                 foreach (Organelle o in v.OrganelleList())
                 {
@@ -537,7 +584,10 @@ namespace Cytocoon.Game
                     }
                     go.name = Kinds.Id(o.Kind) + " " + o.Id + (o.Built ? "" : " (building)");
                     organelles.Add(go);
+                    int slot = LatheSlot(o.Kind);
+                    if (slot >= 0 && o.Built && firstLathe[slot] == null) firstLathe[slot] = go;
                     organelleKinds.Add(o.Built ? o.Kind : Kind.None);
+                    organellePainted.Add(Lathe(o.Kind) != null);
                 }
                 toxins.Organelles(v, mitos);
             }
@@ -570,7 +620,10 @@ namespace Cytocoon.Game
             foreach (MitoProjector p in mitos) p.Breathe(clock);
             for (int i = 0; i < organelles.Count; i++)
             {
-                if (organelleKinds[i] == Kind.Ribosome) organelles[i].transform.localScale = Vector3.one * (0.4f + 0.04f * Mathf.Sin(t * 2f + i));
+                if (organelleKinds[i] != Kind.Ribosome) continue;
+                // the painted dome swells by pulse of ribosome.txt (job 071); the fallback ball keeps its old pulse
+                if (organellePainted[i]) organelles[i].transform.localScale = Vector3.one * LatheLook.Pulse(ribosome.Data.Pulse, clock, i);
+                else organelles[i].transform.localScale = Vector3.one * (0.4f + 0.04f * Mathf.Sin(t * 2f + i));
             }
             for (int i = 0; i < viruses.Count; i++) viruses[i].transform.localRotation = Quaternion.Euler(45f, t * 15f + i * 30f, 45f);
         }

@@ -961,6 +961,10 @@ namespace Cytocoon.Sim.Tests
             Assert.True(S(Kind.Lysosome) >= Footprints.Sphere, "lysosomeSize covers " + Footprints.Sphere);
             Assert.True(S(Kind.Peroxisome) >= Footprints.Peroxisome, "peroxisomeSize covers the drawn sac " + Footprints.Peroxisome + " (job 070)");
             Assert.True(S(Kind.Er) >= ed.Footprint && S(Kind.Er) >= Footprints.ErFallback, "erSize covers the ER " + ed.Footprint);
+            // job 071: the painted ribosome, vacuole and lysosome stay inside their rule sizes (footprintMax of the real files)
+            Assert.True(LatheFixtures.Data(LatheData.Ribosome).FootprintMax <= S(Kind.Ribosome), "ribosomeSize covers the painted ribosome's footprintMax");
+            Assert.True(LatheFixtures.Data(LatheData.Vacuole).FootprintMax <= S(Kind.Vacuole), "vacuoleSize covers the painted vacuole's footprintMax");
+            Assert.True(LatheFixtures.Data(LatheData.Lysosome).FootprintMax <= S(Kind.Lysosome), "lysosomeSize covers the painted lysosome's footprintMax");
             TransporterRing ring = TransporterLook.Ring(MembraneFixtures.Model.InnerRadius, 0f, td.MachineRadius, td);
             Assert.True(Math.Abs(t.WallRadius / 100f - ring.Radius) <= 0.05f, "wallRadius " + t.WallRadius + " is within 0.05 of the ring " + ring.Radius);
             Vec3 a = RuleSpace.World(100, 0, 0.05f), b = RuleSpace.World(0, 100, 0.05f);

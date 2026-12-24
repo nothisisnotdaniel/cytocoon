@@ -44,3 +44,15 @@ makes these paintings; the factory never generates or downloads one.
 | unity/Assets/Art/Toxins/Resources.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
 | unity/Assets/Art/Toxins/Resources/Haze.shader | code-drawn (shader text) | own | asset-maker | 2412 |
 | unity/Assets/Art/Toxins/Resources/Haze.shader.meta | code-drawn (Unity import settings) | own | asset-maker | 204 |
+| unity/Assets/Art/Ribosome/Resources/ribosome-iso-v1.jpg | copy of mock/gemini/ribosome-iso-v1.jpg (Gemini, prompt T7) | own | owner (Gemini) | 171298 |
+| unity/Assets/Art/Ribosome.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Ribosome/Resources.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Ribosome/Resources/ribosome-iso-v1.jpg.meta | code-drawn (Unity import settings) | own | asset-maker | 3005 |
+| unity/Assets/Art/Vacuole/Resources/vacuole-iso-v1.jpg | copy of mock/gemini/vacuole-iso-v1.jpg (Gemini, prompt T8) | own | owner (Gemini) | 195520 |
+| unity/Assets/Art/Vacuole.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Vacuole/Resources.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Vacuole/Resources/vacuole-iso-v1.jpg.meta | code-drawn (Unity import settings) | own | asset-maker | 3005 |
+| unity/Assets/Art/Lysosome/Resources/lysosome-iso-v1.jpg | copy of mock/gemini/lysosome-iso-v1.jpg (Gemini, prompt T9) | own | owner (Gemini) | 140436 |
+| unity/Assets/Art/Lysosome.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Lysosome/Resources.meta | code-drawn (Unity import settings) | own | asset-maker | 172 |
+| unity/Assets/Art/Lysosome/Resources/lysosome-iso-v1.jpg.meta | code-drawn (Unity import settings) | own | asset-maker | 3005 |

@@ -71,7 +71,10 @@ reference-profile: this Mac (Apple silicon), headless .NET 10 host: frameMs is t
   the birth) and `four-trouble` (the first random-hard run of seeds 1-40 with four cells, all births ended, and a
   cell in trouble). Scene `toxins` (job 070); moments `haze` (the first greedy-hard run of seeds 1-40 on the step
   its cell 1 holds at least `toxinSlowFrom` toxins while they seep in) and `peroxisome` (the first such run in which, after
-  that step, a built peroxisome of cell 1 breaks toxins down, on that first step). The camera frames the selected cell (cell 1) as in the game; the trouble sacs are in shots,
+  that step, a built peroxisome of cell 1 breaks toxins down, on that first step). Scene `organelles` (job 071); moments `whole`, `ribosome`, `vacuole` and `lysosome` (a
+  scripted normal seed-1 run that reads the vacuole and lysosome genes and builds one of each in cell 1, on the first
+  step cell 1 has a built ribosome, vacuole and lysosome; `whole` is the game's camera, the other three close on
+  that kind's first built one). The camera frames the selected cell (cell 1) as in the game; the trouble sacs are in shots,
   the OnGUI HUD is not.
 - `run` starts `build/macos/Cytocoon.app` (`build/windows/Cytocoon.exe` on Windows), building it first if missing.
 - In the game: keys 1-7 (or the build buttons) choose a kind to place (transporter, mitochondrion, ribosome,
