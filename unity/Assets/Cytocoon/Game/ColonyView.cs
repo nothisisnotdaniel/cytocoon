@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Cytocoon.Core;
 using Cytocoon.Look;
@@ -12,13 +13,17 @@ namespace Cytocoon.Game
     /// time (<see cref="BirthShape"/>); the selected cell's rim; the amber molecules that cross where walls touch while
     /// something passes there (<see cref="CrossingFlow"/>); the camera that glides to the selected cell
     /// (<see cref="CameraGlide"/>); and the trouble sac above each cell in trouble (<see cref="CellStatus"/>), drawn in
-    /// the world so shots show it too. Its look comes from <c>data/colony.txt</c> (<see cref="ColonyData"/>; one warning
+    /// the world so shots show it too. Since job 076 it draws the finale: along each seam the rose adhesion teeth
+    /// (<see cref="SeamLook"/>) and the two cells pressing together into a flat seam, and on the ending screen no rim and
+    /// a camera that pulls out to the whole organism (<see cref="EndCamera"/>). Its look comes from <c>data/colony.txt</c> (<see cref="ColonyData"/>; one warning
     /// and the start values when it cannot load). Everything is made in the constructor; a frame only moves, shows and
     /// hides. View only: it never changes the game state.
     /// </summary>
     public sealed class ColonyView
     {
-        static readonly Color Cream = Hex(0xF1E4D6), Bruise = Hex(0x2E1F3A);
+        static readonly Color Cream = Hex(0xF1E4D6), Bruise = Hex(0x2E1F3A), Rose = Hex(0xD682A0), Ink = Hex(0x12070B);
+        /// <summary>A seam tooth's size in world units: across the seam, the share of its slot along it, the ink outline, its height over the wall's top.</summary>
+        const float ToothAcross = 0.42f, ToothAlong = 0.62f, ToothInk = 0.035f, ToothLift = 0.03f, ToothStagger = 0.07f;
         /// <summary>The trouble sac's look in pixels at its text size: padding, icon, gap, border radius.</summary>
         const float SacPad = 10f, SacIcon = 24f, SacGap = 8f;
         /// <summary>The rim's brightness.</summary>
@@ -44,6 +49,11 @@ namespace Cytocoon.Game
         readonly Sprite[] stateIcons = new Sprite[Enum.GetValues(typeof(CellState)).Length];
         int sampled = int.MinValue;
         static bool warned;
+        /// <summary>The teeth of each seam (job 076): one mesh per pair, ink outlines under rose teeth, made again when the count changes.</summary>
+        readonly GameObject[] teeth = new GameObject[Core.Places.PairCount];
+        readonly Mesh[] teethMesh = new Mesh[Core.Places.PairCount];
+        readonly int[] teethShown = new int[Core.Places.PairCount];
+        readonly float[][] planes = new float[Core.Places.Count][];
 
         /// <summary>One trouble sac: the bruise-purple back, the icon and the text.</summary>
         sealed class Sac
@@ -99,6 +109,18 @@ namespace Cytocoon.Game
                 holds[i] = new TroubleHold();
                 sacs[i] = NewSac(i);
             }
+            var toothMaterials = new[] { cells[0].Colour(Ink), cells[0].Colour(Rose) };
+            for (int p = 0; p < teeth.Length; p++)
+            {
+                teeth[p] = new GameObject("seam teeth " + p);
+                teeth[p].transform.SetParent(Root.transform, false);
+                teethMesh[p] = new Mesh { name = "seam teeth " + p };
+                teeth[p].AddComponent<MeshFilter>().sharedMesh = teethMesh[p];
+                teeth[p].AddComponent<MeshRenderer>().sharedMaterials = toothMaterials;
+                teeth[p].SetActive(false);
+                teethShown[p] = -1;
+            }
+            for (int i = 0; i < planes.Length; i++) planes[i] = new float[4];
         }
 
         /// <summary>colony.txt, or its start values after one warning.</summary>
@@ -147,7 +169,7 @@ namespace Cytocoon.Game
                 if (cells[i].Body.activeSelf != there) cells[i].Body.SetActive(there);
                 bend[i] = false;
                 if (!there) continue;
-                cells[i].Body.transform.localPosition = Point(Grid.Centre(v.Cell(i).Place));
+                cells[i].Body.transform.localPosition = Point(Grid.Centre(v.Cell(i).Place) + Pressed(v, v.Cell(i).Place, planes[i]));
                 cells[i].Root.transform.localScale = Vector3.one;
             }
             // births: the daughter slides out of her mother's place, both bend into a figure eight, her inside grows in
@@ -169,15 +191,105 @@ namespace Cytocoon.Game
             for (int i = 0; i < v.Cells; i++)
             {
                 if (bend[i]) cells[i].Wall.Birth(bendX[i], bendZ[i], bendSeparation[i], bendShoulder[i]);
+                else if (IsPressed(planes[i])) cells[i].Wall.Press(planes[i]);
                 else cells[i].Wall.Whole();
             }
             for (int i = 0; i < v.Cells; i++)
             {
-                // the rim follows a whole wall only: during a pinch it would run along the neck
-                cells[i].Wall.Rim(i == selected && v.Cells > 1 && rim != null && !bend[i]);
+                // the rim follows a whole wall only: during a pinch it would run along the neck; none on the ending screen
+                cells[i].Wall.Rim(i == selected && v.Cells > 1 && rim != null && !bend[i] && !v.Over);
                 cells[i].Draw(v.Cell(i), alpha, input, i == selected);
             }
             DrawCrossing(v, alpha);
+            DrawTeeth(v, alpha);
+        }
+
+        // ---- the seams (job 076)
+
+        /// <summary>
+        /// How far the cell at a place has moved towards its glued neighbours (half of each seam's press), and the
+        /// distance to its flat faces towards +x, −x, +z and −z (infinity where nothing presses).
+        /// </summary>
+        Vec3 Pressed(Observation v, int place, float[] faces)
+        {
+            Vec3 shift = new Vec3(0f, 0f, 0f);
+            for (int k = 0; k < 4; k++) faces[k] = float.PositiveInfinity;
+            for (int p = 0; p < Core.Places.PairCount; p++)
+            {
+                if (!Core.Game.PairHas(p, place) || !v.IsSeam(p)) continue;
+                float press = SeamLook.Press(v.SeamFraction(p), Data.SeamPress);
+                if (press <= 0f) continue;
+                int other = Core.Places.PairFirst(p) == place ? Core.Places.PairSecond(p) : Core.Places.PairFirst(p);
+                Vec3 d = (Grid.Centre(other) - Grid.Centre(place)) / Grid.Spacing;
+                shift = shift + d * (press / 2f);
+                int face = d.X > 0.5f ? 0 : d.X < -0.5f ? 1 : d.Z > 0.5f ? 2 : 3;
+                faces[face] = SeamLook.Plane(Grid.Outer, press);
+            }
+            return shift;
+        }
+
+        static bool IsPressed(float[] faces)
+        {
+            foreach (float f in faces) if (!float.IsPositiveInfinity(f)) return true;
+            return false;
+        }
+
+        /// <summary>The rose teeth of every seam, floor(fraction × seamTeeth), from both ends towards the middle; none while a cell of the seam is being born.</summary>
+        void DrawTeeth(Observation v, double alpha)
+        {
+            int n = Data.SeamTeeth;
+            for (int p = 0; p < Core.Places.PairCount; p++)
+            {
+                int a = v.IndexAt(Core.Places.PairFirst(p)), b = v.IndexAt(Core.Places.PairSecond(p));
+                int count = a >= 0 && b >= 0 && Birth(v, a, alpha) >= 1f && Birth(v, b, alpha) >= 1f ? SeamLook.Teeth(v.SeamFraction(p), n) : 0;
+                bool on = count > 0;
+                if (teeth[p].activeSelf != on) teeth[p].SetActive(on);
+                if (!on || count == teethShown[p]) continue;
+                teethShown[p] = count;
+                MakeTeeth(p, count, n);
+            }
+        }
+
+        /// <summary>The mesh of a seam's first count teeth: one ink quad under each rose one, flat on the walls' top.</summary>
+        void MakeTeeth(int p, int count, int n)
+        {
+            Vec3 touch = Grid.Touch(p), first = Grid.Centre(Core.Places.PairFirst(p)), second = Grid.Centre(Core.Places.PairSecond(p));
+            Vec3 across = (second - first) / Grid.Spacing, along = new Vec3(-across.Z, 0f, across.X);
+            float length = SeamLook.Length(Grid.Outer, Data.SeamPress), slot = length / n, top = cells[0].WallHeight + ToothLift;
+            var verts = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var ink = new List<int>();
+            var rose = new List<int>();
+            for (int k = 0; k < count; k++)
+            {
+                int at = SeamLook.Slot(k, n);
+                // the teeth of the two walls take turns, like a zipper's: each sits a little towards its own wall
+                float stagger = (at % 2 == 0 ? -1f : 1f) * ToothStagger;
+                Vec3 c = touch + along * SeamLook.Offset(at, n, length) + across * stagger;
+                Quad(verts, normals, ink, c, across, along, ToothAcross / 2f + ToothInk, slot * ToothAlong / 2f + ToothInk, top);
+                Quad(verts, normals, rose, c, across, along, ToothAcross / 2f, slot * ToothAlong / 2f, top + 0.01f);
+            }
+            Mesh m = teethMesh[p];
+            m.Clear();
+            m.SetVertices(verts);
+            m.SetNormals(normals);
+            m.subMeshCount = 2;
+            m.SetTriangles(ink, 0);
+            m.SetTriangles(rose, 1);
+            m.RecalculateBounds();
+        }
+
+        static void Quad(List<Vector3> verts, List<Vector3> normals, List<int> tris, Vec3 c, Vec3 across, Vec3 along, float halfAcross, float halfAlong, float y)
+        {
+            int i = verts.Count;
+            foreach (float[] corner in new[] { new[] { -1f, -1f }, new[] { 1f, -1f }, new[] { 1f, 1f }, new[] { -1f, 1f } })
+            {
+                Vec3 q = c + across * (corner[0] * halfAcross) + along * (corner[1] * halfAlong);
+                verts.Add(new Vector3(q.X, y, q.Z));
+                normals.Add(Vector3.up);
+            }
+            // both windings, so the tooth shows from any side
+            tris.AddRange(new[] { i, i + 2, i + 1, i, i + 3, i + 2, i, i + 1, i + 2, i, i + 2, i + 3 });
         }
 
         readonly bool[] bend = new bool[Core.Places.Count];
@@ -250,6 +362,16 @@ namespace Cytocoon.Game
         /// </summary>
         public void Aim(Camera cam, Observation v, int selected, float aspect, float dt, bool jump)
         {
+            if (v.Over)
+            {
+                // job 076: the ending camera pulls out to the whole organism
+                Vec3 o = EndCamera.Target(Grid, v);
+                glide.Aim(o.X, o.Z, Data.EndCameraSize);
+                glide.Advance(jump ? 0f : dt, jump ? 0f : Data.EndCameraSeconds);
+                cam.transform.position = World(new Vec3(glide.X, 0f, glide.Z)) - cam.transform.forward * 40f;
+                cam.orthographicSize = glide.Size;
+                return;
+            }
             Vec3 c = Grid.Centre(v.Cell(selected).Place);
             glide.Aim(c.X, c.Z, CameraGlide.SizeFor(Grid, v, selected, aspect, Data.CameraSize));
             glide.Advance(jump ? 0f : dt, jump ? 0f : Data.CameraSeconds);
@@ -402,6 +524,7 @@ namespace Cytocoon.Game
         public void Free()
         {
             foreach (CellView c in cells) c.Free();
+            foreach (Mesh m in teethMesh) Kill(m);
             Kill(rim);
             Kill(sacSprite.texture);
             Kill(sacSprite);

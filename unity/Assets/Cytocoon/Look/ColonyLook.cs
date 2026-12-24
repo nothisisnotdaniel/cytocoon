@@ -23,10 +23,16 @@ namespace Cytocoon.Look
             new MitoData.Tunable("cameraSeconds", 0f, 2f),
             new MitoData.Tunable("divideSeconds", 0f, 5f),
             new MitoData.Tunable("crossingMax", 1f, 24f),
+            new MitoData.Tunable("seamTeeth", 4f, 32f),
+            new MitoData.Tunable("seamPress", 0f, 0.6f),
+            new MitoData.Tunable("endCameraSize", 8f, 16f),
+            new MitoData.Tunable("endCameraSeconds", 0f, 5f),
+            new MitoData.Tunable("endWindowDelaySeconds", 0f, 5f),
+            new MitoData.Tunable("endWindowFadeSeconds", 0f, 3f),
         };
 
         /// <summary>The tunables that must be whole numbers.</summary>
-        public static readonly string[] WholeTunables = { "troubleHealthPercent", "crossingMax" };
+        public static readonly string[] WholeTunables = { "troubleHealthPercent", "crossingMax", "seamTeeth" };
 
         readonly Dictionary<string, float> values = new Dictionary<string, float>(StringComparer.Ordinal);
 
@@ -35,6 +41,13 @@ namespace Cytocoon.Look
         public float CameraSeconds { get { return values["cameraSeconds"]; } }
         public float DivideSeconds { get { return values["divideSeconds"]; } }
         public int CrossingMax { get { return (int)values["crossingMax"]; } }
+        // The finale (job 076).
+        public int SeamTeeth { get { return (int)values["seamTeeth"]; } }
+        public float SeamPress { get { return values["seamPress"]; } }
+        public float EndCameraSize { get { return values["endCameraSize"]; } }
+        public float EndCameraSeconds { get { return values["endCameraSeconds"]; } }
+        public float EndWindowDelaySeconds { get { return values["endWindowDelaySeconds"]; } }
+        public float EndWindowFadeSeconds { get { return values["endWindowFadeSeconds"]; } }
 
         /// <summary>The value of a tunable by its name in the file.</summary>
         public float Get(string key) { return values[key]; }
@@ -50,6 +63,12 @@ namespace Cytocoon.Look
             d.values["cameraSeconds"] = 0.4f;
             d.values["divideSeconds"] = 2f;
             d.values["crossingMax"] = 8f;
+            d.values["seamTeeth"] = 12f;
+            d.values["seamPress"] = 0.25f;
+            d.values["endCameraSize"] = 11f;
+            d.values["endCameraSeconds"] = 2f;
+            d.values["endWindowDelaySeconds"] = 1.5f;
+            d.values["endWindowFadeSeconds"] = 0.8f;
             return d;
         }
 
@@ -194,6 +213,55 @@ namespace Cytocoon.Look
             X = fromX + (toX - fromX) * s;
             Z = fromZ + (toZ - fromZ) * s;
             Size = fromSize + (toSize - fromSize) * s;
+        }
+    }
+
+    /// <summary>
+    /// The look of a seam (job 076), view only: rose adhesion teeth that clasp across two touching walls like a zipper,
+    /// appearing from both ends of the seam towards its middle, while the two cells press together and the touching
+    /// walls flatten into a straight seam. Lengths in world units.
+    /// </summary>
+    public static class SeamLook
+    {
+        /// <summary>The share of the wall's outer radius a seam's teeth run along at the least (no press).</summary>
+        public const float LeastLength = 0.3f;
+
+        static double Clamp(double f) { return f < 0 ? 0 : f > 1 ? 1 : f; }
+
+        /// <summary>The teeth drawn at a glue fraction: floor(fraction × seamTeeth).</summary>
+        public static int Teeth(double fraction, int seamTeeth) { return (int)Math.Floor(Clamp(fraction) * seamTeeth + 1e-9); }
+
+        /// <summary>The slot (0 at one end, seamTeeth − 1 at the other) of the k-th tooth: from both ends towards the middle.</summary>
+        public static int Slot(int k, int seamTeeth) { return k % 2 == 0 ? k / 2 : seamTeeth - 1 - k / 2; }
+
+        /// <summary>A slot's offset from the seam's middle along the seam, for a seam of the given length.</summary>
+        public static float Offset(int slot, int seamTeeth, float length) { return ((slot + 0.5f) / seamTeeth - 0.5f) * length; }
+
+        /// <summary>How far the two cells of a seam have pressed together: fraction × seamPress.</summary>
+        public static float Press(double fraction, float seamPress) { return (float)Clamp(fraction) * seamPress; }
+
+        /// <summary>The distance from a cell's centre to the flat face of a seam pressed by press (each cell gives half).</summary>
+        public static float Plane(float outer, float press) { return outer - press / 2f; }
+
+        /// <summary>The length the teeth run along: the flat stretch of a fully pressed seam, or a least length.</summary>
+        public static float Length(float outer, float seamPress)
+        {
+            float plane = Plane(outer, seamPress);
+            float chord = 2f * MathF.Sqrt(Math.Max(0f, outer * outer - plane * plane));
+            return Math.Max(chord, LeastLength * outer);
+        }
+    }
+
+    /// <summary>The ending camera (job 076): it frames the whole organism, from the centre of the occupied places.</summary>
+    public static class EndCamera
+    {
+        /// <summary>The centre of the places that hold a cell.</summary>
+        public static Vec3 Target(ColonyPlaces places, Observation v)
+        {
+            if (v.Cells == 0) return places.Centre(0);
+            Vec3 sum = new Vec3(0f, 0f, 0f);
+            for (int i = 0; i < v.Cells; i++) sum = sum + places.Centre(v.Cell(i).Place);
+            return sum / v.Cells;
         }
     }
 

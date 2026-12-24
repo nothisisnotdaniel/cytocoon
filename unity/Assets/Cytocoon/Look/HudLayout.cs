@@ -202,4 +202,40 @@ namespace Cytocoon.Look
             return Kept(x, y, Math.Min(w, Width), Math.Min(h, Height));
         }
     }
+
+    /// <summary>
+    /// The ending window (job 076): a membrane window in the lower third of the screen, so the organism stays in view
+    /// above it, with the heading, one line under it, the time played, the difficulty and one button. It scales with
+    /// the window's height (720 = 1), as <see cref="HudLayout"/> does.
+    /// </summary>
+    public sealed class EndingLayout
+    {
+        /// <summary>The heading's and the body's text size in a 1280×720 window, px.</summary>
+        public const int BaseHeadingPx = 28, BaseBodyPx = HudLayout.BaseFontPx;
+
+        public readonly float Width, Height, Scale;
+        public readonly int HeadingPx, BodyPx;
+        public readonly HudRect Window, Heading, Line, Time, Difficulty, Button;
+
+        public EndingLayout(float width, float height)
+        {
+            Width = width;
+            Height = height;
+            float s = Scale = Math.Max(1f, height / 720f);
+            HeadingPx = (int)MathF.Round(BaseHeadingPx * s);
+            BodyPx = (int)MathF.Round(BaseBodyPx * s);
+            float margin = 10f * s, pad = 14f * s, heading = 36f * s, row = 26f * s, buttonH = 48f * s;
+            float w = Math.Min(640f * s, width - 2f * margin);
+            float h = pad + heading + 4f * s + 3f * row + 10f * s + buttonH + pad;
+            Window = new HudRect((width - w) / 2f, height - margin - h, w, h);
+            float x = Window.X + pad, inner = w - 2f * pad, y = Window.Y + pad;
+            Heading = new HudRect(x, y, inner, heading);
+            y = Heading.Bottom + 4f * s;
+            Line = new HudRect(x, y, inner, row);
+            Time = new HudRect(x, Line.Bottom, inner, row);
+            Difficulty = new HudRect(x, Time.Bottom, inner, row);
+            float buttonW = Math.Min(280f * s, inner);
+            Button = new HudRect(Window.X + (w - buttonW) / 2f, Difficulty.Bottom + 10f * s, buttonW, buttonH);
+        }
+    }
 }

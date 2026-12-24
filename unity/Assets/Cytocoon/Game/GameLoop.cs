@@ -78,6 +78,7 @@ namespace Cytocoon.Game
             session.SoftlockFrames = int.MaxValue; // a human may leave the cell running; the watchdog is for bots
             accumulator = 0;
             saved = false;
+            OverSince = -1.0;
             NucleusPanelOpen = false;
             died = 0;
             toldShare = false;
@@ -181,14 +182,28 @@ namespace Cytocoon.Game
             Aim(Time.unscaledDeltaTime, false);
             Render();
             if (session.Done && !saved) SaveReplay();
+            if (session.View.Over && OverSince < 0.0) OverSince = Time.unscaledTimeAsDouble;
+            if (session.View.Over && input.TitlePressed) ToTitle();
+        }
+
+        /// <summary>The real time the ending screen began (job 076), or −1 while the run goes on; the HUD fades its window in from it.</summary>
+        public double OverSince { get; private set; } = -1.0;
+
+        /// <summary>
+        /// Leaves the ending screen (job 076). There is no title screen yet (story #37 points this at it): until then it
+        /// starts a new run on the same difficulty with a new seed, which is where the game opens. The finished run's
+        /// replay is already saved (on <see cref="Session.Done"/>).
+        /// </summary>
+        public void ToTitle()
+        {
+            if (!saved && session != null && session.Done) SaveReplay();
+            Begin(unchecked((ulong)Environment.TickCount));
         }
 
         void OnGUI()
         {
             if (session != null) Hud.Draw(this);
         }
-
-        public void Restart() { Begin(unchecked((ulong)Environment.TickCount)); }
 
         void SaveReplay()
         {

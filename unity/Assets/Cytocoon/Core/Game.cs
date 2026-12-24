@@ -8,8 +8,8 @@ namespace Cytocoon.Core
     /// engine, no clock, no floats: everything is whole numbers stepped by <see cref="Step"/>, one fixed update of
     /// 1/60 s. The only randomness is <see cref="Random"/>. Each step runs the one input in the cell it names, the
     /// environment and the toxin spell (job 070), every cell in order of birth (<see cref="Cell"/>), the divisions, the sharing through touching
-    /// walls (<see cref="Sharing"/>) and the goal check. Once the last cell is born (event "goal") the colony settles
-    /// for <see cref="Tuning.SettleFrames"/> steps and the run is complete. The rules don't know which cell the player
+    /// walls (<see cref="Sharing"/>) and the goal check. Once the last cell is born (event "goal") the ribosomes of
+    /// every cell glue the touching walls (job 076): the run is complete when every seam is glued (event "organism"). The rules don't know which cell the player
     /// has selected: that belongs to the view.
     /// </summary>
     public sealed class Game
@@ -32,10 +32,14 @@ namespace Cytocoon.Core
 
         /// <summary>1 once a cell died, which ends the run (hard).</summary>
         public int Deaths { get; private set; }
-        /// <summary>True from the birth of the last cell to the end of the run.</summary>
-        public bool Settling { get; private set; }
-        /// <summary>Steps left until the settled colony completes the run.</summary>
-        public int SettleLeft { get; private set; }
+        /// <summary>True from the "goal" event (the birth of the last cell) on.</summary>
+        public bool GoalReached { get; private set; }
+
+        /// <summary>
+        /// The glue of each touching pair in pair order (<see cref="Places"/>), milli-adhesion proteins from 0 to
+        /// glueSeam × 1000 (job 076). Only a seam, a pair whose two places both hold a cell, ever gets glue.
+        /// </summary>
+        readonly int[] glue = new int[Places.PairCount];
 
         /// <summary>The outside of every cell, in percent of the normal supply.</summary>
         public int Food { get; private set; }
@@ -71,6 +75,88 @@ namespace Cytocoon.Core
         /// <summary>True once the colony has all its cells: no cell divides any more.</summary>
         public bool Full { get { return Cells.Count >= Tuning.GoalCells; } }
 
+        /// <summary>True from the step after "goal" until the run ends: the ribosomes of a full colony make adhesion proteins.</summary>
+        public bool Gluing { get { return GoalReached && End == Outcome.None; } }
+
+        /// <summary>Milli-adhesion proteins one seam needs.</summary>
+        public int SeamNeed { get { return Tuning.GlueSeam * Milli; } }
+
+        /// <summary>True when both places of a pair hold a cell.</summary>
+        public bool IsSeam(int pair) { return At(Places.PairFirst(pair)) != null && At(Places.PairSecond(pair)) != null; }
+
+        /// <summary>The glue of a pair, in milli-adhesion proteins.</summary>
+        public int Glue(int pair) { return glue[pair]; }
+
+        /// <summary>True when a seam's glue has reached <see cref="SeamNeed"/>.</summary>
+        public bool SeamGlued(int pair) { return IsSeam(pair) && glue[pair] >= SeamNeed; }
+
+        /// <summary>The seams of the colony.</summary>
+        public int Seams
+        {
+            get
+            {
+                int n = 0;
+                for (int pair = 0; pair < Places.PairCount; pair++) if (IsSeam(pair)) n++;
+                return n;
+            }
+        }
+
+        /// <summary>The glued seams of the colony.</summary>
+        public int SeamsGlued
+        {
+            get
+            {
+                int n = 0;
+                for (int pair = 0; pair < Places.PairCount; pair++) if (SeamGlued(pair)) n++;
+                return n;
+            }
+        }
+
+        /// <summary>The glue of all seams together.</summary>
+        public long TotalGlue
+        {
+            get
+            {
+                long n = 0;
+                for (int pair = 0; pair < Places.PairCount; pair++) n += glue[pair];
+                return n;
+            }
+        }
+
+        /// <summary>True when a pair touches this place.</summary>
+        public static bool PairHas(int pair, int place) { return Places.PairFirst(pair) == place || Places.PairSecond(pair) == place; }
+
+        /// <summary>
+        /// The target of a gluing ribosome at a place (rule 4): its unglued seam with the least glue, ties to the lower
+        /// pair index; -1 when its seams are all glued.
+        /// </summary>
+        public int GlueTarget(int place)
+        {
+            int best = -1;
+            for (int pair = 0; pair < Places.PairCount; pair++)
+            {
+                if (!PairHas(pair, place) || !IsSeam(pair) || glue[pair] >= SeamNeed) continue;
+                if (best < 0 || glue[pair] < glue[best]) best = pair;
+            }
+            return best;
+        }
+
+        /// <summary>Adds glue to a seam, never above <see cref="SeamNeed"/>; the addition that glues it emits "seam".</summary>
+        internal void AddGlue(int pair, int amount)
+        {
+            if (glue[pair] >= SeamNeed) return;
+            glue[pair] = Math.Min(SeamNeed, glue[pair] + amount);
+            if (glue[pair] < SeamNeed) return;
+            int a = At(Places.PairFirst(pair)).Number, b = At(Places.PairSecond(pair)).Number;
+            Emit("seam", "cell " + Math.Min(a, b) + " and cell " + Math.Max(a, b));
+        }
+
+        /// <summary>
+        /// Sets a seam's glue: for tests and bot start states only (job 076), like <see cref="ForceToxinSpell"/>. It
+        /// emits nothing and never ends the run by itself.
+        /// </summary>
+        public void SetGlue(int pair, int amount) { glue[pair] = Math.Max(0, Math.Min(SeamNeed, amount)); }
+
         /// <summary>The cell at a place of the square, or null.</summary>
         public Cell At(int place)
         {
@@ -92,15 +178,27 @@ namespace Cytocoon.Core
             }
         }
 
-        /// <summary>Share of the goal reached: cells born, plus the furthest protein stock of a cell that can still divide. 1 only when the run is complete.</summary>
+        /// <summary>
+        /// Share of the goal reached (job 076, rule 8): cells born plus the furthest protein stock of a cell that can
+        /// still divide, then the gluing as one more step the size of a division. 1 only when the run is complete.
+        /// </summary>
         public double Progress
         {
             get
             {
                 if (End == Outcome.Complete) return 1.0;
-                int most = 0;
-                foreach (Cell c in Cells) if (!c.Finished) most = Math.Max(most, c.Proteins);
-                double p = (Cells.Count - 1 + (double)most / Tuning.DivideProteins) / (Tuning.GoalCells - 1);
+                double p;
+                if (Full)
+                {
+                    long need = (long)Seams * SeamNeed;
+                    p = (Tuning.GoalCells - 1 + (need > 0 ? (double)TotalGlue / need : 0)) / Tuning.GoalCells;
+                }
+                else
+                {
+                    int most = 0;
+                    foreach (Cell c in Cells) if (!c.Finished) most = Math.Max(most, c.Proteins);
+                    p = (Cells.Count - 1 + (double)most / Tuning.DivideProteins) / Tuning.GoalCells;
+                }
                 return Math.Min(0.99, p);
             }
         }
@@ -112,7 +210,7 @@ namespace Cytocoon.Core
             {
                 long key = (long)(Cells.Count - 1) * Tuning.GoalCells * Tuning.DivideProteins;
                 foreach (Cell c in Cells) key += c.Proteins;
-                return Settling ? key + Tuning.SettleFrames - SettleLeft : key;
+                return key + TotalGlue;
             }
         }
 
@@ -226,17 +324,22 @@ namespace Cytocoon.Core
             }
         }
 
-        /// <summary>The last birth starts the settling; at its end the run is complete.</summary>
+        /// <summary>
+        /// The last birth emits "goal" and starts the gluing on the next step (job 076, rule 2); the run is complete on
+        /// the step its last seam is glued (rule 6).
+        /// </summary>
         void StepGoal()
         {
-            if (Settling) SettleLeft--;
-            else if (Full)
+            if (!GoalReached)
             {
-                Settling = true;
-                SettleLeft = Tuning.SettleFrames;
+                if (!Full) return;
+                GoalReached = true;
                 Emit("goal", (Tuning.GoalCells == 2 ? "two" : Tuning.GoalCells == 3 ? "three" : "four") + " cells");
+                return;
             }
-            if (Settling && SettleLeft <= 0) End = Outcome.Complete;
+            if (SeamsGlued < Seams) return;
+            End = Outcome.Complete;
+            Emit("organism", "the first multicellular organism");
         }
 
         void NewEnvironment()
@@ -263,8 +366,8 @@ namespace Cytocoon.Core
             }
             h.Add((int)End);
             h.Add(Deaths);
-            h.Add(Settling);
-            h.Add(SettleLeft);
+            h.Add(GoalReached);
+            for (int pair = 0; pair < Places.PairCount; pair++) h.Add(glue[pair]);
             h.Add(Food);
             h.Add(OxygenOutside);
             Toxins.AddTo(ref h, withClock);

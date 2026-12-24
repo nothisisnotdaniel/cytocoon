@@ -28,7 +28,7 @@ namespace Cytocoon.Core
 
     /// <summary>
     /// The one-line explanations of GAME.md's audience rule (job 065): one for every molecule, every organelle kind,
-    /// the Grow action, the nucleus, its DNA copy and its genes (job 066), the Track button and drift (job 067), toxins and the haze (job 070). They live with the rules so every view shows the same text and a test can check them.
+    /// the Grow action, the nucleus, its DNA copy and its genes (job 066), the Track button and drift (job 067), toxins and the haze (job 070), adhesion proteins (job 076). They live with the rules so every view shows the same text and a test can check them.
     /// </summary>
     public static class Explain
     {
@@ -43,6 +43,8 @@ namespace Cytocoon.Core
         public const string Toxins = "Toxins. Seep in from outside; they slow machines and, in large amounts, harm the cell.";
         /// <summary>The toxin haze outside (job 070).</summary>
         public const string Haze = "Toxin haze. Toxins seep in through the membrane while it lasts.";
+        /// <summary>Adhesion proteins along a seam (job 076).</summary>
+        public const string Adhesion = "Adhesion proteins \u2013 ribosomes make them from amino acids and ATP; they glue touching walls together.";
 
         /// <summary>The explanation of the gene of a kind; empty for a kind without a gene.</summary>
         public static string OfGene(Kind k)

@@ -53,8 +53,14 @@ namespace Cytocoon.Core
         public readonly int TrackAminoPerUnit, TrackRefundPercent, TrackMax;
 
         // The colony (job 068).
-        /// <summary>How many cells the colony grows to, and the steps it settles after the last birth before the run is complete.</summary>
-        public readonly int GoalCells, SettleFrames;
+        /// <summary>How many cells the colony grows to.</summary>
+        public readonly int GoalCells;
+
+        // The finale (job 076): ribosomes of a full colony glue the touching walls.
+        /// <summary>Whole adhesion proteins one seam needs to be glued.</summary>
+        public readonly int GlueSeam;
+        /// <summary>Milli-amino acids and milli-ATP one ribosome step of gluing uses, and the milli-adhesion proteins it adds.</summary>
+        public readonly int GlueAmino, GlueAtp, GlueMake;
         /// <summary>The most of one molecule that passes a touching wall per step, in milli-molecules; 0 turns sharing off.</summary>
         public readonly int ShareRate;
         /// <summary>A cell gives only what it holds above this share of its storage.</summary>
@@ -151,7 +157,7 @@ namespace Cytocoon.Core
             StartNucleotides = get("startNucleotides");
             StartTransporters = get("startTransporters");
             StartMitochondria = get("startMitochondria");
-            StartRibosomes = get("startRibosomes");
+            StartRibosomes = ranged("startRibosomes", 1, 3);
             StartErs = get("startErs");
             ImportGlucose = get("importGlucose");
             ImportAmino = get("importAmino");
@@ -230,7 +236,10 @@ namespace Cytocoon.Core
             TrackRefundPercent = ranged("trackRefundPercent", 0, 100);
             TrackMax = ranged("trackMax", 8, 80);
             GoalCells = ranged("goalCells", 2, Places.Count);
-            SettleFrames = ranged("settleFrames", 0, 18000);
+            GlueSeam = ranged("glueSeam", 20, 400);
+            GlueAmino = ranged("glueAmino", 5, 60);
+            GlueAtp = ranged("glueAtp", 20, 300);
+            GlueMake = ranged("glueMake", 5, 60);
             ShareRate = ranged("shareRate", 0, 2000);
             ShareKeepPercent = ranged("shareKeepPercent", 0, 100);
             if (TrackFrames >= DiffuseFrames) throw new FormatException("tuning: 'trackFrames' must be below 'diffuseFrames' (a track is faster than drift)");

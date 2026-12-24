@@ -7,7 +7,7 @@ namespace Cytocoon.Core
     /// What the player sees: the HUD (the six molecules, storage, proteins, room, health, the outside, the nucleus's genes and DNA copy), the organelles and viruses
     /// in the cell, and the numbers of the info windows (build costs, what each machine makes and uses).
     /// Since job 068 it is one cell's view: <see cref="Cell"/> gives the others, and the colony's own facts (the cells,
-    /// the settling, what passes through the walls) are the same in all of them.
+    /// the gluing of the seams, what passes through the walls) are the same in all of them.
     /// Bots read only this, and the Unity view draws only this. It never changes the game.
     /// </summary>
     public sealed class Observation
@@ -41,9 +41,26 @@ namespace Cytocoon.Core
         public int Age { get { return colony.Frame - c.BornFrame; } }
         /// <summary>True when this cell will not divide again: its ribosomes rest and it copies no DNA.</summary>
         public bool Finished { get { return c.Finished; } }
-        /// <summary>True from the last birth to the end of the run, and the steps left until then.</summary>
-        public bool Settling { get { return colony.Settling; } }
-        public int SettleLeft { get { return colony.SettleLeft; } }
+        // The finale (job 076).
+        /// <summary>True from the step after "goal" until the run ends: the ribosomes glue the seams.</summary>
+        public bool Gluing { get { return colony.Gluing; } }
+        /// <summary>True from the "goal" event on.</summary>
+        public bool GoalReached { get { return colony.GoalReached; } }
+        /// <summary>The seams of the colony (touching pairs whose places both hold a cell), and how many are glued.</summary>
+        public int Seams { get { return colony.Seams; } }
+        public int SeamsGlued { get { return colony.SeamsGlued; } }
+        /// <summary>True when the pair is a seam.</summary>
+        public bool IsSeam(int pair) { return colony.IsSeam(pair); }
+        /// <summary>A seam's glue in percent of its need, rounded down; 0 for a pair that is no seam.</summary>
+        public int SeamPercent(int pair) { return colony.IsSeam(pair) ? (int)((long)colony.Glue(pair) * 100 / colony.SeamNeed) : 0; }
+        /// <summary>A seam's glue as a fraction of its need, 0 to 1, for the view.</summary>
+        public double SeamFraction(int pair) { return colony.IsSeam(pair) ? (double)colony.Glue(pair) / colony.SeamNeed : 0; }
+        public bool SeamGlued(int pair) { return colony.SeamGlued(pair); }
+        /// <summary>True while this cell glues (a seam of it is not yet glued), and true once all its seams are glued.</summary>
+        public bool CellGluing { get { return c.Gluing; } }
+        public bool CellGlued { get { return c.Glued; } }
+        /// <summary>The glue of this cell's own seams in percent of their total need, rounded down.</summary>
+        public int CellSeamPercent { get { return c.SeamPercent; } }
         /// <summary>What passed across a touching pair in the last step, in milli-molecules; above 0 from its first place to its second.</summary>
         public int Passed(int pair, Molecule m) { return colony.Passed[pair * Sharing.Molecules + (int)m]; }
         /// <summary>The index of the cell at a place, or -1.</summary>
@@ -229,9 +246,9 @@ namespace Cytocoon.Core
         /// <summary>Mitochondria, plus built peroxisomes at their full rate (job 070).</summary>
         public int OxygenUse { get { return c.Count(Kind.Mitochondrion) * colony.Tuning.MitoOxygen + c.Built(Kind.Peroxisome) * colony.Tuning.PeroxisomeOxygen; } }
         public int AminoIn { get { return c.Count(Kind.Transporter) * colony.Tuning.ImportAmino * colony.Food / 100; } }
-        /// <summary>Ribosomes that work: none in a cell that finished dividing.</summary>
-        int Ribosomes { get { return c.Finished ? 0 : c.Count(Kind.Ribosome); } }
-        public int AminoUse { get { return Ribosomes * colony.Tuning.RiboAmino; } }
+        /// <summary>Ribosomes that work: none in a cell that finished dividing and is not gluing (job 076).</summary>
+        int Ribosomes { get { return c.Finished && !c.Gluing ? 0 : c.Count(Kind.Ribosome); } }
+        public int AminoUse { get { return Ribosomes * (c.Gluing ? colony.Tuning.GlueAmino : colony.Tuning.RiboAmino); } }
         public int NucleotidesIn { get { return c.Count(Kind.Transporter) * colony.Tuning.ImportNucleotide * colony.Food / 100; } }
         public int LipidsMade { get { return c.Count(Kind.Er) * colony.Tuning.ErMakeLipid; } }
         public int AtpMade { get { return c.Count(Kind.Mitochondrion) * colony.Tuning.MitoAtp; } }
@@ -240,7 +257,7 @@ namespace Cytocoon.Core
         {
             get
             {
-                return Ribosomes * colony.Tuning.RiboAtp + c.Count(Kind.Er) * colony.Tuning.ErUseAtp + c.Organelles.Count * colony.Tuning.UpkeepAtp
+                return Ribosomes * (c.Gluing ? colony.Tuning.GlueAtp : colony.Tuning.RiboAtp) + c.Count(Kind.Er) * colony.Tuning.ErUseAtp + c.Organelles.Count * colony.Tuning.UpkeepAtp
                        + c.Viruses.Count * colony.Tuning.VirusDrainAtp;
             }
         }

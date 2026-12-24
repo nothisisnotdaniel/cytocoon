@@ -14,8 +14,11 @@ namespace Cytocoon.Sim.Tests
         /// (startTransporters below 1 is refused), so these tests switch its glucose and amino acids off instead.
         /// </summary>
         const string NoImport = "importGlucose = 0\nimportAmino = 0\n";
-        /// <summary>Only the starter ER works: nothing comes in, no mitochondrion or ribosome, no upkeep.</summary>
-        const string OnlyEr = Quiet + NoImport + "startMitochondria = 0\nstartRibosomes = 0\nupkeepAtp = 0\n";
+        /// <summary>
+        /// Only the starter ER works: nothing comes in, no mitochondrion, no upkeep, and the starter ribosome (at least one
+        /// since job 076) needs more than any store holds, so nothing is shipped to it and it never runs.
+        /// </summary>
+        const string OnlyEr = Quiet + NoImport + "startMitochondria = 0\nriboAmino = 1000000\nriboAtp = 1000000\nupkeepAtp = 0\n";
         /// <summary>Only the starter ribosome works: the ER has no glucose.</summary>
         const string OnlyRibosome = Quiet + NoImport + "startMitochondria = 0\nupkeepAtp = 0\nstartGlucose = 0\nstartLipids = 0\n";
         /// <summary>The DNA copy is full on the first step (job 066), for tests of what else a division takes.</summary>
@@ -167,7 +170,7 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(ribo.StockAtp, First(g, Kind.Ribosome).StockAtp, "a stopped ribosome uses no ATP");
             Assert.Equal(0, g.Divisions, "no lipids, no division");
 
-            const string onlyMito = Quiet + NoImport + "startRibosomes = 0\nupkeepAtp = 0\noxygenInflow = 0\nstartLipids = 100000\n";
+            const string onlyMito = Quiet + NoImport + "riboAmino = 1000000\nriboAtp = 1000000\nupkeepAtp = 0\noxygenInflow = 0\nstartLipids = 100000\n";
             Game full = New(onlyMito + "startAtp = 100000");
             int glu = First(full, Kind.Mitochondrion).StockGlucose, oxy = full.Cells[0].Oxygen;
             full.Step(InputFrame.None);
@@ -209,13 +212,15 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(before + g.Tuning.ErMakeLipid - need, g.Cells[0].Lipids, "lipids drop by divideLipids");
             Assert.True(!g.Cells[0].WaitingForLipids, "the wait is over");
 
-            Game rich = New(Quiet + DnaReady + "divideProteins = 40\nstartLipids = 90000\ngoalCells = 2\nsettleFrames = 0");
+            Game rich = New(Quiet + DnaReady + "divideProteins = 40\nstartLipids = 90000\ngoalCells = 2");
             rich.Step(InputFrame.None);
             rich.Step(InputFrame.None);
             Assert.Equal(1, rich.Divisions, "with lipids it divides at once");
             Assert.Equal(0, Events(rich, "lipids-short"), "and never waits");
-            Assert.Equal(Outcome.Complete, rich.End, "goal at goalCells");
-            Assert.True(Fixtures.HasEvent(rich, "goal"), "goal event");
+            Assert.True(Fixtures.HasEvent(rich, "goal"), "goal event at goalCells");
+            Fixtures.GlueAll(rich);
+            rich.Step(InputFrame.None);
+            Assert.Equal(Outcome.Complete, rich.End, "complete once its seam is glued");
         }
 
         /// <summary>AC-6: growing spends lipids on one more room, or changes nothing.</summary>
@@ -242,7 +247,9 @@ namespace Cytocoon.Sim.Tests
                 Assert.Equal(b.StateHash(false).Hex, a.StateHash(false).Hex, refused + ": same state as a step with no input");
                 Assert.Equal(0, Events(a, "grow"), refused + ": no grow event");
             }
-            Game over = New(Quiet + DnaReady + "divideProteins = 20\nstartLipids = 90000\ngoalCells = 2\nsettleFrames = 0");
+            Game over = New(Quiet + DnaReady + "divideProteins = 20\nstartLipids = 90000\ngoalCells = 2");
+            over.Step(InputFrame.None);
+            Fixtures.GlueAll(over);
             over.Step(InputFrame.None);
             Assert.Equal(Outcome.Complete, over.End, "the run is over");
             string hash = over.StateHash(false).Hex;

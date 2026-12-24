@@ -7,3 +7,11 @@ cameraSize = 8.0           # orthographic size with two or more cells; one cell 
 cameraSeconds = 0.4        # time the camera takes to glide to another cell, seconds of real time (0.0..2.0)
 divideSeconds = 2.0        # length of the pinching picture at a birth, seconds of game time (0.0..5.0)
 crossingMax = 8            # most molecules drawn crossing one touching pair at once, whole (1..24)
+
+# The finale (job 076): the glued seams and the ending screen.
+seamTeeth = 12             # adhesion teeth drawn along a fully glued seam, whole (4..32)
+seamPress = 0.25           # how far two cells press together along a glued seam, world units (0.0..0.6)
+endCameraSize = 11.0       # orthographic size of the ending camera that frames the organism (8.0..16.0)
+endCameraSeconds = 2.0     # seconds of real time of the camera's glide to the organism (0.0..5.0)
+endWindowDelaySeconds = 1.5  # seconds of real time before the ending window appears (0.0..5.0)
+endWindowFadeSeconds = 0.8   # seconds of real time of the ending window's fade-in (0.0..3.0)

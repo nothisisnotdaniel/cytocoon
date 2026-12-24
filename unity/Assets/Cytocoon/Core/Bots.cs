@@ -216,7 +216,7 @@ namespace Cytocoon.Core
             if (v.GlucoseIn < v.GlucoseUse || v.AminoIn * 4 < v.AminoUse * 5) return Kind.Transporter;
             if (v.AtpMade * 10 < v.AtpUse * 12) return Kind.Mitochondrion;
             if (v.WaitingForLipids && v.Count(Kind.Er) < v.Count(Kind.Ribosome)) return Kind.Er;
-            return v.Finished ? Kind.None : Kind.Ribosome;
+            return v.Finished && !v.CellGluing ? Kind.None : Kind.Ribosome;   // job 076: a gluing cell needs ribosomes
         }
 
         /// <summary>
@@ -229,7 +229,7 @@ namespace Cytocoon.Core
         {
             foreach (Organelle o in v.OrganelleList())
             {
-                if (v.Finished && o.Kind == Kind.Ribosome) continue;   // it rests
+                if (v.Finished && !v.CellGluing && o.Kind == Kind.Ribosome) continue;   // it rests
                 if (v.Inputs(o.Kind).Length == 0 || v.Supply(o.Id) >= 100) continue;
                 Route slowest = null;
                 foreach (Molecule m in v.Inputs(o.Kind))

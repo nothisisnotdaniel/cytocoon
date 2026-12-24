@@ -13,6 +13,12 @@ namespace Cytocoon.Sim.Tests
         /// <summary>The real tuning with some keys overridden (appended lines win).</summary>
         public static GameData With(string extraLines) { return new GameData(TuningText + "\n" + extraLines + "\n"); }
 
+        /// <summary>Glues every seam of a full colony (job 076): its next step completes the run.</summary>
+        public static void GlueAll(Game g)
+        {
+            for (int pair = 0; pair < Places.PairCount; pair++) if (g.IsSeam(pair)) g.SetGlue(pair, g.SeamNeed);
+        }
+
         /// <summary>Builds finish on the step they are placed (job 067), for tests of what a new organelle does at once.</summary>
         public const string Instant = "buildFrames = 0\n";
 
@@ -168,7 +174,7 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(GoldenValue, g.Checksum(), "checksum after 6000 scripted frames on hard, seed 9");
         }
 
-        public const string GoldenValue = "771e035f2ef7221a";   // job 070: toxin spells and the peroxisome change the rules on purpose
+        public const string GoldenValue = "08cba85cfce0a07a";   // job 076: the finale (gluing replaces the settling) changes the rules on purpose
     }
 
     public static class ReplayTests

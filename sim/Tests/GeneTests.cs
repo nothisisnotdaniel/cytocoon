@@ -173,7 +173,9 @@ namespace Cytocoon.Sim.Tests
             Assert.True(!open.Cells[0].CanPickGene(Kind.Vacuole), "an unlocked kind cannot be picked");
 
             // a pick after the end
-            Game over = New(Quiet + DnaReady + "divideProteins = 20\nstartLipids = 90000\ngoalCells = 2\nsettleFrames = 0");
+            Game over = New(Quiet + DnaReady + "divideProteins = 20\nstartLipids = 90000\ngoalCells = 2");
+            over.Step(InputFrame.None);
+            Fixtures.GlueAll(over);
             over.Step(InputFrame.None);
             Assert.Equal(Outcome.Complete, over.End, "the run is over");
             string sum = over.Checksum();
@@ -189,8 +191,8 @@ namespace Cytocoon.Sim.Tests
         {
             foreach (string store in new[] { "startNucleotides = 100000\n", "startNucleotides = 0\n", "startNucleotides = 100000\nvacuoleGene = 1\n", "startNucleotides = 7\nnucleusRate = 40\n" })
             {
-                // no ribosome and no amino acids coming in, so only a build takes amino acids
-                Game g = New(Quiet + Rich + "importAmino = 0\nstartRibosomes = 0\n" + store);
+                // a ribosome that needs more than any store (so nothing is shipped to it) and no amino acids coming in, so only a build takes amino acids
+                Game g = New(Quiet + Rich + "importAmino = 0\nriboAmino = 1000000\nriboAtp = 1000000\n" + store);
                 Tuning t = g.Tuning;
                 string what = store.Trim().Replace('\n', ' ');
                 for (int i = 0; i < 5; i++) StepChecked(g, InputFrame.None, what + ", before the pick");
@@ -367,7 +369,7 @@ namespace Cytocoon.Sim.Tests
             // Viruses that take all ATP for 30 of every 60 steps, and a cell that has a setback on its first starving
             // step: the newest organelle breaks down while the nucleus is at work.
             Game g = New("foodMin = 100\nfoodMax = 100\noxygenMin = 100\noxygenMax = 100\nvirusChance = 100\nvirusCheckFrames = 60\nvirusLifeFrames = 30\n"
-                         + "virusDrainAtp = 1000000\nstarveDamage = 1000\nlysosomeGene = 1\nlysosomeAtp = 1\nlysosomeAmino = 1\nstartNucleotides = 1000\n" + "importAmino = 0\nstartRibosomes = 0\nstartAmino = 5000\n");
+                         + "virusDrainAtp = 1000000\nstarveDamage = 1000\nlysosomeGene = 1\nlysosomeAtp = 1\nlysosomeAmino = 1\nstartNucleotides = 1000\n" + "importAmino = 0\nriboAmino = 1000000\nriboAtp = 1000000\nstartAmino = 5000\n");
             int steps = 0;
             StepChecked(g, PickLysosome, "pick");
             while (!g.Cells[0].Unlocked(Kind.Lysosome) && steps++ < 2000) StepChecked(g, InputFrame.None, "reading the lysosome gene");

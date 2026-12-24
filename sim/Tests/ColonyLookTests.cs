@@ -65,10 +65,11 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal(8, ColonyData.Parse(ok).CrossingMax, "crossingMax");
             Refused(ok.Replace("crossingMax = 8", "crossingMax = 8.5"), "crossingMax");
             Refused(ok.Replace("crossingMax = 8", ""), "crossingMax");
-            Refused(ok + "\ncrossingMax = 8", "line 6");
+            string after = "line " + (ColonyData.Tunables.Count() + 1);
+            Refused(ok + "\ncrossingMax = 8", after);
             Refused(ok + "\nwobble = 1", "wobble");
             Refused(ok.Replace("cameraSize = 8", "cameraSize = wide"), "cameraSize");
-            Refused(ok + "\nnonsense", "line 6");
+            Refused(ok + "\nnonsense", after);
         }
 
         static void Refused(string text, string names)
@@ -91,8 +92,19 @@ namespace Cytocoon.Sim.Tests
             var two = new Observation(Colony(2));
             Expect(CellState.Growing, "Growing " + two.ProteinPercent + " %", false, two, "a cell with a division left");
             Expect(CellState.Growing, "Growing " + two.Cell(1).ProteinPercent + " %", false, two.Cell(1), "a young daughter");
-            var four = new Observation(Colony(4));
-            for (int i = 0; i < 4; i++) Expect(CellState.Supplier, "Supplier", false, four.Cell(i), "finished cell " + (i + 1));
+            var three = new Observation(Colony(3));
+            Expect(CellState.Supplier, "Supplier", false, three.Cell(2), "a finished cell before the goal");
+            // job 076: past the goal, a cell glues its seams, then it is glued
+            Game full = Colony(4);
+            var four = new Observation(full);
+            for (int i = 0; i < 4; i++) Expect(CellState.Gluing, "Gluing 0 %", false, four.Cell(i), "gluing cell " + (i + 1));
+            full.SetGlue(0, full.SeamNeed);
+            full.SetGlue(1, full.SeamNeed * 9 / 10);
+            Expect(CellState.Gluing, "Gluing 95 %", false, four.Cell(0), "cell 1 with one seam glued and one at 90 %");
+            Expect(CellState.Gluing, "Gluing 50 %", false, four.Cell(1), "cell 2 with one of its two seams glued");
+            Expect(CellState.Gluing, "Gluing 45 %", false, four.Cell(2), "cell 3 with one seam at 90 %");
+            full.SetGlue(1, full.SeamNeed);
+            Expect(CellState.Glued, "Glued", false, four.Cell(0), "cell 1 with both seams glued");
         }
 
         static void Expect(CellState state, string text, bool trouble, Observation v, string what)
@@ -139,11 +151,11 @@ namespace Cytocoon.Sim.Tests
         [Test]
         public static void ASupplierInTrouble()
         {
-            Game g = Colony(4);
-            Observation v = new Observation(g).Cell(3);
-            g.Cells[3].Viruses.Add(new Virus());
+            Game g = Colony(3);
+            Observation v = new Observation(g).Cell(2);
+            g.Cells[2].Viruses.Add(new Virus());
             Expect(CellState.Virus, "Virus inside", true, v, "virus in a supplier");
-            g.Cells[3].Viruses.Clear();
+            g.Cells[2].Viruses.Clear();
             Expect(CellState.Supplier, "Supplier", false, v, "and without it");
         }
 
@@ -240,7 +252,7 @@ namespace Cytocoon.Sim.Tests
                 var l = new HudLayout(size[0], size[1]);
                 Assert.True(l.Title.Y >= l.Status.Y && l.Title.Bottom <= l.MoleculeRow[0].Y && l.Title.H >= l.FontPx * 1.2f, "the title line is over the molecules");
                 Assert.True(l.Text.Bottom <= l.Status.Bottom, "all lines are in the box");
-                Assert.True(TextWidth(HudText.Title(v), l.FontPx) <= l.Title.W, "the settling line fits");
+                Assert.True(TextWidth(HudText.Title(v), l.FontPx) <= l.Title.W, "the gluing line fits");
                 Assert.True(TextWidth("Cell 4 was born beside cell 2. Click it or press C.", l.FontPx) <= l.Message.W - 2 * 8 * l.Scale, "the birth message fits");
                 Assert.True(TextWidth("Cell 4: Mitochondrion: too close to the mitochondrion", l.FontPx) <= l.Message.W - 2 * 8 * l.Scale, "a refusal fits");
             }
@@ -601,13 +613,13 @@ namespace Cytocoon.Sim.Tests
             Assert.Equal("0:42", HudText.Clock(2510), "a started second counts");
             Assert.Equal("1:00", HudText.Clock(3600), "a minute");
             Assert.Equal("0:00", HudText.Clock(0), "the end");
-            Assert.Equal("Cell 2 died.", HudText.End(v, 2), "the end box names the cell that died");
+            Assert.Equal("Cell 2 died.", HudText.EndHeading(v, 2), "the ending names the cell that died");
         }
 
         [Test]
         public static void WordsOfAFinishedCell()
         {
-            Game g = Colony(4);
+            Game g = Colony(3);
             Observation v = new Observation(g).Cell(2);
             Assert.True(v.Finished, "cell 3 is finished");
             Assert.Equal("Finished dividing: supplies its neighbours", HudText.Growth(v), "the growth line");
@@ -617,19 +629,6 @@ namespace Cytocoon.Sim.Tests
             Assert.True(HudText.OrganelleTip(v, r).Contains("rests"), "the ribosome's tooltip says it rests");
             Observation two = new Observation(g).Cell(0);
             Assert.True(!two.Finished || !HudText.OrganelleTip(two, two.OrganelleList().First()).Contains("%%"), "words are whole");
-        }
-
-        /// <summary>At the goal the title counts the settling down, and the end box says what lives together.</summary>
-        [Test]
-        public static void SettlingWords()
-        {
-            Game g = Fixtures.With(Quiet + "goalCells = 2\nsettleFrames = 600\ndivideProteins = 20\ndivideLipids = 1\ndivideNucleotides = 1\nnucleusRate = 1000\nstartNucleotides = 5000\n").NewGame(Difficulty.Normal, 1);
-            var v = new Observation(g);
-            for (int i = 0; i < 5000 && !v.Settling; i++) g.Step(InputFrame.None);
-            Assert.True(v.Settling, "the colony settles");
-            Assert.Equal("Cell 1  \u00b7  Two cells! The colony settles: " + HudText.Clock(v.SettleLeft), HudText.Title(v), "the title");
-            for (int i = 0; i < 700 && !v.Over; i++) g.Step(InputFrame.None);
-            Assert.Equal("Two cells live together.", HudText.End(v, 0), "the end box");
         }
 
         [Test]

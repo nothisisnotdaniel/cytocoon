@@ -19,7 +19,9 @@ namespace Cytocoon.Game
     /// the count of cells, a strip under Pause and Speed lists every cell with its status (a click selects it), the
     /// touch points between cells have a tooltip of what passes, and the message box takes the colony's news in turn.
     /// Since job 070 the status box has a toxin line, the outside line counts down a toxin spell, and hovering either
-    /// explains the haze or toxins. The UI jobs replace it (ART.md, living frames).
+    /// explains the haze or toxins. Since job 076 a seam's tooltip tells its glue while the colony glues, and when the
+    /// run ends the HUD draws nothing but the ending window (<see cref="EndingLayout"/>), which fades in after a delay
+    /// of real time and leads back to the title. The UI jobs replace it (ART.md, living frames).
     /// </summary>
     public static class Hud
     {
@@ -159,6 +161,60 @@ namespace Cytocoon.Game
             }
         }
 
+        static GUIStyle endHeading, endBody;
+
+        /// <summary>
+        /// The ending screen (job 076): nothing of the HUD but a membrane window in the lower third, with the heading,
+        /// a line, the time played, the difficulty and "Back to the title". It appears after endWindowDelaySeconds of
+        /// real time and fades in over endWindowFadeSeconds.
+        /// </summary>
+        static void Ending(GameLoop loop, Observation v, PlatformInput input)
+        {
+            ColonyData data = loop.Colony.Data;
+            double since = loop.OverSince < 0.0 ? 0.0 : Time.unscaledTimeAsDouble - loop.OverSince;
+            float shown = (float)(since - data.EndWindowDelaySeconds);
+            float fade = data.EndWindowFadeSeconds <= 0f ? (shown >= 0f ? 1f : 0f) : Mathf.Clamp01(shown / data.EndWindowFadeSeconds);
+            input.HudRects.Clear();
+            if (fade <= 0f) return;
+            var e = new EndingLayout(Screen.width, Screen.height);
+            input.HudRects.Add(e.Window);
+            if (endHeading == null)
+            {
+                endHeading = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+                endBody = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter };
+            }
+            endHeading.fontSize = e.HeadingPx;
+            endBody.fontSize = button.fontSize = e.BodyPx;
+            Color was = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, fade);
+            GUI.Box(R(e.Window), GUIContent.none, panel);
+            Outline(e.Window, Mathf.Max(2f, 2f * e.Scale));
+            GUI.Label(R(e.Heading), HudText.EndHeading(v, loop.Died), endHeading);
+            GUI.Label(R(e.Line), HudText.EndLine(v, loop.Died), endBody);
+            GUI.Label(R(e.Time), HudText.EndTime(v), endBody);
+            GUI.Label(R(e.Difficulty), HudText.EndDifficulty(v), endBody);
+            bool pressed = GUI.Button(R(e.Button), HudText.EndButton, button);
+            GUI.color = was;
+            if (pressed && fade >= 1f) loop.ToTitle();
+        }
+
+        /// <summary>The tooltip of a glued or gluing seam under the pointer while the colony glues (job 076), or null.</summary>
+        static string Seam(GameLoop loop, Observation colony, HudLayout l, PlatformInput input)
+        {
+            Camera cam = loop.viewCamera;
+            if (cam == null || !input.HasPointer || !colony.GoalReached) return null;
+            float near = TouchPixels * l.Scale;
+            for (int p = 0; p < Places.PairCount; p++)
+            {
+                if (!colony.IsSeam(p)) continue;
+                Vector3 at = loop.Colony.World(loop.Colony.Grid.Touch(p)) + Vector3.up * loop.Colony.Cell(0).WallHeight;
+                Vector3 sp = cam.WorldToScreenPoint(at);
+                float dx = sp.x - input.PointerX, dy = Screen.height - sp.y - input.PointerY;
+                if (dx * dx + dy * dy <= near * near) return HudText.SeamTip(colony, p);
+            }
+            return null;
+        }
+
         /// <summary>The tooltip of the touch point under the pointer: what passes there, or null.</summary>
         static string Passing(GameLoop loop, Observation colony, HudLayout l, PlatformInput input)
         {
@@ -185,6 +241,11 @@ namespace Cytocoon.Game
             HudLayout l = loop.Layout(Screen.width, Screen.height);
             float s = l.Scale;
             Styles();
+            if (v.Over)
+            {
+                Ending(loop, v, input);
+                return;
+            }
             box.fontSize = label.fontSize = button.fontSize = tip.fontSize = l.FontPx;
             int pad = Mathf.RoundToInt(8 * s);
             tip.padding = new RectOffset(pad, pad, pad / 2, pad / 2);
@@ -255,8 +316,7 @@ namespace Cytocoon.Game
             if (GUI.Button(R(l.Track), trackText, button)) input.ChooseTrack();
             if (input.TrackTool) Rim(l.Track, s);
             if (input.HasPointer && l.Track.Contains(input.PointerX, input.PointerY)) explain = Explain.Track;
-            // The nucleus: its tag at the nucleus's place on screen and, when open, the panel beside it. Not over the
-            // end-of-game box, which lies at the same place.
+            // The nucleus: its tag at the nucleus's place on screen and, when open, the panel beside it.
             if (!v.Over)
             {
                 Vector2 at = loop.NucleusScreenPoint;
@@ -284,13 +344,6 @@ namespace Cytocoon.Game
                         if (input.HasPointer && n.Gene[i].Contains(input.PointerX, input.PointerY)) explain = Explain.OfGene(k);
                     }
                 }
-            }
-            if (v.Over)
-            {
-                string end = HudText.End(v, loop.Died);
-                drawn.Add(new HudRect(Screen.width / 2f - 220 * s, Screen.height / 2f - 50 * s, 440 * s, 154 * s));
-                GUI.Box(new Rect(Screen.width / 2f - 220 * s, Screen.height / 2f - 50 * s, 440 * s, 100 * s), end, box);
-                if (GUI.Button(new Rect(Screen.width / 2f - 80 * s, Screen.height / 2f + 60 * s, 160 * s, 44 * s), "Again", button)) loop.Restart();
             }
             // the world-side sacs and tooltips (job 067): construction percentages, waiting placements, the place
             // preview, the track being drawn, the hovered track or organelle
@@ -321,7 +374,8 @@ namespace Cytocoon.Game
                 if (v.Find(input.HoverOrganelle, out o)) explain = HudText.OrganelleTip(v, o);
             }
             else if (explain == null && input.OnFloor && input.HoverTrack) explain = HudText.TrackTip(v, input.HoverTrackValue);
-            if (explain == null && sac == null && !v.Over) explain = Passing(loop, colony, l, input);
+            if (explain == null && sac == null) explain = Seam(loop, colony, l, input);
+            if (explain == null && sac == null) explain = Passing(loop, colony, l, input);
             if (sac != null)
             {
                 Vector2 size = tip.CalcSize(new GUIContent(sac));

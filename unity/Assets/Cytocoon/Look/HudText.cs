@@ -18,11 +18,11 @@ namespace Cytocoon.Look
 
         static readonly string[] Numbers = { "No", "One", "Two", "Three", "Four" };
 
-        /// <summary>The first line of the status box: the cell it is about, and the cells the colony has or the settling.</summary>
+        /// <summary>The first line of the status box: the cell it is about, and the cells the colony has or the seams it has glued (job 076).</summary>
         public static string Title(Observation v)
         {
             return "Cell " + v.Number + "  \u00b7  "
-                   + (v.Settling ? Numbers[v.GoalCells] + " cells! The colony settles: " + Clock(v.SettleLeft) : "Cells " + v.Cells + " of " + v.GoalCells);
+                   + (v.GoalReached ? "Gluing: " + v.SeamsGlued + " of " + v.Seams + " seams" : "Cells " + v.Cells + " of " + v.GoalCells);
         }
 
         /// <summary>Fixed steps as minutes and seconds, a started second counted whole: 2510 steps give "0:42".</summary>
@@ -32,12 +32,43 @@ namespace Cytocoon.Look
             return s / 60 + ":" + (s % 60).ToString("00", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>The end box: what the colony became, or which cell died (its number; 0 when none did).</summary>
-        public static string End(Observation v, int died)
+        // The ending screen (job 076).
+
+        /// <summary>The ending window's heading: the organism, which cell died (its number; 0 when none did), or a stop.</summary>
+        public static string EndHeading(Observation v, int died)
         {
-            if (v.End == Outcome.Complete) return Numbers[v.GoalCells] + " cells live together.";
+            if (v.End == Outcome.Complete) return "The first multicellular organism";
             return died > 0 ? "Cell " + died + " died." : "The colony stopped.";
         }
+
+        /// <summary>The line under the heading; empty for a run that stopped.</summary>
+        public static string EndLine(Observation v, int died)
+        {
+            if (v.End == Outcome.Complete) return Numbers[v.GoalCells] + " cells glued into one body.";
+            return died > 0 ? "Its neighbours could not hold on without it." : "";
+        }
+
+        /// <summary>The time played, from the run's fixed steps (game time, not the wall clock).</summary>
+        public static string EndTime(Observation v) { return "Time played  " + Clock(v.Frame); }
+
+        /// <summary>The difficulty of the run.</summary>
+        public static string EndDifficulty(Observation v) { return "Difficulty  " + DifficultyName(v.Difficulty); }
+
+        public static string DifficultyName(Difficulty d) { return d == Difficulty.Easy ? "Easy" : d == Difficulty.Hard ? "Hard" : "Normal"; }
+
+        /// <summary>The ending window's one button.</summary>
+        public const string EndButton = "Back to the title";
+
+        /// <summary>The seam message: "cell 1 and cell 2" becomes "Cells 1 and 2 are glued together."</summary>
+        public static string SeamGlued(string detail)
+        {
+            string[] w = (detail ?? "").Split(' ');
+            if (w.Length != 5) return null;
+            return "Cells " + w[1] + " and " + w[4] + " are glued together.";
+        }
+
+        /// <summary>The tooltip of a seam under the mouse: the explanation and its glue.</summary>
+        public static string SeamTip(Observation v, int pair) { return Explain.Adhesion + " " + v.SeamPercent(pair) + " % glued"; }
 
         /// <summary>Shown with the first share of a run.</summary>
         public const string FirstShare = "Touching cells share what they have too much of.";
@@ -55,6 +86,8 @@ namespace Cytocoon.Look
                 case "toxin-slow": return cell + ": toxins slow its machines.";
                 case "toxin-harm": return cell + ": toxins harm it. Build a peroxisome.";
                 case "toxin-clean": return cell + " is clean of toxins.";
+                case "goal": return Numbers[v.GoalCells] + " cells! Their ribosomes now make adhesion proteins to glue the walls together.";
+                case "seam": return SeamGlued(e.Text);
                 case "gene": return e.Text == Kinds.Id(Kind.Peroxisome) + " unlocked" ? "Peroxisome gene read: you can build peroxisomes." : null;
                 default: return null;
             }
@@ -214,6 +247,8 @@ namespace Cytocoon.Look
         /// <summary>The growth line of the status box: proteins and lipids towards the division, or what the division waits for.</summary>
         public static string Growth(Observation v)
         {
+            if (v.CellGluing) return "Adhesion proteins: this cell's seams " + v.CellSeamPercent + " % glued";
+            if (v.CellGlued) return "This cell's walls are glued";
             if (v.Finished) return "Finished dividing: supplies its neighbours";
             if (v.WaitingForDna)
                 return "Proteins ready, needs the DNA copy: " + v.DnaPercent + " %"
@@ -316,6 +351,8 @@ namespace Cytocoon.Look
             if (!o.Built) return name + " \u2013 being built, " + Construction(v.BuildPercent(o));
             if (o.Kind == Kind.Peroxisome) return PeroxisomeTip(v);
             string slowed = Slowed(o.Kind) && v.Slow > 0 ? "  \u00b7  slowed " + v.Slow + " % by toxins" : "";
+            if (o.Kind == Kind.Ribosome && v.CellGluing) return name + " \u2013 makes adhesion proteins for the seams" + slowed;
+            if (o.Kind == Kind.Ribosome && v.CellGlued) return name + " \u2013 rests: this cell's walls are glued" + slowed;
             if (o.Kind == Kind.Ribosome && v.Finished) return name + " \u2013 rests: this cell has finished dividing" + slowed;
             Molecule[] inputs = v.Inputs(o.Kind);
             if (inputs.Length == 0) return Explain.Of(o.Kind);
